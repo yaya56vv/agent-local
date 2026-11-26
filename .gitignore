@@ -16,7 +16,7 @@ noyau/competences/
 # Journaux
 *.log
 
-# Telechargements faits par l'assistant : modeles, moteur llama.cpp, modules installes
+# Telechargements faits par l'assistant : modeles, moteurs llama.cpp et ninfer, modules installes
 modeles/
 moteur/
 outils/windows-mcp/

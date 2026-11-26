@@ -25,7 +25,7 @@
 | Écran | Ce que vous choisissez |
 |---|---|
 | 1. Vous | langue (détectée d'après Windows), prénom, dossier de sortie |
-| 2. Modèle | toutes vos cartes NVIDIA sont détectées ; le palier et le modèle conseillé s'affichent ; téléchargement depuis Hugging Face (vérifié par SHA-256) ou votre propre fichier GGUF ; installation du moteur llama.cpp officiel (b12193, CUDA 12.4, vérifié par SHA-256) |
+| 2. Modèle | toutes vos cartes NVIDIA sont détectées ; le palier et le modèle conseillé s'affichent ; téléchargement depuis Hugging Face (vérifié par SHA-256) ou votre propre fichier GGUF ; installation du moteur llama.cpp officiel (b12193, CUDA 12.4, vérifié par SHA-256) ; avec une RTX 3090, le moteur **ninfer** est proposé d'office (paquet de 723 Mo publié sur la page GitHub d'Agent Local, vérifié par SHA-256, pilote NVIDIA 580 ou plus récent ; modèle Qwen3.8-27B au format .ninfer, 19 Go) |
 | 3. Autonomie | Prudent, Équilibré ou Autonome |
 | 4. Modules | voix, dictée, recherche web, navigateur, pilotage de Windows, Wikipédia, modules avancés ; pour chaque composant externe : licence en clair, case « J'accepte », bouton « Installer » |
 | 5. Outils admin | santé du PC et trousse de réparation, avec la confirmation de Windows |

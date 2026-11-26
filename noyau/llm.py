@@ -113,8 +113,32 @@ def _avec_images(messages):
     return prets, images
 
 
+_moteur_vu = {"base": "", "nom": "", "quand": 0.0}
+
+
+async def _moteur(base):
+    """'ninfer' ou 'llama' : le moteur qui repond (regarde au plus toutes les 5 s, le bouton « Moteur » peut changer)."""
+    if _moteur_vu["base"] == base and time.monotonic() - _moteur_vu["quand"] < 5:
+        return _moteur_vu["nom"]
+    try:
+        async with httpx.AsyncClient(timeout=5) as c:
+            modele = ((await c.get(f"{base}/v1/models")).json().get("data") or [{}])[0]
+        ident, proprio = str(modele.get("id") or "").lower(), str(modele.get("owned_by") or "").lower()
+        nom = "llama" if (ident.endswith(".gguf") or proprio.startswith("llama") or not ident) else "ninfer"
+    except Exception:
+        nom = "llama"
+    _moteur_vu.update(base=base, nom=nom, quand=time.monotonic())
+    return nom
+
+
 async def discuter(url, messages, outils, temperature=0.6):
     base = _base(url)
+    # Moteur ninfer (version 1.1.0, RTX 3090) : memes evenements, voir llm_ninfer.py ; sinon llama.cpp, ci-dessous.
+    if await _moteur(base) == "ninfer":
+        import llm_ninfer
+        async for evenement in llm_ninfer.discuter(url, messages, outils, temperature):
+            yield evenement
+        return
     types = _types(outils)
     async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=10)) as client:
         prets, images = _avec_images(messages)

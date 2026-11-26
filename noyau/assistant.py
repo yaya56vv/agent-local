@@ -25,6 +25,7 @@ import zipfile
 from pathlib import Path
 
 import langue
+import moteurs
 import reglages
 from langue import t as tr
 
@@ -60,6 +61,14 @@ PALIERS = [
      "mal": tr("assistant.choisit_souvent_mal_ses_outils")},
 ]
 CONTEXTES = [65536, 131072, 262144]
+
+# Moteur ninfer (version 1.1.0) : propose d'office quand une NVIDIA GeForce RTX 3090 est detectee (seule carte de bureau
+# prise en charge par ninfer). Meme modele Qwen3.8-27B, au format .ninfer (vision comprise, pas de fichier mmproj).
+PALIER_NINFER = {"id": "ninfer", "memoire_min": 22, "verdict": "complet", "moteur": "ninfer",
+                 "depot": "WarlaxZ/Qwen3.8-27B-NInfer-3090", "fichier": "qwen3_8_27b.ninfer", "mmproj": "",
+                 "nom": "Qwen3.8-27B (ninfer)", "taille_go": 19.0, "mmproj_go": 0.0, "contexte": 65536,
+                 "bien": tr("assistant.ninfer_bien"), "mal": tr("assistant.ninfer_mal")}
+CONTEXTES_NINFER = [65536, 131072, 188416]
 
 # Composants externes que le depot ne distribue pas : installes depuis la source officielle apres acceptation.
 COMPOSANTS = {
@@ -155,12 +164,18 @@ def detecter():
         refus = (tr("assistant.votre_carte_graphique_a_go", v1=principale['nom'], v2=principale['memoire_go']))
     else:
         refus = ""
+    # ninfer : seulement avec une RTX 3090 (la carte qui le fera tourner)
+    carte_3090 = next((c for c in liste if moteurs.est_3090(c["nom"])), None)
     return {"cartes": liste, "principale": principale, "ram_go": _ram_go(),
             "disque_libre_go": round(shutil.disk_usage(INSTALLATION).free / 2**30), "palier": palier,
-            "paliers": PALIERS, "contextes": CONTEXTES, "refus": refus,
+            "paliers": ([PALIER_NINFER] if carte_3090 else []) + PALIERS, "contextes": CONTEXTES, "refus": refus,
             # deja installe (assistant interrompu puis repris) : ne jamais faire retelecharger 17 Go pour rien
             "modele_present": _fichier_local(lanceur.get("modele")),
-            "moteur_present": _fichier_local(lanceur.get("llama_server"))}
+            "moteur_present": _fichier_local(lanceur.get("llama_server")),
+            "ninfer_possible": bool(carte_3090), "carte_ninfer": carte_3090["index"] if carte_3090 else None,
+            "palier_ninfer": PALIER_NINFER if carte_3090 else None, "contextes_ninfer": CONTEXTES_NINFER,
+            "modele_present_ninfer": _fichier_local(lanceur.get("ninfer_modele")),
+            "moteur_present_ninfer": _fichier_local(lanceur.get("ninfer_serveur"))}
 
 
 def choisir_dictee(carte_modele, palier, toutes):
@@ -340,13 +355,20 @@ def _empreinte_hf(depot, fichier):
 
 def telecharger_modele(id_palier, avec_vision=True):
     """Modele conseille (et son fichier de vision) depuis Hugging Face, verifie, puis inscrit dans config.json."""
-    palier = next(p for p in PALIERS if p["id"] == id_palier)
+    palier = next(p for p in PALIERS + [PALIER_NINFER] if p["id"] == id_palier)
 
     def travail():
         dossier = MODELES / palier["depot"].split("/")[1]
         url = f"https://huggingface.co/{palier['depot']}/resolve/main/"
         modele = _telecharger("modele", url + palier["fichier"], dossier / palier["fichier"],
                               _empreinte_hf(palier["depot"], palier["fichier"]))
+        if palier.get("moteur") == "ninfer":   # vision comprise dans le fichier .ninfer
+            conf = reglages.brut()
+            conf["lanceur"].update({"ninfer_modele": str(modele), "moteur": "ninfer",
+                                    "contexte": min(int(conf["lanceur"].get("contexte") or 65536),
+                                                    moteurs.CONTEXTE_MAX_NINFER)})
+            reglages.enregistrer(conf)
+            return f"{palier['nom']} pret."
         vision = None
         if avec_vision:
             vision = _telecharger("modele", url + palier["mmproj"], dossier / palier["mmproj"],
@@ -366,26 +388,38 @@ LLAMA_ARCHIVES = [
 ]
 PILOTE_MINIMUM = (551, 61)   # pilote NVIDIA minimal pour CUDA 12.4 sous Windows
 
+# ninfer-3090 (https://github.com/ashalliants/ninfer-3090, Apache 2.0) : compile pour Windows (CUDA 13.5, sm_86) et
+# teste sur une RTX 3090 le 26/11/2026, sans modification du code source. Paquet publie avec Agent Local sur GitHub
+# (le projet ninfer ne publie pas encore de version Windows testee sur une carte) ; empreinte SHA-256 figee ici.
+NINFER_VERSION = "v0.20.0-rtx3090-12-g8ea67ce61"
+NINFER_ARCHIVE = (f"ninfer-agent-local-win-x64-{NINFER_VERSION}.zip",
+                  "050fafc0dcabc0a2749006bee642c7990642ff3524a82c0efea065a1531144db")
+NINFER_URL = "https://github.com/yaya56vv/agent-local/releases/download/moteur-ninfer-v0.20.0-12/"
+PILOTE_MINIMUM_NINFER = (580, 0)   # CUDA 13 sous Windows
 
-def verifier_pilote():
-    """Avant de telecharger llama.cpp : le pilote NVIDIA doit etre assez recent pour CUDA 12.4."""
+
+def verifier_pilote(moteur="llama"):
+    """Avant de telecharger le moteur : le pilote NVIDIA doit etre assez recent (CUDA 12.4 pour llama.cpp, 13 pour ninfer)."""
     liste = cartes()
     if not liste:
         return {"ok": False, "message": tr("assistant.pilote_aucune_carte")}
+    minimum = PILOTE_MINIMUM_NINFER if moteur == "ninfer" else PILOTE_MINIMUM
     version = liste[0]["pilote"]
     morceaux = tuple(int(x) for x in re.findall(r"\d+", version)[:2])
-    if morceaux < PILOTE_MINIMUM:
+    if morceaux < minimum:
         return {"ok": False, "message": tr("assistant.pilote_trop_ancien", version=version,
-                                            minimum="{}.{}".format(*PILOTE_MINIMUM)),
+                                            minimum="{}.{}".format(*minimum)),
                 "lien": tr("assistant.lien_pilotes_nvidia")}
     return {"ok": True, "message": tr("assistant.pilote_compatible", version=version)}
 
 
-def telecharger_moteur():
-    """llama.cpp officiel (ggml-org), version figee, les deux archives Windows CUDA 12.4 verifiees par SHA-256."""
-    pilote = verifier_pilote()
+def telecharger_moteur(moteur="llama"):
+    """llama.cpp officiel (ggml-org) ou ninfer (RTX 3090), version figee, archives verifiees par SHA-256."""
+    pilote = verifier_pilote(moteur)
     if not pilote["ok"]:
         return pilote
+    if moteur == "ninfer":
+        return _en_fond("moteur", _installer_ninfer)
 
     def travail():
         MOTEUR.mkdir(parents=True, exist_ok=True)
@@ -401,6 +435,22 @@ def telecharger_moteur():
         reglages.enregistrer(conf)
         return tr("assistant.moteur_installe", version=LLAMA_VERSION)
     return _en_fond("moteur", travail)
+
+
+def _installer_ninfer():
+    """Paquet ninfer (serveur, cuBLAS, runtime Visual C++, profil du modele, licences) dans moteur\\ninfer."""
+    nom, empreinte = NINFER_ARCHIVE
+    dossier = MOTEUR / "ninfer"
+    archive = _telecharger("moteur", NINFER_URL + nom, MODELES / "_archives" / nom, empreinte)
+    if dossier.exists():
+        shutil.rmtree(dossier)
+    with zipfile.ZipFile(archive) as z:
+        z.extractall(dossier)
+    archive.unlink()   # l'archive verifiee n'est plus utile une fois extraite
+    conf = reglages.brut()
+    conf["lanceur"]["ninfer_serveur"] = str(dossier / "ninfer-serve.exe")
+    reglages.enregistrer(conf)
+    return tr("assistant.moteur_ninfer_installe", version=NINFER_VERSION.split("-")[0])
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -822,8 +872,13 @@ def installer_mise_a_jour(archive):
 def tester_modele():
     """Envoie une courte question au modele et mesure la vitesse (jetons par seconde)."""
     conf = reglages.charger()["llm"]
+    try:   # ninfer exige le nom exact du modele ; llama.cpp l'accepte aussi
+        base = conf["url"].split("/v1/")[0]
+        nom_modele = _lire_json(base + "/v1/models")["data"][0]["id"]
+    except Exception:
+        nom_modele = ""
     corps = json.dumps({"messages": [{"role": "user", "content": tr("assistant.question_test_modele")}],
-                        "max_tokens": 200, "temperature": 0.2}).encode()
+                        "max_tokens": 200, "temperature": 0.2, **({"model": nom_modele} if nom_modele else {})}).encode()
     debut = time.time()
     try:
         requete = urllib.request.Request(conf["url"], data=corps, headers={"Content-Type": "application/json"})
@@ -875,7 +930,8 @@ def donnees_vider_journal():
 # Reglages : ce que la fenetre peut lire et ecrire dans config.json (jamais de secret)
 CHAMPS_MODIFIABLES = {
     "utilisateur": {"prenom", "dossier_sortie", "langue"},
-    "lanceur": {"modele", "mmproj", "contexte", "cartes", "carte_principale", "llama_server", "port", "options_supplementaires"},
+    "lanceur": {"modele", "mmproj", "contexte", "cartes", "carte_principale", "llama_server", "port", "options_supplementaires",
+                "moteur", "ninfer_serveur", "ninfer_modele"},
     "autorisations": {"mode"},
     "modules": {"vision", "voix", "dictee", "recherche", "navigateur", "windows", "wikipedia", "sante", "reparation",
                 "cloud", "telegram", "messagerie", "hermes", "n8n"},

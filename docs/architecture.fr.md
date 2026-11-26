@@ -44,6 +44,7 @@ Tout est enregistré dans `noyau/donnees/` (ignoré par git, interdit à l'agent
 ## Choix techniques
 
 - **Modèle local servi par llama.cpp officiel** (b12193, CUDA 12.4) : aucune option propre à un fork. Le gabarit de conversation de Qwen est appliqué par le serveur ; les repères de cache (`message_delimiters`) ne sont envoyés que si `llm.reperes_messages` est activé (fork TurboQuant).
+- **Ou par ninfer** (version 1.1.0, RTX 3090 seulement) : `noyau/moteurs.py` démarre et arrête le moteur choisi (`lanceur.moteur`), `noyau/llm.py` reconnaît le moteur qui répond et passe à `noyau/llm_ninfer.py` (/v1/chat/completions en flux continu, amorce de réflexion transmise au gabarit `gabarit_ninfer_amorce.jinja`, plafond de réflexion par `thinking_budget`). Le bouton « Moteur » de la fenêtre bascule de l'un à l'autre quand les deux sont installés.
 - **Mémoire de conversation ≥ 65 536 jetons** : la description des outils occupe à elle seule 15 000 à 27 000 jetons.
 - **Réflexion bornée** : 2 500 jetons au début d'une demande, 400 entre deux outils, pour garder l'agent rapide.
 - **Relecture avant de rendre** : une mission avec un plan de 3 étapes ou plus est relue une fois, chiffres comparés aux résultats bruts des outils.

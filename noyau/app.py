@@ -21,6 +21,7 @@ import artefacts
 import competences
 import filet
 import memoire
+import moteurs
 import planificateur
 import reglages
 import telegram_pont
@@ -196,11 +197,36 @@ class Pont:
                      "outils": [{"nom": o["outil"], "niveau": o["niveau"]}
                                 for o in self._pupitre.outils.values() if o["serveur"] == n]}
                     for n, e in self._pupitre.etats.items()]
-        return {"pret": self._agent is not None, "modele": self._config["llm"]["url"], "serveurs": serveurs}
+        return {"pret": self._agent is not None, "modele": self._config["llm"]["url"], "serveurs": serveurs,
+                "moteur": moteurs.actif(), "moteurs_installes": moteurs.installes()}
+
+    # --- moteur du modele : ninfer ou llama.cpp (version 1.1.0) ---
+    # Le lanceur charge le moteur choisi dans les Reglages ; ce bouton change de moteur pour la session en cours,
+    # quand les deux sont installes (RTX 3090). Il n'arrete jamais un moteur qu'Agent Local n'a pas lance.
+    def changer_moteur(self, nom):
+        if self._occupe:
+            return {"ok": False, "raison": tr("app.une_mission_est_en_cours")}
+        self._bascule, self._occupe = True, True   # aucune mission ni tache planifiee pendant le chargement
+
+        def travail():
+            ok, cle = False, "moteur.echec"
+            try:
+                ok, cle = moteurs.basculer(nom)
+            except Exception:
+                pass
+            finally:
+                self._bascule, self._occupe = False, False
+            self._pousser([{"type": "moteur", "etat": "pret" if ok else "erreur", "actif": moteurs.actif(),
+                            "texte": tr("app." + cle.replace(".", "_"), nom=moteurs.NOMS.get(nom, nom))}])
+        self._pousser([{"type": "moteur", "etat": "chargement", "actif": None,
+                        "texte": tr("app.moteur_chargement", nom=moteurs.NOMS.get(nom, nom))}])
+        threading.Thread(target=travail, daemon=True).start()
+        return {"ok": True}
 
     def envoyer(self, texte):
         if self._occupe:
             raison = (tr("app.une_tache_planifiee_est_en", v1=self._planifiee['titre']) if self._planifiee
+                      else tr("app.moteur_change") if getattr(self, "_bascule", False)
                       else tr("app.une_mission_est_deja_en"))
             return {"ok": False, "raison": raison}
         self._occupe = True   # pris tout de suite, pour que le planificateur ne lance rien en meme temps

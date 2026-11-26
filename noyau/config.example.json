@@ -11,6 +11,9 @@
     "reperes_messages": false
   },
   "lanceur": {
+    "moteur": "",
+    "ninfer_serveur": "",
+    "ninfer_modele": "",
     "llama_server": "{INSTALLATION}\\moteur\\llama-server.exe",
     "modele": "",
     "mmproj": "",
