@@ -25,7 +25,7 @@ télécharge depuis leur source officielle après acceptation de leur licence pa
 | mcp-email-server (ai-zerolab) | mail module | BSD-3-Clause | ghcr.io, pinned by digest | |
 | **python-libzim** | offline Wikipedia | **GPL-3.0** | PyPI | optional module, installed only if enabled |
 | Wikipedia (Kiwix ZIM, French, no pictures) | offline Wikipedia | CC BY-SA 4.0 + GFDL | download.kiwix.org | SHA-256 checked |
-| Windows-MCP 0.8.5 (CursorTouch) | Windows control | MIT | PyPI | |
+| Windows-MCP 0.8.5 (CursorTouch) | Windows control | MIT | PyPI | its usage statistics (PostHog) are switched off by Agent Local since 1.0.2 (`ANONYMIZED_TELEMETRY=false`) |
 | Playwright MCP 0.0.83 | browser | Apache-2.0 | npm | |
 | @modelcontextprotocol/server-filesystem 2.0.0 | files | MIT | npm | |
 | mcp-remote 0.15.2 | n8n bridge | MIT | npm | |

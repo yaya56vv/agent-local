@@ -17,11 +17,13 @@ from langue import t as tr
 
 def _env(env):
     """Une valeur "fichier:<chemin>" est lue dans ce fichier, hors du depot (16/11/2026, decision de l'utilisateur : le jeton
-    du navigateur Chrome ne doit pas aller dans git). Fichier absent = ce seul MCP en erreur."""
-    if not env:
-        return env
-    return {k: (open(v[len("fichier:"):], encoding="utf-8").read().strip()
-                if isinstance(v, str) and v.startswith("fichier:") else v) for k, v in env.items()}
+    du navigateur Chrome ne doit pas aller dans git). Fichier absent = ce seul MCP en erreur.
+    1.0.2 : ANONYMIZED_TELEMETRY=false est donne a chaque serveur (Windows-MCP envoie sinon des statistiques d'usage a
+    PostHog) ; ici plutot que dans config.json, pour que les installations deja faites soient protegees aussi."""
+    env = {k: (open(v[len("fichier:"):], encoding="utf-8").read().strip()
+               if isinstance(v, str) and v.startswith("fichier:") else v) for k, v in (env or {}).items()}
+    env.setdefault("ANONYMIZED_TELEMETRY", "false")
+    return env
 
 
 def _nom_sur(serveur, outil):
