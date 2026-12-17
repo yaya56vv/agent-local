@@ -62,7 +62,8 @@ def charger_liste_rouge(chemin):
         ligne = ligne.strip()
         if not ligne or ligne.startswith("#"):
             continue
-        brut = ligne[3:] if ligne.startswith("re:") else r"(?<!\w)" + re.escape(ligne) + r"(?!\w)"
+        # bornes : ni lettre ni chiffre autour ; le tiret bas en est une (ADRESSES_DE_<PRENOM> doit etre vu)
+        brut = ligne[3:] if ligne.startswith("re:") else r"(?<![^\W_])" + re.escape(ligne) + r"(?![^\W_])"
         motifs.append(("liste rouge", re.compile(brut, re.I)))
     return motifs
 
