@@ -25,7 +25,7 @@
 | Screen | What You Choose |
 |---|---|
 | 1. You | language (detected from Windows), first name, output folder |
-| 2. Model | all your NVIDIA cards are detected; recommended level and model are shown; download from Hugging Face (verified by SHA-256) or your own GGUF file; installs the official llama.cpp engine (b12193, CUDA 12.4, verified by SHA-256) |
+| 2. Model | all your NVIDIA cards are detected; recommended level and model are shown; download from Hugging Face (verified by SHA-256) or your own GGUF file; installs the official llama.cpp engine (b12193, CUDA 12.4, verified by SHA-256); with an RTX 3090, the **ninfer** engine is offered automatically (723 MB package published on Agent Local's GitHub page, verified by SHA-256, NVIDIA driver 580 or newer; Qwen3.8-27B model in .ninfer format, 19 GB) |
 | 3. Autonomy | Cautious, Balanced or Autonomous |
 | 4. Modules | voice, dictation, web search, browser, Windows control, Wikipedia, advanced modules; for each external component: clear license, checkbox « I accept », « Install » button |
 | 5. Admin Tools | PC health and repair kit, with Windows confirmation |

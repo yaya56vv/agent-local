@@ -74,6 +74,8 @@ Agent Local a besoin d'une **carte graphique NVIDIA**. Plus elle a de mémoire, 
 *« Mesuré » : taille des fichiers sur Hugging Face, et palier 24 Go sur une vraie RTX 3090 (ci-dessous). « Estimé » : pas encore mesuré ; l'assistant ajuste la mémoire de conversation.*
 
 **Mesuré le 21/11/2026** — RTX 3090 (24 Go) seule, llama.cpp officiel b12193 (CUDA 12.4), Qwen3.8-27B UD-Q4_K_M + vision, 65 536 jetons, cache q8_0 : chargé en 15 s ; 19,3 Go de mémoire vidéo occupés ; **41,5 jetons/s** pour une réponse courte, 38,9 jetons/s avec 9 000 jetons de contexte ; lecture du contexte à 1 400 jetons/s. Dictée Whisper large-v3 sur la **même** carte : +2,2 Go (21,5 Go au total), une phrase transcrite en 1,8 s. Avec 131 072 jetons : 21,8 Go, même vitesse.
+
+**Mesuré le 26/11/2026, moteur ninfer** (version 1.1.0, proposé d'office avec une RTX 3090) — même carte, même modèle Qwen3.8-27B au format .ninfer, vision comprise : chargé en 13 s ; 20 Go de mémoire vidéo occupés avec 65 536 jetons (3,4 Go restent libres pour la dictée) ; **environ 100 jetons/s** en français et 115 à 190 en code, contre 57 et 59 pour llama.cpp sur le même banc d'essai ; un document de 14 000 jetons lu en 5 s (13 s avec llama.cpp). Soit environ **2,5 fois plus rapide**.
 Pourquoi au moins 65 536 jetons de mémoire ? À chaque étape, l'agent relit la description de tous ses outils (environ 15 000 à 27 000 jetons selon les modules activés).
 
 ### Configuration
@@ -108,7 +110,7 @@ Pourquoi au moins 65 536 jetons de mémoire ? À chaque étape, l'agent relit la
    Il installe le strict minimum : Python 3.13 et Node.js (s'ils manquent, avec winget), puis les dépendances d'Agent Local. Il crée un raccourci sur le Bureau et ouvre Agent Local.
 3. **L'assistant de premier lancement** vous guide en 5 écrans :
    1. **langue**, prénom et dossier où ranger ce que l'agent crée ;
-   2. **modèle** : détection de votre carte, modèle conseillé téléchargé depuis Hugging Face (vérifié par empreinte), ou votre propre fichier GGUF ; moteur llama.cpp officiel ;
+   2. **modèle** : détection de votre carte, modèle conseillé téléchargé depuis Hugging Face (vérifié par empreinte), ou votre propre fichier GGUF ; moteur llama.cpp officiel, ou **ninfer** si une RTX 3090 est détectée (environ 2,5 fois plus rapide, bouton « Moteur » pour passer de l'un à l'autre) ;
    3. **niveau d'autonomie** : Prudent (par défaut), Équilibré ou Autonome ;
    4. **modules** à cocher, avec un bouton « Tester » pour la voix et la dictée, la licence de chaque composant et une case « J'accepte » ;
    5. **outils administrateur** facultatifs (santé du PC, trousse de réparation), installés avec la confirmation de Windows.
@@ -153,7 +155,7 @@ Détails : [docs/garde-fous.fr.md](docs/garde-fous.fr.md).
 
 ## Licences
 
-Le code d'Agent Local est sous **licence MIT** ([LICENSE](LICENSE)). Les composants externes (modèles, llama.cpp, Docker Desktop, Sysinternals, XTTS, Wikipédia…) ne sont **pas** inclus dans ce dépôt. L'assistant les télécharge depuis leur source officielle, après avoir affiché leur licence : voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Le code d'Agent Local est sous **licence MIT** ([LICENSE](LICENSE)). Les composants externes (modèles, llama.cpp, ninfer, Docker Desktop, Sysinternals, XTTS, Wikipédia…) ne sont **pas** inclus dans ce dépôt. L'assistant les télécharge depuis leur source officielle, après avoir affiché leur licence : voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Documentation
 

@@ -10,6 +10,8 @@ télécharge depuis leur source officielle après acceptation de leur licence pa
 | Component | Used for | Licence | Source | Notes |
 |---|---|---|---|---|
 | llama.cpp b12193 (ggml-org) | runs the model | MIT | github.com/ggml-org/llama.cpp (release b12193, SHA-256 checked) | official build, CUDA 12.4 |
+| ninfer-3090 v0.20.0 (ashalliants) | runs the model on an RTX 3090 (optional) | Apache 2.0 | github.com/yaya56vv/agent-local releases (package `ninfer-agent-local-win-x64-v0.20.0-rtx3090-12-g8ea67ce61.zip`, SHA-256 checked) | unmodified source (commit 8ea67ce61) built for Windows (CUDA 13.5, sm_86); the package also carries NVIDIA cuBLAS/cuBLASLt (CUDA EULA, Attachment A redistributables), FFmpeg (LGPL 2.1, no GPL option), curl, zlib, zstd and the Microsoft Visual C++ 2022 runtime, each with its licence in `licences\` |
+| Qwen3.8-27B NInfer-3090 (WarlaxZ) | model for ninfer | Apache 2.0 | huggingface.co/WarlaxZ/Qwen3.8-27B-NInfer-3090 (SHA-256 checked) | converted from Qwen/Qwen3.8-27B |
 | NVIDIA CUDA runtime (cudart, cuBLAS, cuDNN) | GPU computing | NVIDIA CUDA EULA | llama.cpp release / PyPI | redistributed by their publishers, never by this repository |
 | Qwen3.8-27B, Qwen3.5-9B, Qwen3.5-4B (GGUF, Unsloth) | the AI model | Apache-2.0 | huggingface.co/unsloth | SHA-256 checked |
 | faster-whisper + Whisper large-v3 (Systran) | dictation | MIT | PyPI, huggingface.co/Systran | |

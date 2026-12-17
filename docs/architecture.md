@@ -44,6 +44,7 @@ Everything is stored in `noyau/donnees/` (ignored by git, forbidden to the agent
 ## Technical Choices
 
 - **Local model served by official llama.cpp** (b12193, CUDA 12.4): no option specific to a fork. Qwen conversation template is applied by the server; cache delimiters (`message_delimiters`) are only sent if `llm.reperes_messages` is enabled (TurboQuant fork).
+- **Or by ninfer** (version 1.1.0, RTX 3090 only): `noyau/moteurs.py` starts and stops the chosen engine (`lanceur.moteur`), `noyau/llm.py` recognises which engine answers and hands over to `noyau/llm_ninfer.py` (streamed /v1/chat/completions, thinking prefix passed to the `gabarit_ninfer_amorce.jinja` template, thinking cap through `thinking_budget`). The window's "Engine" button switches between them when both are installed.
 - **Conversation memory ≥ 65 536 tokens**: tool descriptions alone occupy 15 000 to 27 000 tokens.
 - **Bounded reflection**: 2 500 tokens at start of a request, 400 between tools, to keep the agent fast.
 - **Review before rendering**: a mission with a plan of 3 steps or more is reviewed once, numbers compared to raw tool results.

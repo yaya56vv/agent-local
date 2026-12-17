@@ -1,7 +1,7 @@
-# Agent Local - demarrage en un clic.
+﻿# Agent Local - demarrage en un clic.
 # Lit noyau\config.json (ecrit par l'assistant de premier lancement et la page Reglages), lance si besoin le modele
-# (llama-server), la dictee et Docker selon les modules choisis, puis ouvre la fenetre.
-# Regle : ce lanceur n'arrete JAMAIS un programme qu'il n'a pas lance lui-meme (numero note dans donnees\llama-server.pid).
+# (llama.cpp ou ninfer), la dictee et Docker selon les modules choisis, puis ouvre la fenetre.
+# Regle : ce lanceur n'arrete JAMAIS un programme qu'il n'a pas lance lui-meme (numero note dans donnees\moteur.pid).
 
 param([switch]$AttendreFermeture)   # relance depuis la fenetre (assistant, Reglages) : attendre qu'elle se ferme
 $ErrorActionPreference = 'Continue'
@@ -12,7 +12,6 @@ $noyau = Join-Path $installation 'noyau'
 $donnees = Join-Path $noyau 'donnees'
 $python = Join-Path $noyau '.venv\Scripts\python.exe'
 $pythonw = Join-Path $noyau '.venv\Scripts\pythonw.exe'
-$fichierPid = Join-Path $donnees 'llama-server.pid'
 New-Item -ItemType Directory -Force $donnees | Out-Null
 
 function Developper([string]$texte) {
@@ -69,63 +68,45 @@ if ($config.premier_lancement_fait -and $modules.dictee) {
     } else { Attention (T 'lanceur.dictee_absente') }
 }
 
-# 3. Le modele (llama-server)
+# 3. Le modele (llama.cpp ou ninfer)
+# Deux moteurs possibles depuis la version 1.1.0 : llama.cpp (toutes les cartes NVIDIA) ou ninfer (RTX 3090). La
+# commande de chacun est dans noyau\moteurs.py ; ce lanceur ne fait qu'attendre et afficher.
 function Modele-Pret($port) {
     try { (Invoke-RestMethod "http://127.0.0.1:$port/v1/models" -TimeoutSec 3).data.Count -gt 0 } catch { $false }
 }
 if ($config.premier_lancement_fait) {
-    $exe = Developper $lanceur.llama_server
-    $modele = Developper $lanceur.modele
-    $port = [string]$lanceur.port
-    $notre = $null
-    if (Test-Path $fichierPid) {
-        $idNote = [int](Get-Content $fichierPid -Raw)
-        $notre = Get-CimInstance Win32_Process -Filter "ProcessId=$idNote" | Where-Object { $_.ExecutablePath -eq $exe }
-    }
-    if ($notre -and (Modele-Pret $port)) {
+    Push-Location $noyau
+    $etat = & $python moteurs.py etat | ConvertFrom-Json
+    $port = [string]$etat.port
+    if ($etat.notre -and $etat.pret) {
         Ok (T 'lanceur.modele_tourne' @{ port = $port })
-    } elseif (-not $notre -and (Modele-Pret $port)) {
+    } elseif (-not $etat.notre -and $etat.pret) {
         Attention (T 'lanceur.port_occupe' @{ port = $port })
         $choix = Read-Host "  $(T 'lanceur.port_choix')"
-        if ($choix -notmatch "^[$(T 'lanceur.reponse_oui')]") { exit 1 }
-    } elseif (-not (Test-Path $exe) -or -not (Test-Path $modele)) {
+        if ($choix -notmatch "^[$(T 'lanceur.reponse_oui')]") { Pop-Location; exit 1 }
+    } elseif (-not $etat.installe) {
         Attention (T 'lanceur.moteur_introuvable')
     } else {
-        $arguments = @('-m', "`"$modele`"", '-ngl', '99', '-c', [string]$lanceur.contexte, '--jinja',
-                       '--host', $lanceur.hote, '--port', $port,
-                       '--cache-type-k', $lanceur.cache_k, '--cache-type-v', $lanceur.cache_v)
-        if ($modules.vision -and $lanceur.mmproj) { $arguments += @('--mmproj', "`"$(Developper $lanceur.mmproj)`"") }
-        # Numerotation des cartes : celle de nvidia-smi (et de l'assistant), pas l'ordre « la plus rapide d'abord » de CUDA.
-        $env:CUDA_DEVICE_ORDER = 'PCI_BUS_ID'
-        if ($lanceur.cartes) {
-            $arguments += @('--split-mode', 'layer', '--tensor-split', $lanceur.cartes)
-            if ([string]$lanceur.carte_principale -ne '') { $arguments += @('--main-gpu', [string]$lanceur.carte_principale) }
-        } elseif ([string]$lanceur.carte_principale -ne '') {
-            $env:CUDA_VISIBLE_DEVICES = [string]$lanceur.carte_principale   # une seule carte : llama.cpp ne voit qu'elle
-        }
-        $arguments += @($lanceur.options_supplementaires)
-        $journal = Join-Path $donnees 'llama-server.log'
-        $p = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden `
-            -RedirectStandardError $journal -PassThru
-        Set-Content -Path $fichierPid -Value $p.Id
-        Write-Host "  $(T 'lanceur.chargement_modele' @{ nom = (Split-Path -Leaf $modele) })"
+        $idMoteur = [int](& $python moteurs.py demarrer)
+        $p = Get-Process -Id $idMoteur -ErrorAction SilentlyContinue
+        Write-Host "  $(T 'lanceur.chargement_modele' @{ nom = "$(Split-Path -Leaf $etat.modele) - $($etat.nom)" })"
         $pret = $false
         for ($i = 1; $i -le 100; $i++) {
             Start-Sleep -Seconds 3
-            if ($p.HasExited) { break }
+            if (-not $p -or $p.HasExited) { break }
             if (Modele-Pret $port) { $pret = $true; break }
             if ($i % 5 -eq 0) { Write-Host "    ... $($i * 3) s" }
         }
         if ($pret) { Ok (T 'lanceur.modele_pret') }
         else {
             Write-Host "  $(T 'lanceur.erreur') $(T 'lanceur.modele_echec')" -ForegroundColor Red
-            Get-Content $journal -Tail 15 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $_" }
+            Get-Content $etat.journal -Tail 15 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $_" }
             Write-Host "  $(T 'lanceur.modele_causes')"
-            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }   # le notre seulement
-            Remove-Item $fichierPid -ErrorAction SilentlyContinue
+            & $python -c "import moteurs; moteurs.arreter()"   # le notre seulement
             Read-Host "  $(T 'lanceur.ouvrir_quand_meme')"
         }
     }
+    Pop-Location
 }
 
 # 4. Docker Desktop et conteneurs : seulement si un module qui en a besoin est active (recherche web, messagerie, n8n).

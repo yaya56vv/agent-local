@@ -10,6 +10,13 @@ function noter(rubrique, cle, valeur) { (modifs[rubrique] ||= {})[cle] = valeur;
 function valeurConf(rubrique, cle, defaut = '') {
   return modifs[rubrique]?.[cle] ?? REG.config[rubrique]?.[cle] ?? defaut;
 }
+// Moteur du modele (version 1.1.0) : ninfer quand une RTX 3090 est detectee, llama.cpp sinon. Une installation qui
+// existait avant la 1.1.0 garde son moteur (llama.cpp) tant que l'utilisateur ne choisit pas ninfer.
+function moteurChoisi() {
+  const m = valeurConf('lanceur', 'moteur', '');
+  if (m === 'ninfer' && DETECT && !DETECT.ninfer_possible) return 'llama';
+  return m || (DETECT?.ninfer_possible && !REG.config.premier_lancement_fait ? 'ninfer' : 'llama');
+}
 function go(octets) { return (octets / 1073741824).toFixed(1).replace('.', T('as.separateur_decimal')); }
 
 // ---------- squelette commun ----------
@@ -299,10 +306,13 @@ const SECTIONS = {
 
   modele: () => {
     if (!DETECT) return `<p class="as-gris">${T('as.detection_en_cours')}</p>`;
-    const p = DETECT.palier, pr = DETECT.principale;
+    const ni = moteurChoisi() === 'ninfer';
+    const p = ni ? DETECT.palier_ninfer : DETECT.palier, pr = DETECT.principale;
+    const mp = ni ? DETECT.moteur_present_ninfer : DETECT.moteur_present;
     const actuel = String(valeurConf('lanceur', 'modele') || '');
-    const source = sourceChoisie || (actuel && !(p && actuel.endsWith(p.fichier)) ? 'gguf' : (p ? 'conseille' : 'gguf'));
-    const cartes = DETECT.cartes.map((c) => `<option value="${c.index}" ${String(valeurConf('lanceur', 'carte_principale', '') === '' ? (pr?.index ?? 0) : valeurConf('lanceur', 'carte_principale')) === String(c.index) ? 'selected' : ''}>
+    const source = ni ? 'conseille' : (sourceChoisie || (actuel && !(p && actuel.endsWith(p.fichier)) ? 'gguf' : (p ? 'conseille' : 'gguf')));
+    const carteDefaut = ni ? DETECT.carte_ninfer : (pr?.index ?? 0);
+    const cartes = DETECT.cartes.map((c) => `<option value="${c.index}" ${String(valeurConf('lanceur', 'carte_principale', '') === '' ? carteDefaut : valeurConf('lanceur', 'carte_principale')) === String(c.index) ? 'selected' : ''}>
       ${echappe(c.nom)} — ${String(c.memoire_go).replace('.', T('as.separateur_decimal'))} ${T('as.unite_go')}</option>`).join('');
     return `<h2>${T('as.modele_titre')}</h2><p class="as-sous">${T('as.modele_sous')}</p>
       ${pr ? `<div class="as-detection"><div class="chiffre">${String(pr.memoire_go).replace('.', T('as.separateur_decimal'))} ${T('as.unite_go')}</div>
@@ -310,30 +320,36 @@ const SECTIONS = {
           <span class="as-mono as-gris">(${T('as.libres', { v1: String(c.libre_go).replace('.', T('as.separateur_decimal')) })} · ${T('as.pilote')} ${echappe(c.pilote)})</span>`).join('<br>')}
           <br><span class="as-mono as-gris">${T('as.ram_disque', { v1: DETECT.ram_go, v2: DETECT.disque_libre_go })}</span></div></div>` : ''}
       ${DETECT.refus ? `<div class="as-alerte rouge">${echappe(DETECT.refus)}</div>` : ''}
+      ${DETECT.ninfer_possible ? `<div class="as-carte ${ni ? 'choisie' : ''}"><h3>${T('as.ninfer_titre')} <span class="as-pastille p-reco">${T('as.recommande')}</span></h3>
+        <p>${T('as.ninfer_texte')}</p>
+        <label class="as-champ" for="as-choix-moteur">${T('as.moteur_choix')}<select id="as-choix-moteur">
+          <option value="ninfer" ${ni ? 'selected' : ''}>${T('as.moteur_option_ninfer')}</option>
+          <option value="llama" ${ni ? '' : 'selected'}>${T('as.moteur_option_llama')}</option></select></label></div>` : ''}
       <div class="as-table-zone"><table class="as-paliers">
         <tr><th>${T('as.col_carte')}</th><th>${T('as.col_modele')}</th><th>${T('as.col_fichiers')}</th><th>${T('as.col_contexte')}</th><th>${T('as.col_verdict')}</th></tr>
         ${DETECT.paliers.map((x) => `<tr class="${p && x.id === p.id ? 'ici' : ''}"><td>${T('as.palier_' + x.id)}</td><td>${echappe(x.nom)}</td>
-          <td class="as-mono">${String(x.taille_go).replace('.', T('as.separateur_decimal'))} + ${String(x.mmproj_go).replace('.', T('as.separateur_decimal'))} ${T('as.unite_go')}</td>
+          <td class="as-mono">${String(x.taille_go).replace('.', T('as.separateur_decimal'))}${x.mmproj_go ? ' + ' + String(x.mmproj_go).replace('.', T('as.separateur_decimal')) : ''} ${T('as.unite_go')}</td>
           <td class="as-mono">${x.contexte.toLocaleString(LANGUE)}</td><td><span class="as-pastille ${{ complet: 'p-local', utilisable: 'p-reco', limite: 'p-envoi' }[x.verdict] || 'p-licence'}">${T('as.verdict_' + x.verdict)}</span></td></tr>`).join('')}
         <tr><td>${T('as.palier_sans')}</td><td colspan="3">${T('as.sans_nvidia')}</td><td><span class="as-pastille p-licence">${T('as.verdict_non_pris_en_charge')}</span></td></tr>
       </table></div>
       <p class="as-mono as-gris" style="margin:0">${T('as.mesure_estime')}</p>
-      <label class="as-champ" for="as-source">${T('as.source')}
+      <label class="as-champ" for="as-source" ${ni ? 'hidden' : ''}>${T('as.source')}
         <select id="as-source"><option value="conseille" ${source === 'conseille' ? 'selected' : ''} ${p ? '' : 'disabled'}>${T('as.source_conseille')}</option>
           <option value="gguf" ${source === 'gguf' ? 'selected' : ''}>${T('as.source_gguf')}</option></select></label>
       <div id="as-zone-source"></div>
       <div class="as-grille">
         <label class="as-champ" for="as-carte">${T('as.carte_modele')}<select id="as-carte" ${cartes ? '' : 'disabled'}>${cartes}</select></label>
-        <label class="as-champ" for="as-contexte">${T('as.contexte')}<select id="as-contexte">${DETECT.contextes.map((c) =>
+        <label class="as-champ" for="as-contexte">${T('as.contexte')}<select id="as-contexte">${(ni ? DETECT.contextes_ninfer : DETECT.contextes).map((c) =>
           `<option value="${c}" ${Number(valeurConf('lanceur', 'contexte', 65536)) === c ? 'selected' : ''}>${T('as.contexte_option', { v1: c.toLocaleString(LANGUE) })}${c === 65536 ? ' — ' + T('as.conseille') : ''}${c === 262144 ? ' — ' + T('as.plusieurs_cartes') : ''}</option>`).join('')}</select></label>
       </div>
       <div class="as-carte"><h3>${T('as.moteur')} <span class="as-pastille p-local">${T('as.local')}</span></h3>
-        <p>${T('as.moteur_aide')}</p>
-        <div class="as-ligne">${DETECT.moteur_present ? `<span class="as-mono p-local">✓ ${T('as.moteur_deja_installe')}</span>` : ''}<button class="as-btn ${DETECT.moteur_present ? 'discret petit' : ''}" id="as-moteur">${DETECT.moteur_present ? T('as.reinstaller') : T('as.installer_moteur')}</button><span class="as-mono as-gris" id="as-pilote"></span></div>
+        <p>${T(ni ? 'as.moteur_aide_ninfer' : 'as.moteur_aide')}</p>
+        <div class="as-ligne">${mp ? `<span class="as-mono p-local">✓ ${T('as.moteur_deja_installe')}</span>` : ''}<button class="as-btn ${mp ? 'discret petit' : ''}" id="as-moteur">${mp ? T('as.reinstaller') : T('as.installer_moteur')}</button><span class="as-mono as-gris" id="as-pilote"></span></div>
         ${zoneTravail('moteur')}</div>
       ${mode === 'reglages' ? `<div class="as-carte"><h3>${T('as.tester_modele')}</h3><p>${T('as.tester_modele_aide')}</p>
         <div class="as-ligne"><button class="as-btn" id="as-tester-modele">${T('as.tester')}</button></div><div id="as-test-modele" class="as-mono"></div></div>
         <details class="as-avances"><summary>${T('as.options_expertes')}</summary><div style="display:grid;gap:10px;padding-top:10px">
+          ${ni ? `<label class="as-champ" for="as-exe-ninfer">${T('as.programme_ninfer')}<input type="text" id="as-exe-ninfer" value="${echappe(valeurConf('lanceur', 'ninfer_serveur'))}"></label>` : ''}
           <label class="as-champ" for="as-exe">${T('as.programme_llama')}<input type="text" id="as-exe" value="${echappe(valeurConf('lanceur', 'llama_server'))}"></label>
           <label class="as-champ" for="as-port">${T('as.port')}<input type="text" id="as-port" value="${echappe(valeurConf('lanceur', 'port', 8090))}"></label>
           <label class="as-champ" for="as-repartition">${T('as.repartition')}<input type="text" id="as-repartition" value="${echappe(valeurConf('lanceur', 'cartes'))}"><small>${T('as.repartition_aide')}</small></label>
@@ -433,7 +449,8 @@ const LIENS = {
 
   modele: async (v) => {
     if (!DETECT) { DETECT = await A('detecter'); dessiner(); return; }
-    const p = DETECT.palier;
+    const ni = moteurChoisi() === 'ninfer';
+    const p = ni ? DETECT.palier_ninfer : DETECT.palier;
     const zone = v.querySelector('#as-zone-source');
     const dessinerSource = () => {
       const source = v.querySelector('#as-source').value;
@@ -441,7 +458,8 @@ const LIENS = {
       zone.innerHTML = source === 'conseille' && p ? `<div class="as-carte choisie"><h3>${echappe(p.nom)} <span class="as-pastille p-reco">${T('as.recommande')}</span></h3>
           <p>${T('as.telecharger_aide', { v1: echappe(p.depot) })}</p>
           <label class="as-choix"><input type="checkbox" id="as-vision" ${valeurConf('modules', 'vision', true) ? 'checked' : ''}> ${T('as.avec_vision')}</label>
-          <div class="as-ligne">${DETECT.modele_present && String(valeurConf('lanceur', 'modele')).endsWith(p.fichier)
+          <div class="as-ligne">${(ni ? DETECT.modele_present_ninfer && String(valeurConf('lanceur', 'ninfer_modele')).endsWith(p.fichier)
+                : DETECT.modele_present && String(valeurConf('lanceur', 'modele')).endsWith(p.fichier))
             ? `<span class="as-mono p-local">✓ ${T('as.deja_telecharge')}</span>`
             : `<button class="as-btn principal" id="as-telecharger">${T('as.telecharger')}</button>`}</div>${zoneTravail('modele')}</div>`
         : `<label class="as-champ" for="as-gguf">${T('as.fichier_gguf')}<span class="as-saisie"><input type="text" id="as-gguf" value="${echappe(valeurConf('lanceur', 'modele'))}">
@@ -465,17 +483,28 @@ const LIENS = {
       }
     };
     v.querySelector('#as-source').onchange = dessinerSource;
+    const choixMoteur = v.querySelector('#as-choix-moteur');
+    if (choixMoteur) {
+      if (!valeurConf('lanceur', 'moteur', '')) noter('lanceur', 'moteur', choixMoteur.value);
+      choixMoteur.onchange = async () => {
+        noter('lanceur', 'moteur', choixMoteur.value);
+        if (choixMoteur.value === 'ninfer') noter('lanceur', 'carte_principale', String(DETECT.carte_ninfer));
+        await enregistrer();
+        sourceChoisie = null;
+        dessiner();
+      };
+    }
     dessinerSource();
     const carte = v.querySelector('#as-carte');
     if (carte.value !== '' && valeurConf('lanceur', 'carte_principale', '') === '') noter('lanceur', 'carte_principale', carte.value);
     carte.onchange = (e) => noter('lanceur', 'carte_principale', e.target.value);
     v.querySelector('#as-contexte').onchange = (e) => noter('lanceur', 'contexte', Number(e.target.value));
     v.querySelector('#as-moteur').onclick = async (e) => {
-      const r = await A('verifier_pilote');
+      const r = await A('verifier_pilote', moteurChoisi());
       v.querySelector('#as-pilote').innerHTML = echappe(r.message) + (r.lien ? ` <span class="as-mono">${echappe(r.lien)}</span>` : '');
       if (!r.ok) return;
       e.target.disabled = true;
-      await A('telecharger_moteur');
+      await A('telecharger_moteur', moteurChoisi());
     };
     const test = v.querySelector('#as-tester-modele');
     if (test) test.onclick = async () => {
@@ -484,7 +513,7 @@ const LIENS = {
       const r = await A('tester_modele');
       zoneTest.textContent = r.ok ? T('as.test_resultat', { v1: r.reponse, v2: String(r.vitesse).replace('.', T('as.separateur_decimal')), v3: r.duree }) : r.message;
     };
-    [['#as-exe', 'llama_server'], ['#as-port', 'port'], ['#as-repartition', 'cartes']].forEach(([s, c]) => {
+    [['#as-exe', 'llama_server'], ['#as-exe-ninfer', 'ninfer_serveur'], ['#as-port', 'port'], ['#as-repartition', 'cartes']].forEach(([s, c]) => {
       const e = v.querySelector(s); if (e) e.oninput = () => noter('lanceur', c, c === 'port' ? Number(e.value) : e.value);
     });
     const opts = v.querySelector('#as-options');
@@ -520,7 +549,8 @@ const LIENS = {
     const carteDictee = v.querySelector('#as-carte-dictee');
     const choisie = valeurConf('lanceur', 'carte_principale', '');
     const principale = DETECT.cartes.find((c) => choisie !== '' && String(c.index) === String(choisie)) || DETECT.principale;
-    let choix = principale && DETECT.palier ? await A('choisir_dictee', principale, DETECT.palier, DETECT.cartes)
+    const palierModele = moteurChoisi() === 'ninfer' ? DETECT.palier_ninfer : DETECT.palier;
+    let choix = principale && palierModele ? await A('choisir_dictee', principale, palierModele, DETECT.cartes)
       : { carte: 'cpu', modele: 'small', explication: T('as.dictee_processeur') };
     carteDictee.innerHTML = DETECT.cartes.map((c) => `<option value="${c.uuid}" ${c.uuid === choix.carte ? 'selected' : ''}>${echappe(c.nom)}</option>`).join('')
       + `<option value="cpu" ${choix.carte === 'cpu' ? 'selected' : ''}>${T('as.processeur')}</option>`;

@@ -155,6 +155,44 @@ async function preparerSelecteurVoix() {
   sel.onchange = () => { if (!sel.value) couperVoix(); api().regler_voix(sel.value); };
 }
 
+// ---------- moteur du modele : ninfer ou llama.cpp (version 1.1.0) ----------
+// Affiche seulement quand les deux moteurs sont installes (RTX 3090) ; change de moteur pour la session en cours.
+const NOMS_MOTEURS = { ninfer: 'ninfer', llama: 'llama.cpp' };
+function nomDuChef(moteur) {
+  return T('ui.agent_v2.chef_modele_local') + (moteur ? ` · ${NOMS_MOTEURS[moteur] || moteur}` : '');
+}
+function preparerSelecteurMoteur(actif) {
+  const bloc = document.createElement('div');
+  bloc.className = 'audio-output-selector';
+  bloc.title = T('ui.agent_v2.moteur_aide');
+  bloc.innerHTML = `<label for="moteur-chef">${T('ui.agent_v2.moteur')}</label>
+    <select id="moteur-chef"><option value="ninfer">ninfer</option><option value="llama">llama.cpp</option></select>`;
+  document.querySelector('.audio-controls').appendChild(bloc);
+  const sel = $('moteur-chef');
+  sel.value = actif || 'ninfer';
+  sel.dataset.actif = actif || '';
+  sel.onchange = async () => {
+    if (sel.value === sel.dataset.actif) return;
+    const r = await api().changer_moteur(sel.value);
+    if (!r.ok) {
+      sel.value = sel.dataset.actif || 'ninfer';
+      nouvelleLigne('response').textContent = `⚠ ${r.raison}`; defiler();
+      return;
+    }
+    sel.disabled = true;
+  };
+}
+function majMoteur(ev) {
+  nouvelleLigne('response').textContent = (ev.etat === 'erreur' ? '⚠ ' : '⚙ ') + ev.texte; defiler();
+  const statut = document.querySelector('#agents-list [data-agent="chef"] .agent-status');
+  if (ev.etat === 'chargement') { if (statut) statut.textContent = T('ui.agent_v2.moteur_change'); return; }
+  const sel = $('moteur-chef');
+  if (sel) { sel.disabled = false; sel.value = ev.actif || sel.dataset.actif || 'ninfer'; sel.dataset.actif = ev.actif || ''; }
+  const nom = document.querySelector('#agents-list [data-agent="chef"] .agent-name');
+  if (nom) nom.textContent = nomDuChef(ev.actif);
+  if (statut) statut.textContent = ev.actif ? T('ui.agent_v2.au_repos') : T('ui.agent_v2.moteur_arrete');
+}
+
 // ---------- jauge de la memoire du modele (remplie a chaque reflexion, videe par une nouvelle conversation) ----------
 function preparerJaugeMemoire() {
   const jauge = document.createElement('div');
@@ -190,6 +228,7 @@ function traiter(ev) {
   agentCourant = ev.agent || 'chef';   // chaque evenement va dans la colonne de son agent
   switch (ev.type) {
     case 'memoire': majJaugeMemoire(ev.jetons, ev.limite); break;
+    case 'moteur': majMoteur(ev); break;
     case 'voix': fileAudio.push({ audio: ev.audio, format: ev.format || 'mpeg' }); jouerSuivant(); break;
     case 'voix_stop': couperVoix(); break;
     case 'voix_erreur': nouvelleLigne('response').textContent = `🔇 ${ev.texte}`; defiler(); break;
@@ -434,9 +473,10 @@ window.addEventListener('pywebviewready', async () => {
   if (etiquette) etiquette.textContent = T('ui.agent_v2.voix');
   preparerSelecteurVoix();
   preparerJaugeMemoire();
+  if (e.moteurs_installes && e.moteurs_installes.ninfer && e.moteurs_installes.llama) preparerSelecteurMoteur(e.moteur);
   preparerConversation();
   $('agents-list').innerHTML = `<div class="agent-item" data-agent="chef">
-    <span class="agent-name">${T('ui.agent_v2.chef_modele_local')}</span><span class="agent-status status-idle">${e.pret ? T('ui.agent_v2.au_repos') : T('ui.page.demarrage')}</span></div>`;
+    <span class="agent-name">${echapper(nomDuChef(e.moteur))}</span><span class="agent-status status-idle">${e.pret ? T('ui.agent_v2.au_repos') : T('ui.page.demarrage')}</span></div>`;
   $('mcp-status-list').innerHTML = e.serveurs.map((s) => {
     const ok = s.etat === 'branche';
     const auto = s.outils.filter((o) => o.niveau === 'auto').length;
