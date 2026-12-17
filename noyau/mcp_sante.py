@@ -6,39 +6,43 @@
 Outils : temperatures, evenements_recents, details_evenement, incidents_graves, demarrage_windows,
 processus_gourmands (tous libres).
 """
+import asyncio
+import functools
 import json
 import re
-import subprocess
 import time
-import urllib.request
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from langue import t as tr
 
+import chauffe
+import processus
+
 serveur = FastMCP("sante")
 LECTURE = ToolAnnotations(readOnlyHint=True)
-URL_LHM = "http://127.0.0.1:8085/data.json"
 TACHE_LHM = r"\AgentLocal\LibreHardwareMonitor"
 
 
-def _nombre(texte):
-    """'72,0 °C' -> 72.0 ; None si illisible."""
-    m = re.search(r"-?\d+(?:[.,]\d+)?", str(texte or ""))
-    return float(m.group(0).replace(",", ".")) if m else None
+def outil(fonction):
+    """Un outil de lecture du serveur, qui tourne dans son propre fil (28/11/2026, decision de l'utilisateur) : sans cela, un
+    outil bloquait tout le serveur et les lectures d'un bilan passaient l'une apres l'autre (64 s pour 12 outils).
+    Les outils ne partagent aucune donnee : ils peuvent tourner en meme temps."""
+    @functools.wraps(fonction)
+    async def en_parallele(*args, **kwargs):
+        return await asyncio.to_thread(fonction, *args, **kwargs)
+    return serveur.tool(annotations=LECTURE, description=tr(f"outil.sante.{fonction.__name__}"))(en_parallele)
 
 
 def _lire_lhm():
-    """Lit le serveur web de LibreHardwareMonitor ; s'il ne repond pas, relance sa tache planifiee une fois."""
-    for essai in range(2):
-        try:
-            with urllib.request.urlopen(URL_LHM, timeout=5) as r:
-                return json.loads(r.read().decode("utf-8", errors="replace"))
-        except Exception:
-            if essai == 0:
-                subprocess.run(["schtasks", "/run", "/tn", TACHE_LHM], capture_output=True, timeout=20)
-                time.sleep(20)
-    return None
+    """Lit le serveur web de LibreHardwareMonitor (chauffe.lire_lhm, la seule lecture de ce serveur) ; s'il ne repond
+    pas, relance sa tache planifiee une fois (le compteur de chauffe, lui, ne relance jamais rien)."""
+    donnees = chauffe.lire_lhm()
+    if donnees is None:
+        processus.lancer(["schtasks", "/run", "/tn", TACHE_LHM], 20)
+        time.sleep(20)
+        donnees = chauffe.lire_lhm()
+    return donnees
 
 
 def _capteurs(noeud, appareil, sortie):
@@ -47,8 +51,8 @@ def _capteurs(noeud, appareil, sortie):
     if any(k in image for k in ("cpu", "nvidia", "ati", "intel", "ram", "hdd", "nvme", "mainboard", "chip", "battery")):
         appareil = noeud.get("Text", appareil)
     if noeud.get("Type") in ("Temperature", "Fan"):
-        sortie.append((appareil, noeud.get("Text", ""), noeud.get("Type"), _nombre(noeud.get("Value")),
-                       _nombre(noeud.get("Min")), _nombre(noeud.get("Max"))))
+        sortie.append((appareil, noeud.get("Text", ""), noeud.get("Type"), chauffe.nombre(noeud.get("Value")),
+                       chauffe.nombre(noeud.get("Min")), chauffe.nombre(noeud.get("Max"))))
     for enfant in noeud.get("Children", []):
         _capteurs(enfant, appareil, sortie)
 
@@ -80,11 +84,11 @@ def _verdict(appareil, nom, valeur, seuils_disque):
     return ""
 
 
-@serveur.tool(annotations=LECTURE, description=tr("outil.sante.temperatures"))
+@outil
 def temperatures() -> str:
     donnees = _lire_lhm()
     if donnees is None:
-        return (tr("mcp_sante.impossible_de_lire_les_temperatures") + URL_LHM +
+        return (tr("mcp_sante.impossible_de_lire_les_temperatures") + chauffe.URL_LHM +
                 tr("mcp_sante.meme_apres_relance_de_sa"))
     capteurs = []
     _capteurs(donnees, "", capteurs)
@@ -97,20 +101,26 @@ def temperatures() -> str:
             continue
         unite = "tr/min" if type_ == "Fan" else "°C"
         v = _verdict(appareil, nom, valeur, seuils_disque) if type_ == "Temperature" else ""
+        if not v and "memory junction" in nom.lower() and (maxi or 0) >= 100:   # la pointe compte aussi (L'utilisateur, 28/11/2026)
+            v = f" -> A SURVEILLER (pointe a {maxi:g} °C depuis le demarrage)"
         lignes.append(f"- {appareil} | {nom} : {valeur:g} {unite} (min {mini:g}, max {maxi:g}){v}"
                       if None not in (valeur, mini, maxi) else f"- {appareil} | {nom} : illisible")
         if v:
             alertes.append(f"{appareil} {nom} ({valeur:g} {unite}){v}")
     entete = (tr("mcp_sante.verdict_tout_est_dans_les") if not alertes else
               "VERDICT : " + str(len(alertes)) + " point(s) a signaler : " + " ; ".join(alertes))
-    return entete + "\n" + "\n".join(lignes) + (tr("mcp_sante.note_des_ventilateurs_a_0"))
+    # la chauffe de la carte du modele en tete (l'outil libre de lecture de la temperature, c'est celui-ci)
+    return chauffe.ligne_outil(donnees) + "\n" + entete + "\n" + "\n".join(lignes) + tr("mcp_sante.note_des_ventilateurs_a_0")
 
 
 def _powershell(script):
     """Execute une commande PowerShell de LECTURE et renvoie son resultat JSON decode (liste)."""
-    commande = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; " + script
-    sortie = subprocess.run(["powershell", "-NoProfile", "-Command", commande], capture_output=True,
-                            timeout=120, encoding="utf-8", errors="replace").stdout.strip()
+    # 9F (essai du 13/12/2026) : la bibliotheque MCP donne aux serveurs un environnement reduit, sans ProgramFiles ;
+    # nvidia-smi y repondait « Failed to initialize NVML » (le piege de la fiche du bilan venait de la)
+    commande = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; "
+                "if (-not $env:ProgramFiles) { $env:ProgramFiles = [Environment]::GetFolderPath('ProgramFiles') }; "
+                + script)
+    sortie = processus.lancer(["powershell", "-NoProfile", "-Command", commande], 120).stdout.strip()
     if not sortie:
         return []
     donnees = json.loads(sortie)
@@ -141,7 +151,7 @@ def _etat_frequence(nombre, premiere_ts, derniere_ts):
 NIVEAUX = {1: "CRITIQUE", 2: "Erreur", 3: "Avertissement"}
 
 
-@serveur.tool(annotations=LECTURE, description=tr("outil.sante.evenements_recents"))
+@outil
 def evenements_recents(heures: int = 24, avec_avertissements: bool = False) -> str:
     heures = max(1, min(int(heures), 24 * 30))
     niveaux = "1,2,3" if avec_avertissements else "1,2"
@@ -162,7 +172,7 @@ def evenements_recents(heures: int = 24, avec_avertissements: bool = False) -> s
     return "\n".join(lignes)
 
 
-@serveur.tool(annotations=LECTURE, description=tr("outil.sante.details_evenement"))
+@outil
 def details_evenement(source: str, numero: int, combien: int = 3) -> str:
     source_ps = source.replace("'", "''")
     liste = _powershell(
@@ -190,7 +200,7 @@ GRAVES = [
 ]
 
 
-@serveur.tool(annotations=LECTURE, description=tr("outil.sante.incidents_graves"))
+@outil
 def incidents_graves(jours: int = 30) -> str:
     jours = max(1, min(int(jours), 365))
     sources = ",".join("'" + s + "'" for s in {g[0] for g in GRAVES})
@@ -220,26 +230,26 @@ AUTORUNSC = r"C:\Program Files\AgentLocal\Outils\Autoruns\autorunsc64.exe"
 CATEGORIES_BRUIT = {"Known DLLs", "Codecs", "Winsock Providers", "Print Monitors", "LSA Providers", "Network Providers"}
 
 
-@serveur.tool(annotations=LECTURE, description=tr("outil.sante.demarrage_windows"))
+@outil
 def demarrage_windows() -> str:
     import csv, io, os, tempfile
     # 1) Version complete : tache planifiee \AgentLocal\Autoruns (administrateur, sans invite), qui ecrit ce fichier
     sortie = r"C:\ProgramData\AgentLocal\Sante\autoruns.csv"   # dossier protege (20/11/2026), lecture seule pour l'utilisateur
     debut, admin = time.time(), False
-    subprocess.run(["schtasks", "/run", "/tn", r"\AgentLocal\Autoruns"], capture_output=True, timeout=20)
+    processus.lancer(["schtasks", "/run", "/tn", r"\AgentLocal\Autoruns"], 20)
     while time.time() - debut < 150:
-        time.sleep(5)
-        etat = subprocess.run(["schtasks", "/query", "/tn", r"\AgentLocal\Autoruns", "/fo", "csv", "/nh"],
-                              capture_output=True, timeout=20, encoding="utf-8", errors="replace").stdout
-        if os.path.exists(sortie) and os.path.getmtime(sortie) > debut and "Running" not in etat and "cours" not in etat:
+        time.sleep(1)   # 9M : toutes les secondes (5 avant) ; la tache n'est interrogee qu'une fois le fichier recrit
+        if not (os.path.exists(sortie) and os.path.getmtime(sortie) > debut):
+            continue
+        etat = processus.lancer(["schtasks", "/query", "/tn", r"\AgentLocal\Autoruns", "/fo", "csv", "/nh"], 20).stdout
+        if "Running" not in etat and "cours" not in etat:
             admin = True
             break
     # 2) Secours : version sans droits administrateur (services et pilotes incomplets)
     if not admin:
         sortie = os.path.join(tempfile.gettempdir(), "agent_autoruns.csv")
         try:
-            subprocess.run([AUTORUNSC, "-accepteula", "-nobanner", "-a", "bdehlmstw", "-c", "-s", "-o", sortie],
-                           capture_output=True, timeout=180)
+            processus.lancer([AUTORUNSC, "-accepteula", "-nobanner", "-a", "bdehlmstw", "-c", "-s", "-o", sortie], 180)
         except Exception as e:
             return tr("mcp_sante.autoruns_n_a_pas_pu", e=e)
     try:
@@ -281,31 +291,52 @@ def demarrage_windows() -> str:
 DISKINFO = r"C:\ProgramData\AgentLocal\Disques\DiskInfo.txt"
 
 
-@serveur.tool(annotations=LECTURE, description=tr("outil.sante.sante_disques"))
+@outil
 def sante_disques() -> str:
     import os
+    volumes = _volumes()
     avant = os.path.getmtime(DISKINFO) if os.path.exists(DISKINFO) else 0
-    subprocess.run(["schtasks", "/run", "/tn", r"\AgentLocal\Disques"], capture_output=True, timeout=20)
+    processus.lancer(["schtasks", "/run", "/tn", r"\AgentLocal\Disques"], 20)
     for _ in range(60):
         time.sleep(1)
         if os.path.exists(DISKINFO) and os.path.getmtime(DISKINFO) > avant:
             time.sleep(1)
             break
     if not os.path.exists(DISKINFO):
-        return tr("mcp_sante.erreur_le_rapport_de_crystaldiskinfo")
+        return tr("mcp_sante.erreur_le_rapport_de_crystaldiskinfo") + "\n" + volumes
     frais = os.path.getmtime(DISKINFO) > avant
     texte = open(DISKINFO, encoding="utf-8", errors="replace").read()
     if texte.count("\x00") > 10:
         texte = open(DISKINFO, encoding="utf-16", errors="replace").read()
     garder = ("Model", "Disk Size", "Drive Letter", "Health Status", "Temperature", "Power On Hours",
-              "Power On Count", "Host Writes", "Percentage Used", "Available Spare", tr("mcp_sante.media_and_data_integrity"),
+              "Power On Count", "Host Writes", "Percentage Used", "Available Spare", "Media and Data Integrity",
               "Error Information Log")
     lignes = [l.strip() for l in texte.splitlines() if l.strip().startswith(garder)]
     entete = "" if frais else tr("mcp_sante.attention_rapport_ancien_la_tache")
-    return entete + "\n".join(lignes) if lignes else entete + texte[:3000]
+    return entete + ("\n".join(lignes) if lignes else texte[:3000]) + "\n" + volumes
 
 
-@serveur.tool(annotations=LECTURE, description=tr("outil.sante.processus_gourmands"))
+@outil
+def espace_disques() -> str:
+    return _volumes()   # 9M : la meme lecture que le bilan, sans lancer CrystalDiskInfo
+
+
+def _volumes():
+    """9F : l'espace des disques locaux a lettre (le petit volume systeme sans lettre n'en est pas). Par CIM
+    (Win32_LogicalDisk) et non Get-Volume : sous l'environnement reduit que la bibliotheque MCP donne aux serveurs,
+    Get-Volume ne rend rien."""
+    try:
+        d = _powershell("Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Sort-Object DeviceID | "
+                        "Select-Object DeviceID, VolumeName, Size, FreeSpace | ConvertTo-Json -Compress")
+    except (ValueError, OSError) as e:
+        return tr("mcp_sante.volumes_illisibles", e=e)
+    lignes = [tr("mcp_sante.volume", lettre=v.get("DeviceID"), nom=v.get("VolumeName") or tr("mcp_sante.volume_sans_nom"),
+                 libre=v["FreeSpace"] / 1e9, taille=v["Size"] / 1e9, pourcent=100 * v["FreeSpace"] / v["Size"])
+              for v in d if v.get("Size") and v.get("FreeSpace") is not None]
+    return tr("mcp_sante.espace_des_volumes") + "\n".join(lignes) if lignes else tr("mcp_sante.aucun_volume_lu")
+
+
+@outil
 def processus_gourmands(nombre: int = 12) -> str:
     nombre = max(3, min(int(nombre), 30))
     liste = _powershell(
@@ -326,22 +357,29 @@ def processus_gourmands(nombre: int = 12) -> str:
             tr("mcp_sante.memoire_vive_total_utilise_par", v1=total_ram // 1024) +
             "\n".join(ligne(p) for p in ram))
 
-@serveur.tool(annotations=LECTURE, description=tr("outil.sante.fiche_materiel"))
+@outil
 def fiche_materiel() -> str:
+    # 9F : build complete, date des pilotes et dernier demarrage
     d = _powershell(
         "$cs = Get-CimInstance Win32_ComputerSystem; $b = Get-CimInstance Win32_BIOS; $os = Get-CimInstance Win32_OperatingSystem; "
+        "$cv = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'; "
         "$cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim(); "
-        "$gpu = Get-CimInstance Win32_VideoController | ForEach-Object { \"$($_.Name) (pilote $($_.DriverVersion))\" }; "
+        "$gpu = Get-CimInstance Win32_VideoController | ForEach-Object { \"$($_.Name) (pilote $($_.DriverVersion) du "
+        "$(if ($_.DriverDate) { $_.DriverDate.ToString('yyyy-MM-dd') } else { 'date inconnue' }))\" }; "
         "$nv = try { (& nvidia-smi --query-gpu=driver_version --format=csv,noheader | Select-Object -First 1).Trim() } catch { '' }; "
         "$w = Get-NetAdapter -Physical | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|WLAN' } | Select-Object -First 1; "
         "$wifi = [pscustomobject]@{ DeviceName=$w.InterfaceDescription; DriverVersion=$w.DriverVersion }; "
         "[pscustomobject]@{ Modele=\"$($cs.Manufacturer) $($cs.Model)\"; BIOS=\"$($b.SMBIOSBIOSVersion) du $($b.ReleaseDate.ToString('dd/MM/yyyy'))\"; "
         "Processeur=$cpu; Graphiques=($gpu -join ' ; '); NVIDIA=$nv; RAMGo=[math]::Round($cs.TotalPhysicalMemory/1GB); "
-        "WiFi=\"$($wifi.DeviceName) (pilote $($wifi.DriverVersion))\"; Windows=\"$($os.Caption) build $($os.BuildNumber)\" } | ConvertTo-Json -Compress")
+        "WiFi=\"$($wifi.DeviceName) (pilote $($wifi.DriverVersion))\"; "
+        "Windows=\"$($os.Caption) $($cv.DisplayVersion) build complete $($cv.CurrentBuild).$($cv.UBR)\"; "
+        "Demarrage=$os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm:ss') } | ConvertTo-Json -Compress")
     if not d:
         return tr("mcp_sante.impossible_de_lire_la_fiche")
     f = d[0]
-    return (tr("mcp_sante.modele_bios_installe_processeur_cartes", v1=f.get('Modele'), v2=f.get('BIOS'), v3=f.get('Processeur'), v4=f.get('Graphiques'), v5=f.get('NVIDIA'), v6=f.get('RAMGo'), v7=f.get('WiFi'), v8=f.get('Windows')))
+    return tr("mcp_sante.modele_bios_installe_processeur_cartes", v1=f.get('Modele'), v2=f.get('BIOS'),
+              v3=f.get('Processeur'), v4=f.get('Graphiques'), v5=f.get('NVIDIA'), v6=f.get('RAMGo'), v7=f.get('WiFi'),
+              v8=f.get('Windows'), v9=f.get('Demarrage'))
 
 
 if __name__ == "__main__":

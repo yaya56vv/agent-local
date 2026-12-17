@@ -12,6 +12,7 @@ Evenements emis (interface inchangee pour le reste du noyau) :
   ("appel_partiel", {nom, arguments}) -> appel d'outil en cours de redaction (pour l'affichage en direct)
   ("fin", message)                    -> message complet {content, reasoning, tool_calls}
 """
+import asyncio
 import json
 import re
 import time
@@ -19,6 +20,7 @@ import uuid
 
 import httpx
 
+import chauffe
 import vision
 import reglages
 from langue import t as tr
@@ -28,7 +30,12 @@ from langue import t as tr
 AMORCE_DEMANDE = tr("llm.amorce_demande")
 # Entre deux outils, une reflexion COURTE suffit (decision du 12/11/2026, pour la vitesse) : la reflexion
 # complete reste au debut de la demande (comprendre, planifier) et sur une image.
+# 8f (30/11/2026) : « d'apres les resultats des outils » faisait resumer le dernier resultat lu (la fiche recopiee
+# etape par etape, une conclusion sur un autre workflow) au lieu d'avancer : l'amorce vise ce qui reste a faire.
 AMORCE_APRES_OUTIL = tr("llm.amorce_apres_outil")
+# Apres un resultat surtout en anglais, l'amorce le dit (le mail ou la page lus en anglais faisaient repasser la
+# reflexion en anglais ; ninfer refuse la penalite des mots anglais). Elle s'arrete aussi au milieu d'une phrase.
+AMORCE_APRES_OUTIL_ANGLAIS = tr("llm.amorce_apres_outil_anglais")
 AMORCE_IMAGE = tr("llm.amorce_image")
 # Pendant la reflexion seulement, les mots anglais les plus courants sont penalises : le modele derivait vers
 # l'anglais au fil des longues reflexions. La reponse et les appels d'outils (code compris) ne sont pas penalises.
@@ -37,9 +44,123 @@ _MOTS_ANGLAIS = ["the", "The", "we", "We", "need", "user", "User", "let", "Let",
                  "it", "It", "of", "for", "can", "have", "file", "files", "Next", "Actually", "maybe", "Maybe", "also"]
 PENALITE_ANGLAIS = [[" " + m, -6] for m in _MOTS_ANGLAIS] + [[m, -6] for m in _MOTS_ANGLAIS if m[0].isupper()]
 FIN_PENSEE, DEBUT_OUTIL = "</think>", "<tool_call>"
+COUPURES_MAX = 2   # 8g : demandes coupees par la chauffe au plus, par demande (ensuite elle va au bout)
+CONTROLE_CHAUFFE = 2   # 8g : secondes entre deux coups d'oeil au dernier releve pendant une demande
 BUDGET_APRES_OUTIL = 400   # jetons de reflexion entre deux outils (~12 s)
 BUDGET_REFLEXION = 2500    # jetons de reflexion au debut d'une demande ou devant une image
+BUDGET_DEPART_NORMAL = 1500   # au debut d'une demande en voie normale (reparation 8b)
 CLOTURE_REFLEXION = tr("llm.cloture_reflexion")
+# Relecture avant de rendre (28/11/2026) : la consigne de relecture prenait l'amorce d'une NOUVELLE demande, et le
+# modele repartait du debut de la mission. Une amorce et un budget a part, moyens.
+AMORCE_RELECTURE = tr("llm.amorce_relecture")
+BUDGET_RELECTURE = 1200
+# Reflexion dosee (decision du 28/11/2026, PLAN_REFLEXION_DOSEE.md). Mesure sur ninfer : apres un petit resultat
+# reussi, 227 jetons de reflexion en mediane pour un geste evident ; apres un REFUS, le modele plafonnait a 400 en
+# reecrivant tout a la main. Le programme decide d'apres les resultats du tour, sans rien demander au modele.
+BUDGET_ROUTINE = 150        # clic, frappe, etape cochee, petit fichier relu...
+BUDGET_RATTRAPAGE = 1200    # le tour qui suit une ERREUR ou un REFUS
+BUDGET_CONCEPTION = 1200    # 8x : apres un outil de conception n8n, et en voie difficile apres un resultat long
+# 8x (veille n8n du 06/12 : 400 jetons apres la reference du SDK, coupe, Qwen recopiait son message precedent)
+CONCEPTION = {"n8n__get_sdk_reference", "n8n__search_nodes", "n8n__get_node_types", "n8n__get_workflow_best_practices",
+              "n8n__validate_node_config", "n8n__validate_workflow"}
+RESULTAT_COURT = 1500       # caracteres : au-dela, un resultat est a analyser (capture d'ecran, page, bilan)
+# reparation 8c (29/11/2026) : « Code de sortie : 1 » etait pris pour un geste de routine (150 jetons) ; le modele
+# recopiait son tableau, etait coupe, et relancait la meme commande 17 fois. Un code de sortie non nul est un echec.
+_ECHEC = re.compile(r"(⟦CONTENU EXTERIEUR[^⟧]*⟧\s*)?(ERREUR|REFUS|Code de sortie : -?[1-9])")
+# Les mots qui reperent l'anglais : le filtre d'affichage de la reflexion (llm_ninfer.py) et l'amorce apres un outil.
+_MOTS_EN = set("the and to of is i we need should let so this that with it for user but will can have then now wait "
+               "okay maybe also which what are be my there they them would could first next actually check make sure "
+               "just do does not don't i'll i'm let's he she his her you your from into about".split())
+_MOTS_FR = set("le la les de des du et je il elle est que qui pour pas un une dans sur en ne se ce son sa au aux avec "
+               "mais ou donc mon ma mes il faut c'est j'ai je vais l'outil fichier fichiers dossier reponse".split())
+
+
+def anglais(phrase):
+    mots = re.findall(r"[a-zà-ÿœ']+", re.sub(r"\bTo\b", "", phrase).lower())   # « To » = teraoctet, pas « to »
+    en, fr = sum(m in _MOTS_EN for m in mots), sum(m in _MOTS_FR for m in mots)
+    return len(mots) >= 3 and en >= 2 and en > fr, len(mots)   # 28/11 : des bouts courts passaient
+
+
+def anglais_dominant(texte):
+    """Un resultat d'outil qui contient un vrai passage en anglais (mail, page) : apres lui, la reflexion derivait vers
+    l'anglais (seance 8 du 28/11/2026 : un mail de facture en anglais, a la fin d'une liste de
+    mails surtout francais ; un texte francais n'a presque aucun de ces petits mots anglais)."""
+    sans_cles = re.sub(r'"[\w ]+"\s*:', " ", (texte or "")[:20000])   # les cles JSON (« "from": ») ne comptent pas
+    mots = re.findall(r"[a-zà-ÿœ']+", sans_cles.lower())
+    en, fr = sum(m in _MOTS_EN for m in mots), sum(m in _MOTS_FR for m in mots)
+    return en >= 12 and en > 0.5 * fr
+
+
+def _dernier_tour(messages):
+    """Les resultats du dernier tour d'outils (le rappel du plan et le contexte ne comptent pas)."""
+    tour = []
+    for m in reversed(messages):
+        if m.get("contexte") or m.get("interne") == "rappel":
+            continue
+        if m.get("role") != "tool":
+            break
+        tour.append(m)
+    return tour
+
+
+_REFUGES = {"noter", "etape_faite", "chercher_outil", "plan_mission"}   # gestes qui n'avancent pas la mission (8f)
+
+
+def _appel_du_tour(messages):
+    """Indice du message du modele qui a lance le dernier tour d'outils (le contexte et le rappel ne comptent pas)."""
+    for i in range(len(messages) - 1, -1, -1):
+        m = messages[i]
+        if m.get("contexte") or m.get("interne") == "rappel" or m.get("role") == "tool":
+            continue
+        return i if m.get("tool_calls") else None
+    return None
+
+
+def _apres_outil(messages, dosage):
+    """Plafond apres un resultat d'outil. dosage = la cle "contexte" du message de la fin (agent.py) : sans elle, ou
+    avec "dosee" faux (config.json, "reflexion_dosee"), le plafond unique d'avant."""
+    if not isinstance(dosage, dict) or not dosage.get("dosee"):
+        return BUDGET_APRES_OUTIL
+    tour = _dernier_tour(messages)
+    if any(_ECHEC.match(str(m.get("content") or "")) for m in tour):
+        return BUDGET_RATTRAPAGE
+    # 8f (30/11/2026, seance 14.2) : apres une fiche lue, 400 jetons ne suffisaient pas a choisir le premier geste ; coupe,
+    # le modele prenait un geste « refuge » (noter, chercher_outil), retombait a 150 et etait coupe 6 fois de suite.
+    i = _appel_du_tour(messages)
+    noms = {a.get("function", {}).get("name") for a in messages[i].get("tool_calls") or []} if i is not None else set()
+    if "competences__lire_competence" in noms:
+        return BUDGET_RATTRAPAGE
+    if noms and noms <= _REFUGES:   # le tour d'avant garde son plafond (au moins celui d'un resultat a analyser)
+        return max(BUDGET_APRES_OUTIL, _apres_outil(messages[:i], dosage))
+    if noms & CONCEPTION:
+        return BUDGET_CONCEPTION
+    gros = any(m.get("exterieur") or len(str(m.get("content") or "")) > RESULTAT_COURT for m in tour)
+    if dosage.get("voie") == "difficile" and gros:
+        return BUDGET_CONCEPTION
+    if dosage.get("voie") == "difficile" or gros:
+        return BUDGET_APRES_OUTIL
+    return BUDGET_ROUTINE
+
+
+def choisir_amorce(messages, reflexion=None):
+    """(amorce, plafond de reflexion) d'apres le dernier message qui compte : le message de contexte (heure, bloc-notes)
+    et le rappel automatique du plan ne comptent pas (apres un rappel, la reflexion reste celle d'apres un outil).
+    Partage par llama.cpp (ici), ninfer (llm_ninfer.py) et le mode secours (llm_cloud.py, en effort)."""
+    dernier = next((m for m in reversed(messages) if not m.get("contexte") and m.get("interne") != "rappel"), {})
+    if dernier.get("image"):
+        return AMORCE_IMAGE, reflexion or BUDGET_REFLEXION
+    if dernier.get("role") == "tool":
+        dosage = next((m["contexte"] for m in reversed(messages) if m.get("contexte")), None)
+        amorce = (AMORCE_APRES_OUTIL_ANGLAIS if anglais_dominant(" ".join(str(m.get("content") or "")
+                                                                         for m in _dernier_tour(messages)))
+                  else AMORCE_APRES_OUTIL)
+        return amorce, _apres_outil(messages, dosage)
+    if dernier.get("interne") == "relecture":   # relecture avant de rendre (agent.py), pas une demande de l'utilisateur
+        return AMORCE_RELECTURE, BUDGET_RELECTURE
+    # reparation 8b (29/11/2026, mission 10.5 : ~130 lignes d'hesitation avant le premier outil) : en voie normale, le
+    # depart est plafonne plus tot ; la voie difficile et les images gardent BUDGET_REFLEXION
+    contexte = next((m["contexte"] for m in reversed(messages) if isinstance(m.get("contexte"), dict)), {})
+    return AMORCE_DEMANDE, reflexion or (BUDGET_DEPART_NORMAL if contexte.get("voie") == "normale" else BUDGET_REFLEXION)
 MARGE_REPONSE = 3072   # jetons a garder libres pour reflechir et repondre ; en dessous : "memoire pleine"
 # Reperes des messages dans le gabarit de Qwen (16/11/2026, decision de l'utilisateur) : avec eux, llama-server pose un point de
 # sauvegarde juste avant chaque message (dont le message de contexte de la fin) et, a l'etape suivante, ne relit que
@@ -104,7 +225,7 @@ def _avec_images(messages):
     prets, images = [], []
     for m in messages:
         chemin = m.get("image")
-        m = {k: v for k, v in m.items() if k not in ("image", "interne", "contexte")}   # marques internes d'agent.py
+        m = {k: v for k, v in m.items() if k not in ("image", "interne", "contexte", "accord", "exterieur", "etat")}   # marques internes d'agent.py
         if chemin:
             images.append(vision.encoder(chemin))
             m["content"] = [{"type": "text", "text": m.get("content") or ""},
@@ -131,12 +252,67 @@ async def _moteur(base):
     return nom
 
 
-async def discuter(url, messages, outils, temperature=0.6):
+# 8l, point 7 (interrupteur « relecture_arret_propre », pose par app.py) : une demande annulee (relecture coupee par une
+# nouvelle demande de l'utilisateur, tour coupe par la chauffe) arrete d'abord le morceau qui attend encore le modele, puis ferme
+# le flux ; avant, aclose() sur un flux encore en marche levait « asynchronous generator is already running », qui
+# remplacait l'annulation et s'affichait dans la fenetre
+ARRET_PROPRE = True
+
+
+async def discuter(url, messages, outils, temperature=0.6, reflexion=None):
+    """reflexion : plafond de reflexion au debut de la demande (voie rapide de l'aiguillage, 27/11/2026), sinon
+    BUDGET_REFLEXION. Le prompt, les outils et l'amorce ne changent pas : le cache du moteur est garde."""
+    if url.startswith("cloud:"):   # MODE SECOURS (25/11/2026) : le chef est un modele cloud, voir llm_cloud.py
+        import llm_cloud
+        async for evenement in llm_cloud.discuter(url, messages, outils, temperature, reflexion):
+            yield evenement
+        return
+    # LA CHAUFFE DE LA CARTE (decision du 29/11/2026, chauffe.py) : releve tant que le modele local travaille,
+    # et pause avant la demande si la memoire de la carte a atteint 100 °C (chauffe.PAUSE) (filet de securite tenu par le programme)
+    # 8g (seance 14.3 : 102 °C pendant ~20 s, la pause n'est venue qu'apres la mission) : la pause n'agissait qu'AVANT
+    # une demande. Pendant la demande, a chaque releve de 100 °C ou plus (chauffe.PAUSE), la demande est coupee
+    # (connexion fermee : le moteur arrete de calculer), la pause est faite, puis le MEME tour est refait (le debut du
+    # fil est dans la reserve du moteur ; on ne perd que le texte de ce tour). COUPURES_MAX par demande, ensuite la
+    # demande va au bout (la carte se bride d'elle-meme vers 110 °C).
+    async with chauffe.au_travail():
+        for coupures in range(COUPURES_MAX + 1):
+            await chauffe.pause_si_chaud()
+            flux = _discuter_local(url, messages, outils, temperature, reflexion)
+            coupe, suivant = False, None
+            try:
+                while True:
+                    suivant = asyncio.ensure_future(flux.__anext__())
+                    while True:   # le dernier releve est regarde a CHAQUE morceau recu (un moteur qui ecrit vite en
+                        # envoie sans arret), et toutes les CONTROLE_CHAUFFE secondes pendant qu'il calcule en silence
+                        fait, _ = await asyncio.wait({suivant}, timeout=CONTROLE_CHAUFFE)
+                        dernier = bool(fait) and not suivant.cancelled() and suivant.exception() is None \
+                            and suivant.result()[0] == "fin"   # la reponse est deja la : rien a refaire
+                        if not dernier and coupures < COUPURES_MAX and chauffe._chaud(chauffe.PAUSE):
+                            suivant.cancel()
+                            coupe = True
+                        if coupe or fait:
+                            break
+                    if coupe:
+                        break
+                    try:
+                        evenement = suivant.result()
+                    except StopAsyncIteration:
+                        return
+                    yield evenement
+            finally:
+                if ARRET_PROPRE and suivant is not None and not suivant.done():
+                    suivant.cancel()
+                    await asyncio.wait({suivant})   # le morceau en attente s'arrete avant que le flux soit ferme
+                await flux.aclose()
+            yield ("reflexion", tr("llm.carte_trop_chaude"))
+
+
+async def _discuter_local(url, messages, outils, temperature, reflexion):
     base = _base(url)
-    # Moteur ninfer (version 1.1.0, RTX 3090) : memes evenements, voir llm_ninfer.py ; sinon llama.cpp, ci-dessous.
+    # Moteur ninfer : memes evenements, voir llm_ninfer.py ; sinon llama.cpp, la suite de cette fonction.
     if await _moteur(base) == "ninfer":
         import llm_ninfer
-        async for evenement in llm_ninfer.discuter(url, messages, outils, temperature):
+        async for evenement in llm_ninfer.discuter(url, messages, outils, temperature, reflexion):
             yield evenement
         return
     types = _types(outils)
@@ -158,16 +334,8 @@ async def discuter(url, messages, outils, temperature=0.6):
         if limite and jetons > limite - MARGE_REPONSE:
             raise RuntimeError(tr("llm.memoire_pleine_la_conversation_occupe", jetons=jetons, limite=limite))
         place = (limite - jetons - 256) if limite else 8192   # ce que la reflexion et la reponse peuvent occuper
-        # le message de contexte (heure, bloc-notes) et le rappel automatique du plan (agent.py) ne comptent pas pour
-        # choisir l'amorce : apres un rappel, la reflexion reste celle d'apres un outil (courte)
-        dernier_message = next((m for m in reversed(messages)
-                                if not m.get("contexte") and m.get("interne") != "rappel"), {})
-        amorce = (AMORCE_IMAGE if dernier_message.get("image") else
-                  AMORCE_APRES_OUTIL if dernier_message.get("role") == "tool" else AMORCE_DEMANDE)
+        amorce, budget = choisir_amorce(messages, reflexion)
         prompt += ("" if prompt.rstrip().endswith("<think>") else "<think>\n") + amorce
-        # Plafond de reflexion (12/11/2026) : la consigne « deux ou trois phrases » ne suffisait pas,
-        # le modele hesitait des minutes entre deux outils. Au-dela du plafond, la reflexion est close d'office.
-        budget = BUDGET_APRES_OUTIL if amorce == AMORCE_APRES_OUTIL else BUDGET_REFLEXION
         yield ("reflexion", amorce)
 
         def avec_images(texte):   # le texte du prompt, accompagne des images qu'il designe

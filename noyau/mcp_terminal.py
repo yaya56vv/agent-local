@@ -6,9 +6,10 @@ Outil : executer_powershell.
 """
 import os
 import re
-import subprocess
 import winreg
 from pathlib import Path
+
+import processus
 
 from mcp.server.fastmcp import FastMCP
 from langue import t as tr
@@ -16,6 +17,7 @@ from langue import t as tr
 serveur = FastMCP("terminal")
 PROFIL = str(Path.home())
 LIMITE = 12000   # caracteres de sortie renvoyes au modele
+DELAI = 60   # secondes par defaut (8e, 30/11/2026 : avant 120, et une commande restait figee malgre lui)
 
 
 def _environnement():
@@ -60,17 +62,18 @@ ENV = _environnement()
 
 
 @serveur.tool(description=tr("outil.terminal.executer_powershell"))
-def executer_powershell(commande: str, dossier: str = "", delai_secondes: int = 120) -> str:
+async def executer_powershell(commande: str, dossier: str = "", delai_secondes: int = 60) -> str:
     dossier = dossier.strip().strip('"') or PROFIL
     if not os.path.isdir(dossier):
         return tr("mcp_terminal.erreur_le_dossier_n_existe", dossier=dossier)
-    delai = max(5, min(int(delai_secondes or 120), 600))
+    delai = max(5, min(int(delai_secondes or DELAI), 600))
     script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; " + commande
-    try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], cwd=dossier, env=ENV,
-                           capture_output=True, timeout=delai, encoding="utf-8", errors="replace")
-    except subprocess.TimeoutExpired:
-        return tr("mcp_terminal.erreur_la_commande_a_depasse", delai=delai)
+    try:   # async (8e) : une commande longue ne bloque plus le serveur, et Stop l'arrete avec ses programmes
+        r = await processus.lancer_async(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], delai,
+                                         cwd=dossier, env=ENV)
+    except processus.DelaiDepasse as e:
+        return tr("mcp_terminal.erreur_la_commande_a_depasse", delai=delai) + (
+            tr("mcp_terminal.sortie_avant_arret", sortie=e.sortie.strip()[:2000]) if e.sortie.strip() else "")
     sortie = (r.stdout or "").strip()
     erreurs = (r.stderr or "").strip()
     texte = tr("mcp_terminal.code_de_sortie", v1=r.returncode)
@@ -90,10 +93,14 @@ def mettre_a_la_corbeille(chemin: str) -> str:
     if os.path.splitdrive(cible)[1] in ("\\", "/", ""):
         return tr("mcp_terminal.erreur_on_ne_met_pas")
     methode = "DeleteDirectory" if os.path.isdir(cible) else "DeleteFile"
-    script = (tr("mcp_terminal.add_type_assemblyname_microsoft_visualbasic", methode=methode))
-    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                       env={**ENV, "CIBLE_CORBEILLE": cible}, capture_output=True, timeout=120,
-                       encoding="utf-8", errors="replace")
+    script = ("Add-Type -AssemblyName Microsoft.VisualBasic; "
+              f"[Microsoft.VisualBasic.FileIO.FileSystem]::{methode}($env:CIBLE_CORBEILLE, 'OnlyErrorDialogs', "
+              "'SendToRecycleBin')")
+    try:
+        r = processus.lancer(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], DELAI,
+                             env={**ENV, "CIBLE_CORBEILLE": cible})
+    except processus.DelaiDepasse:
+        return tr("mcp_terminal.corbeille_delai_depasse", delai=DELAI, cible=cible)
     if os.path.exists(cible):
         return tr("mcp_terminal.erreur_n_a_pas_pu", cible=cible, v1=(r.stderr or '').strip()[:500])
     return tr("mcp_terminal.mis_a_la_corbeille_recuperable", cible=cible)
@@ -109,33 +116,42 @@ def executer_en_administrateur(commande: str, raison: str, delai_secondes: int =
     dossier = os.path.join(tempfile.gettempdir(), "agent_admin", time.strftime("%Y%m%d-%H%M%S"))
     os.makedirs(dossier, exist_ok=True)
     script, sortie = os.path.join(dossier, "commande.ps1"), os.path.join(dossier, "sortie.txt")
+    code_fichier = os.path.join(dossier, "code.txt")   # 8q : le code de sortie, ecrit en dernier par l'administrateur
     corps = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'\n"
-             f"try {{ & {{ {commande} }} *>&1 | Out-String -Width 200 | Out-File -FilePath '{sortie}' -Encoding utf8 }}\n"
-             f"catch {{ \"{tr('commun.erreur_deux_points')}$($_.Exception.Message)\" | Out-File -FilePath '{sortie}' -Encoding utf8 }}\n")
+             "$global:LASTEXITCODE = 0\n"
+             f"try {{ $r = & {{ {commande} }} *>&1; $ok = $?\n"
+             f"  $r | Out-String -Width 200 | Out-File -FilePath '{sortie}' -Encoding utf8\n"
+             "  $code = if ($LASTEXITCODE) { $LASTEXITCODE } elseif (-not $ok) { 1 } else { 0 } }\n"
+             f"catch {{ \"{tr('commun.erreur_deux_points')}$($_.Exception.Message)\" | Out-File -FilePath '{sortie}' "
+             "-Encoding utf8; $code = 1 }\n"
+             f"Set-Content -Path '{code_fichier}' -Value $code -Encoding ascii\n")
     with open(script, "w", encoding="utf-8-sig") as f:
         f.write(corps)
     lanceur = (f"try {{ Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "
                f"'-NoProfile','-ExecutionPolicy','Bypass','-File','{script}' -ErrorAction Stop; 'LANCE' }} "
                f"catch {{ 'REFUSE' }}")
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", lanceur], env=ENV, capture_output=True,
-                           timeout=delai, encoding="utf-8", errors="replace")
-    except subprocess.TimeoutExpired:
+        r = processus.lancer(["powershell", "-NoProfile", "-Command", lanceur], delai, env=ENV)
+    except processus.DelaiDepasse:
         return tr("mcp_terminal.erreur_pas_de_reponse_apres", delai=delai)
     if "REFUSE" in (r.stdout or ""):
         return tr("mcp_terminal.refus_l_utilisateur_n_a")
     # Start-Process -Verb RunAs ne patiente pas toujours vraiment : on attend que la sortie soit ecrite
     debut = time.time()
     while time.time() - debut < delai:
-        if os.path.exists(sortie) and os.path.getsize(sortie) > 0:
-            time.sleep(1)
+        if os.path.exists(code_fichier) and os.path.getsize(code_fichier) > 0:
             break
         time.sleep(1)
     try:
         texte = open(sortie, encoding="utf-8-sig", errors="replace").read().strip()
     except OSError:
         texte = tr("mcp_terminal.aucune_sortie")
-    texte = tr("mcp_terminal.execute_en_administrateur_sortie") + (texte or "(vide)")
+    try:   # 8q : le code de sortie, comme le terminal ordinaire ; absent = rien de sur
+        code = open(code_fichier, encoding="ascii").read().strip()
+    except OSError:
+        code = ""
+    texte = (tr("mcp_terminal.code_de_sortie", code=code) if code.lstrip("-").isdigit() else
+             tr("mcp_terminal.admin_sans_code")) + tr("mcp_terminal.execute_en_administrateur_sortie") + (texte or "(vide)")
     return texte[:LIMITE] + (tr("mcp_terminal.sortie_coupee") if len(texte) > LIMITE else "")
 
 

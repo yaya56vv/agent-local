@@ -392,7 +392,7 @@ def catalogue():
 
 
 def carte(f):
-    """La ligne d'une fiche au catalogue (du chef, et du plan par le cloud : mcp_cloud.preparer_plan)."""
+    """La ligne d'une fiche au catalogue du chef."""
     # la premiere idee de la description, 110 caracteres au plus, coupee sur un mot (le catalogue tient en ~2 500 jetons)
     description = re.split(r"\s(?:[:;(]|—)\s?|(?<=\.)\s", f["description"].strip(), maxsplit=1)[0]
     if len(description) > 110:
