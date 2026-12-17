@@ -4,8 +4,9 @@ L'installation d'un pilote (autorisee par l'utilisateur) passe par la consigne d
 Outils : peripheriques_en_erreur, details_peripherique (libres).
 """
 import json
-import subprocess
 import unicodedata
+
+import processus
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -54,8 +55,7 @@ CODES = {
 def _powershell(script):
     """Execute une commande PowerShell de LECTURE et renvoie son resultat JSON decode."""
     commande = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + script
-    sortie = subprocess.run(["powershell", "-NoProfile", "-Command", commande], capture_output=True,
-                            timeout=90, encoding="utf-8", errors="replace").stdout.strip()
+    sortie = processus.lancer(["powershell", "-NoProfile", "-Command", commande], 90).stdout.strip()
     if not sortie:
         return []
     donnees = json.loads(sortie)

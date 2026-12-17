@@ -10,8 +10,9 @@ import json
 import os
 import random
 import string
-import subprocess
 import time
+
+import processus
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -74,11 +75,11 @@ def _demander(geste, cible, attente):
         # PAS ete lance (confirmation refusee ou fermee). Sans reponse en 10 minutes, la demande est retiree aussi : si
         # la confirmation etait acceptee plus tard, le repartiteur ne trouverait aucune demande et ne ferait rien.
         try:
-            code = subprocess.run([powershell, "-NoProfile", "-Command",
-                                   f"Start-Process '{powershell}' -Verb RunAs -WindowStyle Hidden -ArgumentList "
-                                   f"'-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{repartiteur}\"'"],
-                                  capture_output=True, timeout=600, creationflags=subprocess.CREATE_NO_WINDOW).returncode
-        except subprocess.TimeoutExpired:
+            code = processus.lancer([powershell, "-NoProfile", "-Command",
+                                     f"Start-Process '{powershell}' -Verb RunAs -WindowStyle Hidden -ArgumentList "
+                                     f"'-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{repartiteur}\"'"],
+                                    600).returncode
+        except processus.DelaiDepasse:
             code = 1
         if code:   # confirmation Windows refusee, fermee ou restee sans reponse : la demande est retiree, rien n'a ete fait
             try:
@@ -87,7 +88,7 @@ def _demander(geste, cible, attente):
                 pass
             return None, tr("mcp_reparation.confirmation_windows_refusee")
     else:
-        subprocess.run(["schtasks", "/run", "/tn", TACHE], capture_output=True, timeout=20)
+        processus.lancer(["schtasks", "/run", "/tn", TACHE], 20)
     return id_, _attendre(id_, attente)
 
 

@@ -6,7 +6,8 @@ Outils libres : chercher_logiciel, fiche_logiciel, logiciels_installes.
 Sur autorisation (par defaut) : installer_logiciel, mettre_a_jour_logiciel, desinstaller_logiciel.
 """
 import re
-import subprocess
+
+import processus
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -20,8 +21,8 @@ ID_VALIDE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-_+]{1,120}$")
 
 def _winget(arguments, delai=120):
     try:
-        r = subprocess.run(["winget", *arguments], capture_output=True, timeout=delai)
-    except subprocess.TimeoutExpired:
+        r = processus.lancer(["winget", *arguments], delai, texte=False)
+    except processus.DelaiDepasse:
         return 1, tr("mcp_logiciels.winget_n_a_pas_termine", delai=delai)
     sortie = r.stdout.decode("utf-8", errors="replace")
     # retire l'animation de progression de winget (rotation - \ | /, barres de blocs, compteurs d'octets)

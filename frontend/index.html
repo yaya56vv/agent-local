@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/dashboard.css?v=26">
-    <link rel="stylesheet" href="css/mission_panel.css?v=9">
+    <link rel="stylesheet" href="css/dashboard.css?v=30">
+    <link rel="stylesheet" href="css/mission_panel.css?v=12">
     <link rel="stylesheet" href="css/assistant.css?v=3">
     <!-- Font Awesome pour les icônes -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -144,6 +144,8 @@
                     rows="2"
                 ></textarea>
                 <div id="chat-buttons" class="chat-buttons">
+                    <button id="ajouter-file" class="file-btn" type="button" hidden
+                            title="Nouvelle mission indépendante, même pendant une question">+ Ajouter à la file</button>
                     <div class="chat-buttons-row">
                         <label for="file-input" class="file-button" title="Joindre un fichier" data-i18n-title="ui.page.joindre_un_fichier">
                             <i class="fas fa-paperclip"></i>
@@ -218,9 +220,18 @@
                 <span class="mission-etat-badge inactive" id="mission-etat-badge"><span data-i18n="ui.page.inactif">Inactif</span></span>
             </div>
 
+            <section id="file-panel" hidden aria-label="File des missions">
+                <div class="file-entete">
+                    <button id="file-ouvrir" type="button" aria-expanded="false" aria-controls="file-liste">File · 0</button>
+                    <button id="file-stop" type="button" class="file-btn">Geler les départs</button>
+                </div>
+                <div id="file-info" role="status" aria-live="polite"></div>
+                <div id="file-liste" hidden></div>
+            </section>
+
             <!-- Zone A: Objectif et Timeline -->
             <div class="mission-objectif-zone">
-                <div class="mission-objectif-label"><span data-i18n="ui.page.objectif">Objectif</span></div>
+                <div class="mission-objectif-label"><span data-i18n="ui.page.objectif">Contrat de la mission</span></div>
                 <div class="mission-objectif-texte" id="mission-objectif-texte"></div>
                 <div class="mission-timeline"></div>
             </div>
@@ -245,10 +256,16 @@
 
                 <!-- Boutons de contrôle -->
                 <div class="mission-controles">
-                    <button id="btn-mission-annuler" class="mission-btn danger-outline" title="Annuler mission" data-i18n-title="ui.page.annuler_mission">
+                    <button id="btn-mission-pause" type="button" class="mission-btn mission-btn-pause" disabled data-i18n="ui.page.pause">Pause</button>
+                    <button id="btn-mission-annuler" class="mission-btn danger-outline" title="Stop · arrêter et geler les prochains départs" aria-label="Stop" data-i18n-title="ui.page.annuler_mission">
                         <i class="fas fa-times"></i>
                     </button>
                 </div>
+                <form id="mission-reprise" hidden>
+                    <label for="mission-consigne">Consigne pour la suite (facultative)</label>
+                    <textarea id="mission-consigne" class="mission-input" rows="2" maxlength="4000"></textarea>
+                    <button type="submit" class="mission-btn mission-btn-reprendre">Reprendre</button>
+                </form>
             </div>
 
             <!-- Zone D: Métriques -->
@@ -310,6 +327,14 @@
             <button class="btn-modal btn-danger" id="confirm-deny-btn">
                 <i class="fas fa-times"></i> <span data-i18n="ui.page.refuser">Refuser</span>
             </button>
+            <button class="btn-modal btn-success" id="confirm-mission-btn" hidden
+                    title="Plus aucune demande d'accord pour cette mission, sauf les gestes listés ci-dessus">
+                <i class="fas fa-layer-group"></i> Toute la mission
+            </button>
+            <button class="btn-modal btn-success" id="confirm-always-btn" hidden
+                    title="Autoriser ce geste précis à chaque fois (même outil, même cible) : retirable dans « Accords permanents »">
+                <i class="fas fa-infinity"></i> Toujours
+            </button>
             <button class="btn-modal btn-success" id="confirm-approve-btn">
                 <i class="fas fa-check"></i> <span data-i18n="ui.page.autoriser">Autoriser</span>
             </button>
@@ -331,7 +356,7 @@
 <script src="./js/textes.js"></script>
 <script src="./js/langue_ui.js?v=1"></script>
 <script src="./js/artefacts.js?v=1"></script>
-<script src="./js/agent_v2.js?v=21"></script>
+<script src="./js/agent_v2.js?v=33"></script>
 <script src="./js/assistant.js?v=3"></script>
 </body>
 </html>

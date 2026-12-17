@@ -22,6 +22,10 @@ moteur/
 outils/windows-mcp/
 modules/dictee/.venv/
 modules/voix-xtts/.venv/
+# Outils que l'agent se forge lui-meme
+noyau/outils_forges/
+# Journaux precedents de ninfer (5 gardes)
+noyau/ninfer_serveur.log.*
 
 # Fichier genere au demarrage (textes de la langue choisie)
 frontend/js/textes.js

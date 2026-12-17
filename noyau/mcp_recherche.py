@@ -80,6 +80,14 @@ def lire_page(adresse: str, longueur_max: int = 6000) -> str:
             if _adresse_locale(adresse):
                 return tr("mcp_recherche.refus_la_page_redirige_vers")
         r.raise_for_status()
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code in (401, 403, 429, 451):
+            # reparation 8 (29/11/2026) : pages DGCCRF en 403, puis un contenu attribue a un texte jamais lu
+            return (f"ERREUR : page inaccessible ({e.response.status_code} : le site refuse la lecture automatique). "
+                    "Essaie une autre adresse officielle (legifrance.gouv.fr, eur-lex.europa.eu, service-public.fr, "
+                    "entreprendre.service-public.gouv.fr, une autre page du meme site). Si aucune ne s'ouvre, dis dans "
+                    "ta reponse ET dans le document que cette source n'a pas pu etre lue, et ne lui attribue rien.")
+        return f"ERREUR : page inaccessible ({e})."
     except httpx.HTTPError as e:
         return tr("mcp_recherche.erreur_page_inaccessible", e=e)
     if "html" not in r.headers.get("content-type", ""):

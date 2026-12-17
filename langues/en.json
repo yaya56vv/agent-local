@@ -1160,5 +1160,6 @@
  "ui.agent_v2.moteur": "Engine",
  "ui.agent_v2.moteur_aide": "Model engine: ninfer (fast, RTX 3090) or llama.cpp",
  "ui.agent_v2.moteur_change": "Changing engine…",
- "ui.agent_v2.moteur_arrete": "Engine stopped"
+ "ui.agent_v2.moteur_arrete": "Engine stopped",
+ "ui.page.pause": "Pause"
 }

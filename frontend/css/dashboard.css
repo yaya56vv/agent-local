@@ -513,6 +513,11 @@ body.safe-mode .dashboard-right {
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.audio-output-selector select:disabled {   /* 9B : Moteur sous Qwen4 */
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .audio-output-selector select:focus {
     border-color: #38bdf8;
     box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
@@ -3820,6 +3825,10 @@ body.feature-animations-off *::after {
     justify-content: flex-end;
 }
 
+/* 8g (30/11/2026) : un bouton cache le reste ; sans cette ligne, display:flex ci-dessous montrait « Toujours » meme
+   quand il n'est pas permis (un clic y valait alors un simple « Autoriser », rien n'etait retenu) */
+[hidden] { display: none !important; }
+
 .btn-modal {
     padding: 10px 24px;
     border: none;
@@ -5033,3 +5042,23 @@ body.feature-animations-off *::after {
 .agent-card {
     position: relative;
 }
+
+/* Question unique (27/11/2026) : carte dans le fil, distincte de la fenetre d'accord */
+.flux-cell.question-carte { border-color: var(--accent-color); }
+.question-choix { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.question-bouton { background: rgba(0, 224, 255, 0.08); border: 1px solid rgba(0, 224, 255, 0.4); color: inherit;
+    border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+.question-bouton.conseille { border-color: var(--accent-color); font-weight: 600; }
+.question-bouton:hover:not(:disabled) { background: rgba(0, 224, 255, 0.2); }
+.question-bouton:disabled { opacity: 0.45; cursor: default; }
+
+/* 8w : resume de la mission dans la fenetre d accord (« Toute la mission ») */
+.modal-warning-footer .accord-mission {
+    text-align: left;
+    color: var(--text-muted, #cbd5e1);
+    font-size: 12.5px;
+    margin-top: 10px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+.accord-mission ol, .accord-mission ul { margin: 4px 0 8px 18px; padding: 0; }

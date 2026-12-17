@@ -2,10 +2,13 @@
 
 Rythmes : quotidien (heure), hebdomadaire (jour + heure), intervalle (toutes les N minutes), une_fois (date + heure).
 Les taches sont rangees dans la base du carnet (donnees/memoire.db). Elles ne tournent que fenetre ouverte :
-une tache manquee pendant que la fenetre etait fermee n'est pas rattrapee, elle reprend a sa prochaine heure.
+une tache manquee pendant que la fenetre etait fermee n'est pas rattrapee (decision de l'utilisateur : rien ne se lance par
+surprise), elle reprend a sa prochaine heure. Le bilan n'est plus une tache a heure fixe : c'est le cycle, qui part
+apres 5 missions de l'utilisateur (apprentissage.py, decision du 28/11/2026).
 """
 from datetime import datetime, timedelta
 
+from contextlib import closing
 from memoire import connexion
 from langue import t as tr
 
@@ -19,6 +22,11 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS taches (
 def _cnx():
     c = connexion()
     c.execute(SCHEMA)
+    # 28/11/2026 : le bilan du dimanche (seule tache « faite par le programme », colonne action) devient le cycle des
+    # 5 missions : sa ligne et la colonne disparaissent du carnet
+    if "action" in {l["name"] for l in c.execute("PRAGMA table_info(taches)")}:
+        c.execute("DELETE FROM taches WHERE action IS NOT NULL")
+        c.execute("ALTER TABLE taches DROP COLUMN action")
     return c
 
 
@@ -72,7 +80,7 @@ def ajouter(titre, consigne, rythme, heure=None, jour=None, minutes=None, date=N
     prochaine = prochaine_execution(t)
     if prochaine is None:
         raise ValueError(tr("planificateur.cette_date_est_deja_passee"))
-    with _cnx() as c:
+    with closing(_cnx()) as c, c:
         cur = c.execute("""INSERT INTO taches(titre, consigne, rythme, heure, jour, minutes, date, prochaine, creee)
                            VALUES (?,?,?,?,?,?,?,?,?)""",
                         (titre.strip(), consigne.strip(), rythme, heure, jour, minutes, date,
@@ -81,7 +89,7 @@ def ajouter(titre, consigne, rythme, heure=None, jour=None, minutes=None, date=N
 
 
 def lister():
-    with _cnx() as c:
+    with closing(_cnx()) as c, c:
         taches = [dict(l) for l in c.execute("SELECT * FROM taches WHERE active=1 ORDER BY prochaine")]
     for t in taches:
         t["rythme_lisible"] = decrire(t)
@@ -89,7 +97,7 @@ def lister():
 
 
 def supprimer(id_tache):
-    with _cnx() as c:
+    with closing(_cnx()) as c, c:
         ligne = c.execute("SELECT titre FROM taches WHERE id=? AND active=1", (id_tache,)).fetchone()
         if not ligne:
             return None
@@ -97,25 +105,49 @@ def supprimer(id_tache):
         return ligne["titre"]
 
 
+def lancer_maintenant(id_tache):
+    """8f (30/11/2026) : la tache part au prochain passage de la surveillance (30 s au plus, des que l'agent est libre),
+    exactement comme a son heure ; ensuite elle reprend son rythme. Rend son titre, ou None."""
+    with closing(_cnx()) as c, c:
+        ligne = c.execute("SELECT titre FROM taches WHERE id=? AND active=1", (id_tache,)).fetchone()
+        if not ligne:
+            return None
+        c.execute("UPDATE taches SET prochaine=? WHERE id=?", (datetime.now().isoformat(timespec="minutes"), id_tache))
+        return ligne["titre"]
+
+
 def echues(maintenant=None):
     maintenant = (maintenant or datetime.now()).isoformat(timespec="minutes")
-    with _cnx() as c:
+    with closing(_cnx()) as c, c:
         return [dict(l) for l in c.execute("SELECT * FROM taches WHERE active=1 AND prochaine <= ? ORDER BY prochaine",
                                            (maintenant,))]
 
 
-def marquer_executee(t, resultat):
+def mission_prevue_avant(minutes):
+    """Une tache arrive-t-elle dans les `minutes` qui viennent ? (le reve, l'exploration et le banc lui laissent la
+    place)"""
+    limite = (datetime.now() + timedelta(minutes=minutes)).isoformat(timespec="minutes")
+    with closing(_cnx()) as c, c:
+        return c.execute("SELECT 1 FROM taches WHERE active=1 AND prochaine <= ?", (limite,)).fetchone() is not None
+
+
+def marquer_executee(t, resultat, connexion_file=None):
+    """La clôture de la file et le déplacement de l'échéance forment une seule transaction."""
+    if connexion_file is None:
+        with closing(_cnx()) as c, c:
+            return marquer_executee(t, resultat, c)
     suivante = prochaine_execution(t)
-    with _cnx() as c:
-        c.execute("UPDATE taches SET derniere=?, dernier_resultat=?, prochaine=?, active=? WHERE id=?",
-                  (datetime.now().isoformat(timespec="minutes"), (resultat or "")[:500],
-                   suivante.isoformat(timespec="minutes") if suivante else None, 1 if suivante else 0, t["id"]))
+    connexion_file.execute("""UPDATE taches SET derniere=?, dernier_resultat=?, prochaine=?, active=?
+                            WHERE id=? AND active=1 AND prochaine=?""",
+                           (datetime.now().isoformat(timespec="minutes"), (resultat or "")[:500],
+                            suivante.isoformat(timespec="minutes") if suivante else None, 1 if suivante else 0,
+                            t["id"], t["prochaine"]))
 
 
 def recaler_manquees():
     """Au demarrage : une tache dont l'heure est passee depuis plus de 10 minutes n'est pas rattrapee."""
     limite = datetime.now() - timedelta(minutes=10)
-    with _cnx() as c:
+    with closing(_cnx()) as c, c:
         for l in c.execute("SELECT * FROM taches WHERE active=1 AND prochaine < ?",
                            (limite.isoformat(timespec="minutes"),)).fetchall():
             t = dict(l)

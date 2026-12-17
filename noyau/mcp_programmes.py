@@ -7,10 +7,11 @@ fermer_programme (sur autorisation : un programme ferme peut perdre un travail n
 """
 import json
 import os
-import subprocess
 import time
 import unicodedata
 from pathlib import Path
+
+import processus
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -56,8 +57,7 @@ def _trouver(nom):
 
 
 def _powershell(script):
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True,
-                       text=True, encoding="utf-8", errors="replace", timeout=30)
+    r = processus.lancer(["powershell", "-NoProfile", "-Command", script], 30)
     return r.stdout.strip()
 
 
