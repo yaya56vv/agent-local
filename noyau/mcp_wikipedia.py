@@ -5,7 +5,7 @@ Internet est coupe), en lecture seule, ni serveur, ni Docker, ni Internet.
 - Les autres collections du catalogue bibliotheque_hors_ligne.json (s'il existe), rangees dans le meme dossier :
   ZIM de Kiwix, documentations en Markdown (archives .zip), PDF.
 Module FACULTATIF : libzim est sous licence GPL-3.0 (installee a part : requirements-wikipedia.txt) ; les PDF sont lus
-par PyMuPDF (AGPL-3.0), importe seulement si une collection PDF est presente.
+par pypdf (BSD-3), deja parmi les dependances d'Agent Local.
 Outils : lister_sources, chercher_wikipedia, lire_article.
 """
 import json

@@ -31,15 +31,17 @@ def capturer_ecran():
 def _dessiner(chemin, page, cote_voulu, redresser):
     """La page `page` (1 = premiere) en image PIL, cote_voulu pixels au plus grand cote. redresser (8j) : une page
     SCANNEE (sans texte) est tournee comme Tesseract le dit (orientation). Rend (image, angle applique)."""
-    import pymupdf
-    with pymupdf.open(chemin) as doc:
-        if not 1 <= page <= doc.page_count:
-            raise ValueError(f"ce PDF a {doc.page_count} page(s) : donne une page entre 1 et {doc.page_count}")
+    import pypdfium2
+    doc = pypdfium2.PdfDocument(chemin)
+    try:
+        if not 1 <= page <= len(doc):
+            raise ValueError(f"ce PDF a {len(doc)} page(s) : donne une page entre 1 et {len(doc)}")
         p = doc[page - 1]
-        cote = max(p.rect.width, p.rect.height) or 1
-        pixmap = p.get_pixmap(matrix=pymupdf.Matrix(cote_voulu / cote, cote_voulu / cote))
-        scannee = not p.get_text().strip()
-    image = Image.open(io.BytesIO(pixmap.tobytes("png"))).convert("RGB")
+        cote = max(p.get_size()) or 1
+        image = p.render(scale=cote_voulu / cote).to_pil().convert("RGB")
+        scannee = not p.get_textpage().get_text_bounded().strip()
+    finally:
+        doc.close()
     angle = orientation(image) if redresser and scannee else 0
     return (image.rotate(-angle, expand=True) if angle else image), angle
 

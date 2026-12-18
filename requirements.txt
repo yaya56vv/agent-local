@@ -39,6 +39,7 @@ pydantic-settings==2.16.2
 pydantic_core==2.50.4
 PyJWT==2.15.1
 pypdf==7.0.0
+pypdfium2==5.15.2
 python-docx==1.2.0
 python-dotenv==1.2.4
 python-multipart==0.0.33
