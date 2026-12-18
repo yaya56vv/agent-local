@@ -2,6 +2,11 @@
 
 French version: [CHANGELOG.fr.md](CHANGELOG.fr.md)
 
+## 1.0.3 (December 2026)
+
+- The optional Hermès module had not started since 1.0.0: its tool server stopped at launch on an error (`NameError: name 'tr' is not defined`), so Hermès's tools were missing from the agent. Fixed.
+- Nothing else changes.
+
 ## 1.0.2 (December 2026)
 
 **Privacy fix, recommended for everyone.**
