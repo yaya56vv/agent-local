@@ -145,7 +145,7 @@ def _apres_outil(messages, dosage):
 def choisir_amorce(messages, reflexion=None):
     """(amorce, plafond de reflexion) d'apres le dernier message qui compte : le message de contexte (heure, bloc-notes)
     et le rappel automatique du plan ne comptent pas (apres un rappel, la reflexion reste celle d'apres un outil).
-    Partage par llama.cpp (ici), ninfer (llm_ninfer.py) et le mode secours (llm_cloud.py, en effort)."""
+    Partage par llama.cpp (ici) et ninfer (llm_ninfer.py)."""
     dernier = next((m for m in reversed(messages) if not m.get("contexte") and m.get("interne") != "rappel"), {})
     if dernier.get("image"):
         return AMORCE_IMAGE, reflexion or BUDGET_REFLEXION
@@ -262,11 +262,6 @@ ARRET_PROPRE = True
 async def discuter(url, messages, outils, temperature=0.6, reflexion=None):
     """reflexion : plafond de reflexion au debut de la demande (voie rapide de l'aiguillage, 27/11/2026), sinon
     BUDGET_REFLEXION. Le prompt, les outils et l'amorce ne changent pas : le cache du moteur est garde."""
-    if url.startswith("cloud:"):   # MODE SECOURS (25/11/2026) : le chef est un modele cloud, voir llm_cloud.py
-        import llm_cloud
-        async for evenement in llm_cloud.discuter(url, messages, outils, temperature, reflexion):
-            yield evenement
-        return
     # LA CHAUFFE DE LA CARTE (decision du 29/11/2026, chauffe.py) : releve tant que le modele local travaille,
     # et pause avant la demande si la memoire de la carte a atteint 100 °C (chauffe.PAUSE) (filet de securite tenu par le programme)
     # 8g (seance 14.3 : 102 °C pendant ~20 s, la pause n'est venue qu'apres la mission) : la pause n'agissait qu'AVANT

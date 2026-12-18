@@ -13,7 +13,7 @@ ses conversations et range sa memoire, par petits morceaux interruptibles :
      au moins deux conversations -> lecon.
 Le modele propose (JSON, aucun outil) ; apprentissage.py verifie et ecrit, tout entre dans le registre (origine
 'reve'), retirable. Une demande de l'utilisateur annule la tache (app._abandonner_fond) : seul le morceau en cours est perdu.
-Jamais : souvenirs essentiels, garde-fous, configuration, ce que l'utilisateur a retire, mode secours (cloud).
+Jamais : souvenirs essentiels, garde-fous, configuration, ce que l'utilisateur a retire.
 """
 import json
 import re

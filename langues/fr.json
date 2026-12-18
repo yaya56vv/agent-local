@@ -1191,5 +1191,11 @@
  "moteurs.repond_de_nouveau": "le modèle répond de nouveau.",
  "moteurs.relance": "{nom} s'était arrêté : je l'ai relancé.",
  "moteurs.repli": "{premier} ne repart pas : je passe sur {nom}.",
- "moteurs.ne_repart_pas": "le modèle local ne repart pas : relance Agent Local."
+ "moteurs.ne_repart_pas": "le modèle local ne repart pas : relance Agent Local.",
+ "assistant.pilote_trop_ancien_ninfer": "Votre pilote NVIDIA (version {version}) est trop ancien pour ninfer, qui demande la version {minimum} ou plus récente. Installez le dernier pilote depuis le site de NVIDIA, redémarrez, puis revenez à cet écran.",
+ "assistant.runtime_vc_installation": "Installation du runtime Microsoft Visual C++ 2022, nécessaire à ninfer : Windows va vous demander votre accord.",
+ "assistant.runtime_vc_signature": "Le programme d'installation de Microsoft n'a pas une signature valide de Microsoft : il n'a pas été lancé.",
+ "assistant.runtime_vc_echec": "Le runtime Microsoft Visual C++ n'a pas pu être installé (code {code}). Installez-le depuis le site de Microsoft (« Visual C++ Redistributable », x64), puis recommencez.",
+ "assistant.moteur_illisible": "L'archive du moteur n'a pas la forme attendue : rien n'a été installé.",
+ "lanceur.repli_moteur": "{premier} ne démarre pas : essai avec {nom}."
 }

@@ -19,7 +19,7 @@ import apprentissage
 import etats
 import filet
 import memoire
-from mcp_cloud import _contient_sensible, _masquer   # memes refus et meme masquage que pour le cloud
+from mcp_cloud import _contient_sensible   # memes refus que pour le cloud
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS exemples (
@@ -320,9 +320,8 @@ def annonce(e, moteur):
     return f"⏱ mission longue, {texte}" if mediane >= MISSION_LONGUE else f"⏱ {texte}"
 
 
-def texte_pour_le_modele(e, masquer=False):
-    """Le bloc du message systeme. masquer=True (mode secours, chef dans le cloud) : adresses, telephones et chemins
-    remplaces par des reperes, comme pour le conseiller cloud."""
+def texte_pour_le_modele(e):
+    """Le bloc du message systeme."""
     etapes, appels, pieges = json.loads(e["etapes"]), json.loads(e["appels"]), json.loads(e["pieges"])
     texte = (f"EXEMPLE D'UNE MISSION SEMBLABLE QUI A REUSSI ({e['reussites']} fois, en {e['meilleure_duree']:.0f} s au "
              f"mieux) : demande « {e['demande']} »\n"
@@ -331,7 +330,7 @@ def texte_pour_le_modele(e, masquer=False):
              + (("Pieges evites : " + " ; ".join(pieges) + "\n") if pieges else "")
              + "Inspire-toi de ce chemin qui a marche pour aller droit au but, sans le recopier aveuglement : "
                "la demande d'aujourd'hui peut differer.")
-    return _masquer(texte)[0] if masquer else texte
+    return texte
 
 
 # ---------- registre : retirer / remettre / fusionner ----------

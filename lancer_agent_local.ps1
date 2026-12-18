@@ -87,15 +87,25 @@ if ($config.premier_lancement_fait) {
     } elseif (-not $etat.installe) {
         Attention (T 'lanceur.moteur_introuvable')
     } else {
-        $idMoteur = [int](& $python moteurs.py demarrer)
-        $p = Get-Process -Id $idMoteur -ErrorAction SilentlyContinue
+        # le moteur choisi, puis l'autre moteur installe s'il ne demarre pas (ninfer -> llama.cpp, ou l'inverse)
+        function Demarrer-Moteur($nom) {
+            $idMoteur = [int](& $python moteurs.py demarrer $nom)
+            $p = Get-Process -Id $idMoteur -ErrorAction SilentlyContinue
+            for ($i = 1; $i -le 100; $i++) {
+                Start-Sleep -Seconds 3
+                if (-not $p -or $p.HasExited) { return $false }
+                if (Modele-Pret $port) { return $true }
+                if ($i % 5 -eq 0) { Write-Host "    ... $($i * 3) s" }
+            }
+            return $false
+        }
         Write-Host "  $(T 'lanceur.chargement_modele' @{ nom = "$(Split-Path -Leaf $etat.modele) - $($etat.nom)" })"
-        $pret = $false
-        for ($i = 1; $i -le 100; $i++) {
-            Start-Sleep -Seconds 3
-            if (-not $p -or $p.HasExited) { break }
-            if (Modele-Pret $port) { $pret = $true; break }
-            if ($i % 5 -eq 0) { Write-Host "    ... $($i * 3) s" }
+        $pret = Demarrer-Moteur $etat.moteur
+        if (-not $pret -and $etat.repli) {
+            & $python -c "import moteurs; moteurs.arreter()"   # le notre seulement
+            Start-Sleep -Seconds 3   # le temps que la carte rende sa memoire
+            Attention (T 'lanceur.repli_moteur' @{ premier = $etat.nom; nom = $etat.nom_repli })
+            $pret = Demarrer-Moteur $etat.repli
         }
         if ($pret) { Ok (T 'lanceur.modele_pret') }
         else {

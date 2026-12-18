@@ -66,6 +66,10 @@ CONTEXTES = [65536, 131072, 262144]
 # prise en charge par ninfer). Meme modele Qwen3.8-27B, au format .ninfer (vision comprise, pas de fichier mmproj).
 PALIER_NINFER = {"id": "ninfer", "memoire_min": 22, "verdict": "complet", "moteur": "ninfer",
                  "depot": "WarlaxZ/Qwen3.8-27B-NInfer-3090", "fichier": "qwen3_8_27b.ninfer", "mmproj": "",
+                 # revision et empreinte figees (celles du download-model.bat de ninfer v0.27.0) : le fichier telecharge
+                 # est celui que ninfer a verifie, meme si le depot change ensuite
+                 "revision": "349987303604180bef448d0accbb838b4465d862",
+                 "sha256": "38304957e3e8b43122ef109e05bad1e18600f8f300e3347fda3092fc51acc381",
                  "nom": "Qwen3.8-27B (ninfer)", "taille_go": 19.0, "mmproj_go": 0.0, "contexte": 65536,
                  "bien": tr("assistant.ninfer_bien"), "mal": tr("assistant.ninfer_mal")}
 CONTEXTES_NINFER = [65536, 131072, 188416]
@@ -359,9 +363,9 @@ def telecharger_modele(id_palier, avec_vision=True):
 
     def travail():
         dossier = MODELES / palier["depot"].split("/")[1]
-        url = f"https://huggingface.co/{palier['depot']}/resolve/main/"
+        url = f"https://huggingface.co/{palier['depot']}/resolve/{palier.get('revision', 'main')}/"
         modele = _telecharger("modele", url + palier["fichier"], dossier / palier["fichier"],
-                              _empreinte_hf(palier["depot"], palier["fichier"]))
+                              palier.get("sha256") or _empreinte_hf(palier["depot"], palier["fichier"]))
         if palier.get("moteur") == "ninfer":   # vision comprise dans le fichier .ninfer
             conf = reglages.brut()
             conf["lanceur"].update({"ninfer_modele": str(modele), "moteur": "ninfer",
@@ -388,14 +392,18 @@ LLAMA_ARCHIVES = [
 ]
 PILOTE_MINIMUM = (551, 61)   # pilote NVIDIA minimal pour CUDA 12.4 sous Windows
 
-# ninfer-3090 (https://github.com/ashalliants/ninfer-3090, Apache 2.0) : compile pour Windows (CUDA 13.5, sm_86) et
-# teste sur une RTX 3090 le 26/11/2026, sans modification du code source. Paquet publie avec Agent Local sur GitHub
-# (le projet ninfer ne publie pas encore de version Windows testee sur une carte) ; empreinte SHA-256 figee ici.
-NINFER_VERSION = "v0.20.0-rtx3090-12-g8ea67ce61"
-NINFER_ARCHIVE = (f"ninfer-agent-local-win-x64-{NINFER_VERSION}.zip",
-                  "050fafc0dcabc0a2749006bee642c7990642ff3524a82c0efea065a1531144db")
-NINFER_URL = "https://github.com/yaya56vv/agent-local/releases/download/moteur-ninfer-v0.20.0-12/"
-PILOTE_MINIMUM_NINFER = (580, 0)   # CUDA 13 sous Windows
+# ninfer-3090 (https://github.com/ashalliants/ninfer-3090, Apache 2.0) : l'archive Windows OFFICIELLE du projet,
+# version figee (publiee le 16/12/2026), empreinte SHA-256 de son SHA256SUMS. Construite avec CUDA 12.8 : cuBLAS 12 et
+# les licences sont dans l'archive ; le runtime Microsoft Visual C++ 2022 ne l'est pas (verifie et installe a part).
+NINFER_VERSION = "v0.27.0-rtx3090"
+NINFER_ARCHIVE = ("ninfer-rtx3090-windows-x64-0.27.0-rtx3090.zip",
+                  # empreinte en deux morceaux : une suite de ses chiffres ressemble a un numero de telephone
+                  "2e2cc1c343bcc9490421896a8d86aad2c3f42c138caada5bcf2ff02190" "32129b")
+NINFER_URL = f"https://github.com/ashalliants/ninfer-3090/releases/download/{NINFER_VERSION}/"
+NINFER_INUTILES = {"ninfer.exe", "ninfer_bench.exe", "run.bat", "download-model.bat"}   # 1 Go de moins sur le disque
+PILOTE_MINIMUM_NINFER = (572, 61)   # CUDA 12.8 sous Windows (notes de version de CUDA 12.8, mises a jour 1 et 2)
+VC_REDIST_URL = "https://aka.ms/vs/17/release/vc_redist.x64.exe"   # adresse officielle de Microsoft
+VC_RUNTIME_CLE = r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"
 
 
 def verifier_pilote(moteur="llama"):
@@ -407,8 +415,8 @@ def verifier_pilote(moteur="llama"):
     version = liste[0]["pilote"]
     morceaux = tuple(int(x) for x in re.findall(r"\d+", version)[:2])
     if morceaux < minimum:
-        return {"ok": False, "message": tr("assistant.pilote_trop_ancien", version=version,
-                                            minimum="{}.{}".format(*minimum)),
+        cle = "assistant.pilote_trop_ancien_ninfer" if moteur == "ninfer" else "assistant.pilote_trop_ancien"
+        return {"ok": False, "message": tr(cle, version=version, minimum="{}.{}".format(*minimum)),
                 "lien": tr("assistant.lien_pilotes_nvidia")}
     return {"ok": True, "message": tr("assistant.pilote_compatible", version=version)}
 
@@ -437,16 +445,85 @@ def telecharger_moteur(moteur="llama"):
     return _en_fond("moteur", travail)
 
 
+def _version_liens(exe):
+    """La version de l'editeur de liens de Microsoft inscrite dans le programme (en-tete PE) : le runtime Visual C++
+    doit etre au moins aussi recent (un programme lie en 14.44 peut planter sur un runtime plus ancien)."""
+    with open(exe, "rb") as f:
+        tete = f.read(4096)
+    pe = int.from_bytes(tete[0x3C:0x40], "little")
+    if tete[pe:pe + 4] != b"PE\0\0":
+        raise RuntimeError(tr("assistant.moteur_illisible"))
+    return tete[pe + 26], tete[pe + 27]
+
+
+def _runtime_vc():
+    """(majeure, mineure) du runtime Microsoft Visual C++ 2015-2022 x64 installe, (0, 0) s'il manque."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, VC_RUNTIME_CLE, 0,
+                            winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as cle:
+            if winreg.QueryValueEx(cle, "Installed")[0] != 1:
+                return (0, 0)
+            return (int(winreg.QueryValueEx(cle, "Major")[0]), int(winreg.QueryValueEx(cle, "Minor")[0]))
+    except OSError:
+        return (0, 0)
+
+
+def _signature_microsoft(chemin):
+    """Signature Authenticode valide ET signataire Microsoft Corporation (lue par Windows, jamais par nous)."""
+    commande = ("$s = Get-AuthenticodeSignature -LiteralPath $env:AGENT_LOCAL_FICHIER; "
+                "if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match 'O=Microsoft Corporation') "
+                "{ 'ok' } else { [string]$s.Status }")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", commande], capture_output=True, encoding="utf-8",
+                       errors="replace", env={**os.environ, "AGENT_LOCAL_FICHIER": str(chemin)},
+                       creationflags=SANS_FENETRE)
+    return r.stdout.strip() == "ok"
+
+
+def _installer_runtime_vc(minimum):
+    """Runtime Visual C++ trop ancien ou absent (choix du 18/12/2026) : le programme d'installation OFFICIEL
+    de Microsoft, lance seulement si sa signature est valide et signee Microsoft ; Windows demande l'accord (UAC)."""
+    if _runtime_vc() >= minimum:
+        return
+    _noter("moteur", message=tr("assistant.runtime_vc_installation"))
+    programme = MODELES / "_archives" / "vc_redist.x64.exe"
+    programme.unlink(missing_ok=True)   # jamais un ancien fichier : celui qui sera verifie est celui qui sera lance
+    _telecharger("moteur", VC_REDIST_URL, programme)
+    try:
+        if not _signature_microsoft(programme):
+            raise RuntimeError(tr("assistant.runtime_vc_signature"))
+        r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            "$p = Start-Process -FilePath $env:AGENT_LOCAL_FICHIER -ArgumentList "
+                            "'/install','/quiet','/norestart' -Verb RunAs -Wait -PassThru; exit $p.ExitCode"],
+                           capture_output=True, encoding="utf-8", errors="replace",
+                           env={**os.environ, "AGENT_LOCAL_FICHIER": str(programme)}, creationflags=SANS_FENETRE)
+    finally:
+        programme.unlink(missing_ok=True)
+    if r.returncode not in (0, 1638, 3010) or _runtime_vc() < minimum:   # 1638 : plus recent deja la ; 3010 : redemarrer
+        raise RuntimeError(tr("assistant.runtime_vc_echec", code=r.returncode))
+
+
 def _installer_ninfer():
-    """Paquet ninfer (serveur, cuBLAS, runtime Visual C++, profil du modele, licences) dans moteur\\ninfer."""
+    """Archive officielle de ninfer (serveur, cuBLAS, profils, licences) dans moteur\\ninfer, puis le runtime
+    Visual C++ dont le serveur a besoin."""
     nom, empreinte = NINFER_ARCHIVE
     dossier = MOTEUR / "ninfer"
     archive = _telecharger("moteur", NINFER_URL + nom, MODELES / "_archives" / nom, empreinte)
     if dossier.exists():
         shutil.rmtree(dossier)
-    with zipfile.ZipFile(archive) as z:
-        z.extractall(dossier)
+    with zipfile.ZipFile(archive) as z:   # un dossier racine dans l'archive : son contenu va directement dans moteur\ninfer
+        for membre in z.infolist():
+            relatif = Path(*Path(membre.filename).parts[1:])
+            if membre.is_dir() or not relatif.parts or relatif.name in NINFER_INUTILES:
+                continue
+            cible = (dossier / relatif).resolve()
+            if dossier.resolve() not in cible.parents:   # jamais un chemin qui sortirait du dossier du moteur
+                raise RuntimeError(tr("assistant.moteur_illisible"))
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(membre) as source, open(cible, "wb") as sortie:
+                shutil.copyfileobj(source, sortie)
     archive.unlink()   # l'archive verifiee n'est plus utile une fois extraite
+    _installer_runtime_vc(_version_liens(dossier / "ninfer-serve.exe"))
     conf = reglages.brut()
     conf["lanceur"]["ninfer_serveur"] = str(dossier / "ninfer-serve.exe")
     reglages.enregistrer(conf)

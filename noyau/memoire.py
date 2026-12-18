@@ -53,7 +53,7 @@ def dossier_prive(chemin, racine=""):
 
 def document_personnel(chemin):
     """8t (Q9) : le nom du fichier ou un de ses dossiers (sous le dossier personnel) dit un document de la vie de l'utilisateur
-    (sante, identite, banque, organismes, emploi...). Lu avant de l'envoyer au cloud en mode secours."""
+    (sante, identite, banque, organismes, emploi...)."""
     nom = _sans_accents(os.path.basename(chemin))
     dossier = os.path.dirname(chemin)
     racine = os.path.expanduser("~")

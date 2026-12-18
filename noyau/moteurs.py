@@ -32,10 +32,13 @@ FICHIER_PID = reglages.DONNEES / "moteur.pid"
 ANCIEN_PID = reglages.DONNEES / "llama-server.pid"   # versions 1.0.x
 JOURNAUX = {"llama": reglages.DONNEES / "llama-server.log", "ninfer": reglages.DONNEES / "ninfer-serveur.log"}
 GABARIT_NINFER = reglages.NOYAU / "gabarit_ninfer_amorce.jinja"
-PROFIL_NINFER = "profil-qwen38-27b.json"   # livre dans le paquet du moteur, a cote de ninfer-serve.exe
+# profil de l'archive officielle (choix du 18/12/2026 : DFlash2, le plus rapide, celui que le projet conseille)
+PROFIL_NINFER = Path("profiles") / "qwen38-27b-tuned-dflash2.json"
+VEILLE_NINFER = 480   # secondes sans demande avant que ninfer rende la carte (8 min) ; relu depuis le fichier au reveil
+RESERVE_NINFER = reglages.DONNEES / "reserve-ninfer"   # par defaut ; "ninfer_reserve" dans le lanceur pour un autre disque
 CONTEXTE_MAX_NINFER = 188416   # memoire maximale avec la vision sur une RTX 3090 (24 Go)
 NOMS = {"ninfer": "ninfer", "llama": "llama.cpp"}
-LOCAUX = tuple(NOMS)   # les moteurs locaux du modele (le mode secours n'en a aucun)
+LOCAUX = tuple(NOMS)   # les moteurs locaux du modele
 _VERROU = threading.Lock()   # basculer() et relancer() : jamais deux moteurs charges en meme temps sur la carte
 CARTE_OCCUPEE = tr("moteurs.carte_occupee")
 
@@ -137,7 +140,20 @@ def commande(nom, lanceur=None, vision=None):
                      "--max-context", str(contexte), "--kv-capacity", str(contexte), "--max-concurrency", "1",
                      "--ngram-draft-tokens", "15", "--min-p", "0.03", "--presence-penalty", "0.5",
                      # gabarit de Qwen3.8 avec l'amorce de reflexion dans la langue de l'utilisateur (voir llm_ninfer.py)
-                     "--chat-template", str(GABARIT_NINFER), "--host", hote, "--port", port]
+                     "--chat-template", str(GABARIT_NINFER), "--host", hote, "--port", port,
+                     # veille : apres VEILLE_NINFER s sans demande, la carte est rendue (environ 15 Go) ; la demande
+                     # suivante la reprend, poids relus depuis le fichier (aucune memoire vive prise pendant la veille)
+                     "--model-suspend", "--sleep-idle-seconds", str(VEILLE_NINFER), "--suspend-weights", "artifact",
+                     # une reflexion qui repete les memes passages est close et le modele repond
+                     "--reasoning-loop", "conclude"]
+        # reserve sur le disque : le debut deja calcule (outils, consigne) et les conversations survivent a un
+        # redemarrage (7 jours) ; les sessions d'une autre version ou d'un autre modele sont ignorees et vieillissent
+        reserve = Path(_chemin(lanceur.get("ninfer_reserve")) or RESERVE_NINFER)
+        reserve.mkdir(parents=True, exist_ok=True)
+        arguments += ["--context-store", str(reserve),
+                      "--context-store-max-gib", str(int(lanceur.get("ninfer_reserve_go") or 20)),
+                      "--context-store-ttl-hours", "168", "--context-store-idle-seconds", "30",
+                      "--context-store-restore-seconds", "20"]
         if vision:
             arguments += ["--vision", "--vision-residency", "overlay"]
         if _ram_go() >= 48:   # garde l'historique de conversation en memoire vive (8 Gio) : seulement si elle abonde
@@ -329,6 +345,9 @@ if __name__ == "__main__":
         lanceur = _lanceur()
         nom = choisi(lanceur)
         exe, modele = fichiers(nom, lanceur)
+        # "repli" : l'autre moteur installe, que le lanceur essaie si le choisi ne demarre pas
+        repli = next((n for n, ok in installes(lanceur).items() if ok and n != nom), None)
         print(json.dumps({"moteur": nom, "nom": NOMS[nom], "installe": installes(lanceur)[nom], "exe": exe,
+                          "repli": repli, "nom_repli": NOMS.get(repli),
                           "modele": modele, "notre": bool(notre()), "pret": actif() is not None,
                           "journal": str(JOURNAUX[nom]), "port": lanceur.get("port") or 8090}, ensure_ascii=False))

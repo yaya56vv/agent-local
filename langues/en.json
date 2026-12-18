@@ -1123,5 +1123,16 @@
  "ui.agent_v2.moteur_aide": "Model engine: ninfer (fast, RTX 3090) or llama.cpp",
  "ui.agent_v2.moteur_change": "Changing engine…",
  "ui.agent_v2.moteur_arrete": "Engine stopped",
- "ui.page.pause": "Pause"
+ "ui.page.pause": "Pause",
+ "assistant.pilote_trop_ancien_ninfer": "Your NVIDIA driver (version {version}) is too old for ninfer, which requires version {minimum} or newer. Install the latest driver from NVIDIA's website, restart, then return to this screen.",
+ "assistant.runtime_vc_installation": "Installing the Microsoft Visual C++ 2022 runtime, which ninfer needs: Windows will ask for your consent.",
+ "assistant.runtime_vc_signature": "Microsoft's installer does not carry a valid Microsoft signature: it was not run.",
+ "assistant.runtime_vc_echec": "The Microsoft Visual C++ runtime could not be installed (code {code}). Install it from Microsoft's website ('Visual C++ Redistributable', x64), then try again.",
+ "assistant.moteur_illisible": "The engine archive is not in the expected form: nothing was installed.",
+ "lanceur.repli_moteur": "{premier} does not start: trying {nom}.",
+ "moteurs.carte_occupee": "The graphics card is busy with another program: free it, then ask again.",
+ "moteurs.repond_de_nouveau": "the model is answering again.",
+ "moteurs.relance": "{nom} had stopped: I restarted it.",
+ "moteurs.repli": "{premier} does not restart: switching to {nom}.",
+ "moteurs.ne_repart_pas": "the local model does not restart: restart Agent Local."
 }

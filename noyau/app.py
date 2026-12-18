@@ -103,18 +103,6 @@ class Pont:
         # 8m, point 5 (decision du 30/11/2026 : 102 °C avec un releve toutes les 10 s et une reprise a 94 °C)
         chauffe.PAS = self._config["llm"].get("chauffe_releve_secondes", chauffe.PAS)
         chauffe.REPRISE = self._config["llm"].get("chauffe_reprise", chauffe.REPRISE)
-        if os.environ.get("AGENT_LOCAL_SECOURS") == "1":   # MODE SECOURS (25/11/2026)
-            import llm_cloud
-            self._config["llm"] = {**self._config["llm"], "url": "cloud:openrouter:" + llm_cloud.cle_et_modele()[1]}
-            # Ses mails ne partent jamais dans le cloud (regle du conseiller cloud du 16/11/2026) : pas de messagerie ici.
-            for serveur in ("gmail", "yahoo", "cloud"):
-                self._config["mcp_servers"].pop(serveur, None)
-            self._config["consigne_systeme"] = (self._config.get("consigne_systeme") or tr(
-                "consigne.systeme", prenom="{prenom}", sortie="{sortie}")) + (
-                " MODE SECOURS : le modele local n'est pas disponible ; tu tournes sur un modele puissant "
-                "dans le cloud et tu le remplaces au mieux, avec tous tes outils. Chaque etape coute un peu d'argent : "
-                "va droit au but, regroupe tes actions. Ne recopie jamais de mot de passe, de numero de carte ou de "
-                "compte dans tes messages. La messagerie (Gmail, Yahoo) n'est pas disponible dans ce mode.")
         self._boucle = asyncio.new_event_loop()
         self._pupitre = PupitreMCP(self._config["mcp_servers"], self._config["autorisations"])
         self._agent = None
@@ -170,9 +158,8 @@ class Pont:
         self._boucle.run_until_complete(pret.wait())
         agent = Agent(self._config, self._pupitre, self._signaler, self._demander, self._questionner)
         # l'agent n'est visible (etat() : « pret ») qu'une fois tout ce qu'etat() lit en place (12/12/2026)
-        if os.environ.get("AGENT_LOCAL_SECOURS") != "1":
-            self._file = fm.File()
-            self._file.restaurer()
+        self._file = fm.File()
+        self._file.restaurer()
         self._agent = agent
         import langue
         competences.installer_exemples(langue.code())   # premier lancement : fiches d'exemple
@@ -190,11 +177,10 @@ class Pont:
         self._boucle.create_task(self._telegram.tourner())
         self._boucle.create_task(self._controle_preparation())
         self._boucle.create_task(asyncio.to_thread(competences.indexer_cartes))   # indication par le sens (01/12/2026)
-        if os.environ.get("AGENT_LOCAL_SECOURS") != "1":   # la porte pour n8n (26/11/2026), pas en mode secours
-            if self._config.get("modules", {}).get("n8n"):   # et seulement avec le module n8n
-                self._boucle.create_task(self._ouvrir_porte_n8n())
-            self._actualiser_file()
-            self._boucle.call_soon(self._prochain)
+        if self._config.get("modules", {}).get("n8n"):   # la porte pour n8n (26/11/2026), seulement avec son module
+            self._boucle.create_task(self._ouvrir_porte_n8n())
+        self._actualiser_file()
+        self._boucle.call_soon(self._prochain)
         self._boucle.run_forever()
 
     async def _ouvrir_porte_n8n(self):
@@ -234,11 +220,10 @@ class Pont:
         # Decision de l'utilisateur du 25/11/2026 : fermer la fenetre libere aussi les cartes graphiques. On n'arrete QUE le
         # modele d'Agent Local, jamais un autre modele de l'ordinateur (moteurs.arreter ne connait que le sien).
         # Depuis le 26/11/2026 : ninfer OU llama.cpp, selon le moteur en service (voir moteurs.py).
-        if os.environ.get("AGENT_LOCAL_SECOURS") != "1":
-            try:
-                moteurs.arreter()
-            except Exception:
-                pass
+        try:
+            moteurs.arreter()
+        except Exception:
+            pass
 
     def _pousser(self, evenements):
         """Seule porte vers la fenetre (evenements de l'agent, voix, accords, moteur). Une erreur d'affichage n'en sort
@@ -661,7 +646,7 @@ class Pont:
         """Le compteur de chauffe ferme et range (chauffe.py) ; sa ligne dans le fil a la fin d'une mission. Un rate ici
         ne gache jamais la fin d'une mission ni d'un travail de fond."""
         try:
-            ligne = chauffe.finir(compteur, secours=os.environ.get("AGENT_LOCAL_SECOURS") == "1")
+            ligne = chauffe.finir(compteur)
         except Exception as e:
             ligne = f"🌡 Chauffe : relevé non rangé ({e})."
         if ligne and montrer:
@@ -669,9 +654,8 @@ class Pont:
 
     async def _jauge_chauffe(self):
         """La jauge de la fenetre au repos (L'utilisateur, 29/11/2026) : au plus une fois par minute, rien pendant le travail du
-        modele (le releve du travail la tient a jour), en veille de ninfer, moteur absent ou mode secours."""
-        if (chauffe.au_travail_maintenant() or time.monotonic() - self._jauge_quand < chauffe.PAS_REPOS
-                or os.environ.get("AGENT_LOCAL_SECOURS") == "1"):
+        modele (le releve du travail la tient a jour), en veille de ninfer ou moteur absent."""
+        if chauffe.au_travail_maintenant() or time.monotonic() - self._jauge_quand < chauffe.PAS_REPOS:
             return
         self._jauge_quand = time.monotonic()
         if (await asyncio.to_thread(moteurs.actif) not in moteurs.LOCAUX
@@ -698,13 +682,12 @@ class Pont:
 
     def _lancer_relecture(self, reponse, autonome):
         """Apres la reponse et une fois l'agent libre : la relecture tourne a part. Mission autonome (tache planifiee,
-        n8n) ou mode secours (chaque appel au cloud coute) : relecture seulement si la mission a rate."""
+        n8n) : relecture seulement si la mission a rate."""
         # voie rapide de l'aiguillage (27/11/2026) : relecture seulement si la mission a rate, comme sans l'utilisateur
         if (self._agent._precedente or {}).get("panne"):   # moteur en panne : rien a relire (29/11/2026)
             return
         prep = self._agent.preparer_relecture(
-            reponse, seulement_si_ratee=autonome or os.environ.get("AGENT_LOCAL_SECOURS") == "1"
-            or self._agent._voie in aiguillage.COURTES)
+            reponse, seulement_si_ratee=autonome or self._agent._voie in aiguillage.COURTES)
         if prep:
             # Réserver cette tranche avant la demande suivante, même dans la même conversation.
             self._agent._relu[prep["conversation"]] = prep["fin"]
@@ -734,13 +717,10 @@ class Pont:
     async def _explorer_si_calme(self):
         """L'exploration du terrain (MISSION_EXPLORATION.md) : une mission a fini, 3 min sans demande depuis sa fin,
         aucune tache planifiee dans les 5 min, modele LOCAL du chef en service ET eveille (la reveiller ou reprendre une
-        3090 prise ailleurs : jamais pour cela), jamais en mode secours. Sans terrain nouveau, aucun appel au modele. Le
+        3090 prise ailleurs : jamais pour cela). Sans terrain nouveau, aucun appel au modele. Le
         reve suit l'exploration si elle a note du neuf (_explore_neuf) ; la veille de ninfer (8 min) vient apres."""
         if (self._a_explorer is None or self._occupe or (self._fond and not self._fond.done())
                 or time.monotonic() - self._fin_mission < exploration.APRES):
-            return
-        if os.environ.get("AGENT_LOCAL_SECOURS") == "1":
-            self._a_explorer = None
             return
         if planificateur.mission_prevue_avant(exploration.ECART_TACHE):
             return   # reste a faire
@@ -769,8 +749,6 @@ class Pont:
         tout de suite, avec les regles de l'exploration normale (exploration.explorer, complete=True). Locale seulement ;
         jamais pendant une mission ; une demande de l'utilisateur la coupe (tache de fond unique). Renvoie la raison d'un refus,
         ou None (lancee : l'avancement arrive par les evenements)."""
-        if os.environ.get("AGENT_LOCAL_SECOURS") == "1" or self._config["llm"]["url"].startswith("cloud:"):
-            return "L'exploration complète reste sur ton PC : pas en mode secours."
         if self._agent is None or self._occupe or getattr(self, "_bascule", False):
             return "Une mission ou un changement de moteur est en cours : redemande l'exploration complète ensuite."
         await self._abandonner_fond()   # ta demande passe avant la relecture, l'exploration courte ou le reve
@@ -821,10 +799,10 @@ class Pont:
 
     async def _banc_si_calme(self):
         """Le banc d'essai (MISSION_BANC_ESSAI.md) : seulement apres un changement, 10 min de calme, aucune tache
-        planifiee dans les 10 min, jamais en mode secours, modele LOCAL du chef en service et aucun autre programme
+        planifiee dans les 10 min, modele LOCAL du chef en service et aucun autre programme
         sur la 3090 (L'utilisateur, 28/11/2026). Le clavier ne compte plus (L'utilisateur, 29/11/2026 : le banc ne pilote pas l'ecran).
         Sinon il attend le prochain moment libre."""
-        if not self._calme(banc.CALME) or os.environ.get("AGENT_LOCAL_SECOURS") == "1":
+        if not self._calme(banc.CALME):
             return
         origine = await asyncio.to_thread(banc.changement)
         if not origine or planificateur.mission_prevue_avant(banc.ECART_TACHE):
@@ -842,10 +820,10 @@ class Pont:
     async def _rever_si_inactif(self):
         """Le reve (MISSION_REVE.md) : peu apres l'exploration du temps calme, si elle a note du neuf (decision de l'utilisateur du
         29/11/2026), aucun travail en cours, aucune tache planifiee dans les 20 min, modele LOCAL d'Agent Local en service
-        et eveille (sinon la 3090 est prise ailleurs ou rendue : rien, sans erreur), jamais en mode secours. La pause de
+        et eveille (sinon la 3090 est prise ailleurs ou rendue : rien, sans erreur). La pause de
         la chauffe s'applique (llm.discuter). Sinon, une ligne dit pourquoi, une fois par temps calme."""
         if (self._occupe or (self._fond and not self._fond.done()) or self._a_explorer is not None
-                or os.environ.get("AGENT_LOCAL_SECOURS") == "1" or planificateur.mission_prevue_avant(reve.ECART_TACHE)):
+                or planificateur.mission_prevue_avant(reve.ECART_TACHE)):
             return
         if not reve.du(self._explore_neuf):
             if self._explore_neuf is False and self._reve_dit != self._fin_mission:
@@ -1013,10 +991,9 @@ class Pont:
                     await self._explorer_si_calme()
                     await self._rever_si_inactif()   # ne part pas tant que l'exploration tourne
                     if apprentissage.cycle_du() and self._calme(banc.CALME):
-                        # le cycle : la decision du conseiller sur les propositions (2 appels au plus, jamais en mode
-                        # secours ; acceptee = en essai, verifiee ensuite par le banc), puis le bilan
-                        if os.environ.get("AGENT_LOCAL_SECOURS") != "1":
-                            await asyncio.to_thread(propositions.decider)
+                        # le cycle : la decision du conseiller sur les propositions (2 appels au plus ; acceptee = en
+                        # essai, verifiee ensuite par le banc), puis le bilan
+                        await asyncio.to_thread(propositions.decider)
                         await self._envoyer_bilan()
                         apprentissage.cycle_fait()    # le compteur repart a zero (les lecons non envoyees attendent)
                     await self._banc_si_calme()
@@ -1035,7 +1012,7 @@ class Pont:
                 break
             time.sleep(0.1)
         return {"pret": self._agent is not None, "modele": self._config["llm"]["url"], "serveurs": self._serveurs(),
-                "moteur": None if os.environ.get("AGENT_LOCAL_SECOURS") == "1" else moteurs.actif(),
+                "moteur": moteurs.actif(),
                 "moteurs_installes": moteurs.installes(),
                 # controle de preparation (None tant qu'il tourne : la ligne arrive alors par un evenement)
                 "preparation": self._preparation, "absent": self._absent}
@@ -1047,8 +1024,6 @@ class Pont:
         return {"actif": moteurs.actif(), "bascule": getattr(self, "_bascule", False), "veille": moteurs.endormi()}
 
     def changer_moteur(self, nom):
-        if os.environ.get("AGENT_LOCAL_SECOURS") == "1":
-            return {"ok": False, "raison": "Pas de moteur local en mode secours."}
         if self._occupe:
             return {"ok": False, "raison": "Une mission est en cours : attends sa fin pour changer de moteur."}
         if getattr(self, "_bascule", False):
@@ -1685,7 +1660,7 @@ def zone_de_notification(pont):
 
 def principal():
     if os.name == "nt":
-        # Même verrou de session en mode secours. Windows le libère après un arrêt brutal.
+        # Une seule session d'Agent Local à la fois. Windows libère le verrou après un arrêt brutal.
         import ctypes
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.CreateMutexW.restype = ctypes.c_void_p
@@ -1694,12 +1669,10 @@ def principal():
             return
     ecrire_textes_interface()
     pont = Pont()
-    pont._fenetre = webview.create_window("Agent Local - MODE SECOURS (cloud)" if os.environ.get("AGENT_LOCAL_SECOURS") == "1"
-                                           else tr("app.agent_local_cockpit"), str(INTERFACE), js_api=pont,
+    pont._fenetre = webview.create_window(tr("app.agent_local_cockpit"), str(INTERFACE), js_api=pont,
                                          width=1600, height=950, min_size=(1100, 700),
                                          text_select=True)   # l'utilisateur veut surligner et copier les reponses (11/11/2026)
-    if os.environ.get("AGENT_LOCAL_SECOURS") != "1":
-        zone_de_notification(pont)
+    zone_de_notification(pont)
     webview.start(http_server=True)
     # Fenetre fermee : les MCP sont refermes proprement, ce qui referme aussi le navigateur de l'agent
     # (sinon Edge resterait ouvert en arriere-plan et bloquerait son profil au prochain demarrage).

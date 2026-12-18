@@ -78,7 +78,7 @@ def appris(demande):
     return any(apprentissage.semblable(demande, d) for d in _lecons("gardee"))
 
 
-def choisir(demande, exemple=None, procedure=None, secours=False, essai=False, fiches=()):
+def choisir(demande, exemple=None, procedure=None, essai=False, fiches=()):
     """(voie, raison) ; aucune lecture du modele, quelques millisecondes. La longueur maximale d'une demande rapide est
     un reglage souple des propositions d'amelioration (essai : un temoin du banc voit aussi le reglage en essai)."""
     import propositions
@@ -86,7 +86,7 @@ def choisir(demande, exemple=None, procedure=None, secours=False, essai=False, f
     t = _texte(demande)
     if procedure:
         return NORMALE, "procedure de competence"
-    if (_DIFFICILE.search(t) or _COMPARAISON.search(t)) and not parle_de_mails(t) and not secours:
+    if (_DIFFICILE.search(t) or _COMPARAISON.search(t)) and not parle_de_mails(t):
         return DIFFICILE, ("tu dis que c'est important" if _IMPORTANT.search(t) else "diagnostic ou panne"
                            if _DIFFICILE.search(t) else "comparaison argumentée")
     if appris(demande):
@@ -112,7 +112,7 @@ def choisir(demande, exemple=None, procedure=None, secours=False, essai=False, f
 # Le tri des outils : au debut de la mission, le PROGRAMME choisit
 # la base et au plus deux tiroirs FIXES ; toujours les memes combinaisons, pour que ninfer garde chacune en reserve.
 # Aucune capacite retiree : l'outil interne chercher_outil rend tout outil non montre, et le doute donne la liste
-# complete (None). Les familles qui ne sont pas branchees (mails en mode secours) sont ignorees.
+# complete (None). Les familles qui ne sont pas branchees (module coupe) sont ignorees.
 BASE = ("memoire", "recherche", "competences", "forge", "fichiers", "terminal", "cloud")
 TIROIRS = {"bureau": ("bureautique", "pdf"), "web": ("navigateur", "wikipedia"),
            "pc": ("sante", "materiel", "reparation", "logiciels", "programmes"), "ecran": ("windows",),

@@ -168,8 +168,8 @@ def examiner():
     for s in memoire.lister():   # documents personnels gardes avant le 29/11/2026 : signales, jamais retires seuls
         if memoire.personnel(s["texte"]):
             nouveaux += _signaler("souvenir", str(s["id"]), "personnel",
-                                  "cite des documents personnels (santé, identité, banque ou codes) : il partirait au "
-                                  "cloud en mode secours s'il n'était pas écarté ; à retirer")
+                                  "cite des documents personnels (santé, identité, banque ou codes) : un tel souvenir "
+                                  "n'est plus jamais gardé ; à retirer")
     import forge   # outils forges : leurs propres compteurs (chaque vrai appel)
     for o in forge.lister():
         if o["echecs_de_suite"] >= ECHECS_DE_SUITE:

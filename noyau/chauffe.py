@@ -6,7 +6,7 @@ Le programme seul mesure, jamais le modele, et rien ne tourne sur la carte (une 
   plus le bridage thermique lu par nvidia-smi. Le compteur ne relance jamais LibreHardwareMonitor.
 - Releve : toutes les 3 s (8m, reglage « chauffe_releve_secondes » ; 10 s avant, ~0,1 s par releve), seulement pendant qu'une demande est au modele LOCAL (llm.discuter, seul point d'entree :
   missions, relecture, exploration, reve, banc). Au repos, la jauge est mise a jour au plus une fois par minute
-  (app._jauge_chauffe), jamais pendant la veille de ninfer ni en mode secours.
+  (app._jauge_chauffe), jamais pendant la veille de ninfer.
 - Pause (filet de securite) : avant une demande au modele, memoire >= 100 °C -> attente jusqu'a 90 °C (8m, « chauffe_reprise » ; 94
   avant), 90 s au plus.
 - A partir de 94 °C, une ligne de la fin du fil demande au modele de faire court (consigne(), agent._contexte) ;
@@ -261,11 +261,9 @@ def commencer(travail):
     return c
 
 
-def finir(c, secours=False):
+def finir(c):
     """Ferme le compteur, le range dans le carnet, et rend la ligne du fil ('' si le modele local n'a pas travaille)."""
     _compteurs.discard(c)
-    if secours:
-        return "🌡 Chauffe : rien à mesurer, la carte graphique n'est pas utilisée en mode secours."
     if not c.essais:
         return ""
     if not c.releves:

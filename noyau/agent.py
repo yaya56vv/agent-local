@@ -805,7 +805,7 @@ OUTILS_INTERNES = [
                       "description": "2 ou 3 choix courts, TON CONSEIL EN PREMIER ; l'utilisateur peut aussi repondre librement"},
             "pourquoi": {"type": "string", "description": "En une phrase, ce qui change selon la reponse"}}}}},
     # Le tri des outils (decision du 29/11/2026, PLAN_TRI_OUTILS.md) : libre, sans accord ; absent quand le
-    # tri est coupe (« tri_outils »: false hors mode secours).
+    # tri est coupe (« tri_outils »: false).
     {"type": "function", "function": {
         "name": "chercher_outil",
         "description": "Ta liste ne montre que les outils utiles a cette mission, mais TOUS tes outils restent a ta "
@@ -1108,8 +1108,8 @@ _CONTROLES = {
 _SANS_FICHIER = ("programme", "saisie", "arret", "envoi")
 _AVEC_MODE = ("windows__FileSystem", "windows__App", "windows__Process")
 # Alleger le fil par paliers (decision du 27/11/2026, MISSION_FIL_REPARATION.md, partie A). 9e (decision de
-# l'utilisateur du 13/12/2026, Q3) : 48 000 caracteres avec Qwen3.8 (188 416 jetons de memoire) ; 24 000 avec Qwen4 (66 560
-# jetons) et en mode secours (chaque jeton du cloud est paye)
+# l'utilisateur du 13/12/2026, Q3) : 48 000 caracteres avec Qwen3.8 (188 416 jetons de memoire) ; 24 000 pour un modele a
+# petite memoire (Qwen4, 66 560 jetons ; pas dans la version publique 1.2.0)
 PALIER_CARACTERES, PALIER_GRAND, RESULTATS_ENTIERS, RESULTAT_COUPE = 24000, 48000, 3, 1500
 PALIER_FENETRE = 30   # messages dont la fenetre des anciens messages peut grandir avant de sauter (8o)
 # Reparation ciblee (partie B) : (type, libelle, mots reperes sans accents, remede). L'ordre compte : le premier qui
@@ -1552,8 +1552,8 @@ _BESOIN_EN_ANGLAIS = {
     "presse-papiers": "clipboard", "raccourci": "shortcut", "registre": "registry"}
 
 
-# reparation 8 (29/11/2026) : en mode secours, un souvenir de coordonnees ne part au cloud que si la demande en a
-# besoin. Sur le texte sans accents.
+# reparation 8 (29/11/2026), en local aussi depuis la 8c : un souvenir de coordonnees n'est rappele que si la
+# demande en a besoin. Sur le texte sans accents.
 _IDENTITE = re.compile(r"\b(?:nom complet|adresse (?:postale|e-?mail|mail|courriel)|courriel|"
                        r"numero de (?:telephone|portable)|date de naissance)\b")
 _BESOIN_IDENTITE = re.compile(
@@ -1984,7 +1984,7 @@ class Agent:
 
     def _ids_uniques(self, appels):
         """9J (revue de securite) : le suivi des actions, des preuves et des gestes a confirmer est range par numero
-        d'appel ; ce numero vient du serveur du modele (ninfer, cloud : « appel_secours_0 » a chaque reponse). Un numero
+        d'appel ; ce numero vient du serveur du modele (ninfer : le meme a chaque reponse). Un numero
         deja vu dans la conversation est remplace par un numero tire par le programme, avant que l'appel n'entre au
         fil : un geste a confirmer n'est jamais ecrase, son accord (regle 28) jamais perdu."""
         vus = {a["id"] for m in self.historique for a in m.get("tool_calls") or []}
@@ -2177,15 +2177,12 @@ class Agent:
                 return bool(propres & simples) or bool(dossiers & {os.path.normcase(c.strip(" ."))
                                                                    for c in exploration.CHEMIN.findall(s["texte"])})
             return len(mots & apprentissage._mots(s["texte"])) >= 2
-        secours = self.conf["url"].startswith("cloud:")
         # Deux recherches (29/11/2026) : les notes de lieux remplissaient les 8 places de la recherche
         # avant d'etre ecartees, et chassaient les vrais souvenirs (« Installe un logiciel... » : 8 notes sur 8). Les
         # souvenirs se cherchent sans elles ; les lieux a part, 3 au plus, seulement ceux que la demande cite.
         for s in [s for s in memoire.essentiels() if s["categorie"] != exploration.CATEGORIE or pertinent(s)] \
                 + [s for s in memoire.rechercher(demande, combien, sauf=exploration.CATEGORIE) if pertinent(s)] \
                 + [s for s in lieux if pertinent(s)][:LIEUX_RAPPELES]:
-            if secours and memoire.personnel(s["texte"]):   # documents personnels : jamais au cloud (29/11/2026)
-                continue
             # coordonnees de l'utilisateur (nom complet, adresse, mail, telephone) : seulement si la demande en a besoin (lettre,
             # formulaire, courrier...). Accord de l'utilisateur du 29/11/2026 : « eviter que mes coordonnees partent pour rien » ;
             # depuis la reparation 8c, en local aussi : elles arrivent alors avec la demande, jamais dans le debut fixe.
@@ -2211,9 +2208,8 @@ class Agent:
                             + "\n".join(f"- {o['nom']} : {o['description']} Parametres : "
                                         f"{json.dumps(o['parametres']['properties'], ensure_ascii=False)}"
                                         for o in self._outils_rappel))
-        if self._exemple_rappel:   # mode secours (chef dans le cloud) : adresses, telephones et chemins masques
-            morceaux.append(exemples.texte_pour_le_modele(self._exemple_rappel,
-                                                          masquer=self.conf["url"].startswith("cloud:")))
+        if self._exemple_rappel:
+            morceaux.append(exemples.texte_pour_le_modele(self._exemple_rappel))
         if procedure:   # une procedure enregistree suit sa propre fiche, choisie par l'utilisateur
             f = procedure["fiche"]
             morceaux.append(f"FICHE DE CETTE PROCEDURE : {f['nom']} ({f['description']})\n{f['contenu'][:3000]}")
@@ -2404,11 +2400,11 @@ class Agent:
         return gestes
 
     def _juge_possible(self):
-        """Le relecteur independant (8h) : pas en voie rapide, jamais pour un temoin du banc, jamais dans le cloud (mode
-        secours : seuls les controles du programme restent), et seulement pour une mission A FICHIER OU A MAIL (regle
+        """Le relecteur independant (8h) : pas en voie rapide, jamais pour un temoin du banc, et
+        seulement pour une mission A FICHIER OU A MAIL (regle
         de l'utilisateur, rejeu du 30/11/2026 : 5 defauts reels sur 6 trouves, mais 4 fausses alertes sur 14 bonnes reponses,
         toutes hors de ces missions ; dans ces missions, 4 defauts sur 4 et aucune fausse alerte sur 3)."""
-        if self._voie == aiguillage.RAPIDE or self._temoin or self.conf["url"].startswith("cloud:"):
+        if self._voie == aiguillage.RAPIDE or self._temoin:
             return False
         noms = [n for n, _, _ in self._gestes_de_la_mission()]
         return bool(noms) and (contrat.prevoit(self._contrat, "fichier") or contrat.prevoit(self._contrat, "mail")
@@ -2450,11 +2446,11 @@ class Agent:
     async def _verification_cloud(self, reponse):
         """8w (decision du 06/12/2026, regle 6) : une mission dite importante (« c'est important », « mission
         importante », « fais verifier par le cloud ») envoie au cloud, UNE fois, avant la relecture, sa reponse, les
-        documents qu'elle a crees et les extraits des sources (meme choix que le relecteur, juge.preuves). Jamais en
-        mode secours, pour un temoin, une mission lancee par n8n ; jamais de mail ni de document personnel (filtre de
+        documents qu'elle a crees et les extraits des sources (meme choix que le relecteur, juge.preuves). Jamais pour
+        un temoin ni une mission lancee par n8n ; jamais de mail ni de document personnel (filtre de
         mcp_cloud.message_de_verification). Rend la liste a ajouter a la relecture (entouree par le sas), ou ""."""
         self._verif_cloud = None
-        if not self.conf.get("verification_cloud", True) or self.conf["url"].startswith("cloud:") or self._temoin \
+        if not self.conf.get("verification_cloud", True) or self._temoin \
                 or self._n8n_externe or not _VERIF_CLOUD.search(self._paroles_utilisateur()) \
                 or time.monotonic() - self._panne_cloud < PANNE_CLOUD:
             return ""
@@ -2909,8 +2905,9 @@ class Agent:
         return garde
 
     def _palier(self):
-        """9e : la taille du palier d'allegement, fixe pour toute la vie d'Agent Local (modele choisi au lancement)."""
-        return PALIER_CARACTERES if self.conf["url"].startswith("cloud:") else PALIER_GRAND
+        """9e : la taille du palier d'allegement, fixe pour toute la vie d'Agent Local (modele choisi au lancement) :
+        celui de Qwen3.8, seul modele de la version publique 1.2.0."""
+        return PALIER_GRAND
 
     @staticmethod
     def _alleger(messages, bruts=False, masquer=True, par_outil=True, palier=PALIER_CARACTERES):
@@ -3168,7 +3165,7 @@ class Agent:
         self._marque, self._drapeau = uuid4().hex[:8], ("la demande envoyee par n8n" if exterieur else None)
         self._n8n_externe = bool(exterieur)   # mission lancee par n8n : aucune construction de workflow (29/11/2026)
         self._attente, self._pause = 0.0, pause
-        self._moteur = "cloud" if self.conf["url"].startswith("cloud:") else await asyncio.to_thread(moteurs.actif)
+        self._moteur = await asyncio.to_thread(moteurs.actif)
         self._consignes_apprises = propositions.consignes(essai=bool(self._temoin))   # fixe pendant la mission
         # 8f (30/11/2026) : la reponse courte de l'utilisateur a la question qui finissait la mission d'avant (« oui ») CONTINUE
         # cette mission : meme objectif, meme plan et memes coches, meme fiche, memes outils, memes souvenirs.
@@ -4174,7 +4171,7 @@ class Agent:
         attente : elle couvre ce qui n'a pas encore ete relu dans cette conversation (une relecture abandonnee est
         ainsi rattrapee par la suivante). Meme consigne, memes souvenirs, memes outils que la mission : le serveur du
         modele reprend ce qu'il a deja lu. Mission ratee = pas de reponse, fichier annonce absent, outil en ERREUR ou
-        REFUS. seulement_si_ratee (mission autonome, mode secours) : une mission reussie est marquee relue sans relecture.
+        REFUS. seulement_si_ratee (mission autonome) : une mission reussie est marquee relue sans relecture.
         Renvoie None quand il n'y a rien a relire."""
         debut = self._relu.get(self.conversation, 0)
         nouveaux = self.historique[debut:]
@@ -4296,9 +4293,9 @@ class Agent:
 
     async def _choisir_outils(self, demande, fiches, procedure):
         """Le tri des outils (decision du 29/11/2026, PLAN_TRI_OUTILS.md) : la base et au plus deux tiroirs fixes,
-        choisis par le programme au debut de la mission et fixes jusqu'a sa fin. Toujours en mode secours (chaque etape
-        est payee) ; en mode normal, seulement si « tri_outils » est vrai (garde si le banc est aussi rapide)."""
-        self._tri = self.conf["url"].startswith("cloud:") or self.conf.get("tri_outils", True)
+        choisis par le programme au debut de la mission et fixes jusqu'a sa fin, seulement si « tri_outils » est vrai
+        (garde si le banc est aussi rapide)."""
+        self._tri = self.conf.get("tri_outils", True)
         self._ajoutes, self._cherche, self._familles, self._a_rendre = [], 0, None, []
         if not self._tri:
             return
@@ -4326,10 +4323,9 @@ class Agent:
         # 8i (seance du 30/11/2026 : 56 -> 89 -> 68 outils, trois relectures completes de ~37 000 jetons) : la liste
         # d'outils est en tete de ce que lit ninfer, la changer lui fait tout relire. Dans une meme conversation, la
         # liste declaree ne fait que grandir vers la liste complete ; une demande qui a besoin d'un tiroir qu'elle n'a
-        # pas la fait passer a la liste complete (9d). Jamais en mode secours (le cloud recoit toute sa liste a chaque
-        # etape) ni pour un temoin du banc.
+        # pas la fait passer a la liste complete (9d). Jamais pour un temoin du banc.
         conv = getattr(self, "_liste_conv", None)
-        if self.conf.get("tiroirs_conversation", True) and not self.conf["url"].startswith("cloud:") \
+        if self.conf.get("tiroirs_conversation", True) \
                 and not self._temoin and self.conversation is not None and conv and conv[0] == self.conversation \
                 and not (self._familles is None and conv[1] is not None):
             voulus = self._noms_declares(self._familles)
@@ -4365,10 +4361,6 @@ class Agent:
             mcp = self.pupitre.pour_le_modele()
         else:
             mcp = self.pupitre.pour_le_modele(self._familles, aiguillage.BASE)
-        if self.conf["url"].startswith("cloud:"):   # le cloud n'appelle qu'un outil declare (et n'a pas de reserve)
-            noms = {o["function"]["name"] for o in mcp}
-            mcp += [o for o in self.pupitre.pour_le_modele(tout=True)
-                    if o["function"]["name"] in self._ajoutes and o["function"]["name"] not in noms]
         return mcp + [o for o in OUTILS_INTERNES if self._tri or o["function"]["name"] != "chercher_outil"]
 
     async def _liste_complete(self, raison):
@@ -4697,8 +4689,8 @@ class Agent:
     async def _relancer_moteur(self, erreur):
         """Le modele local ne repond plus (29/11/2026) : le programme relance ninfer, ou passe sur
         llama.cpp (moteurs.relancer), le dit en une ligne, et le tour est refait. Une fois par mission ; seulement
-        pour une erreur de connexion ; jamais en mode secours ni pour un temoin du banc."""
-        if self._relance_faite or self._temoin or self.conf["url"].startswith("cloud:")                 or not isinstance(erreur, (httpx.ConnectError, httpx.ConnectTimeout, httpx.RemoteProtocolError,
+        pour une erreur de connexion ; jamais pour un temoin du banc."""
+        if self._relance_faite or self._temoin or not isinstance(erreur, (httpx.ConnectError, httpx.ConnectTimeout, httpx.RemoteProtocolError,
                                            httpx.ReadError)):
             return False
         self._relance_faite = True
@@ -4789,7 +4781,7 @@ class Agent:
             elif len(demande.split()) < MOTS_PRECISION and aiguillage.precision(demande, p["demande"]):
                 self._suite_de = p   # une precision qui renvoie a la mission d'avant (aiguillage.precision)
         self._voie, raison = aiguillage.choisir(demande, self._exemple_rappel, procedure,
-                                                self.conf["url"].startswith("cloud:"), essai=bool(self._temoin),
+                                                essai=bool(self._temoin),
                                                 fiches=fiches)
         if self._voie == aiguillage.RAPIDE:
             self._exemple_rappel = None
@@ -5892,16 +5884,6 @@ class Agent:
                                         f"({risque}), ton accord est demande.")))
             elif cle.endswith("__send_email"):
                 infos["accord_utilisateur"] = True
-        # 8t (Q9, renforcement, decision du 02/12/2026) : en mode secours, ce qui est lu part au cloud ; lire un
-        # document personnel (sante, identite, banque, organismes...) d'apres son nom ou son dossier demande son accord
-        if infos["niveau"] != "interdit" and lecture and self.conf["url"].startswith("cloud:") \
-                and (outil["serveur"] in SERVEURS_D_ECRITURE or cle == "windows__FileSystem") \
-                and re.search(r"read|lire", f"{outil['outil']} {mode}") \
-                and (perso := next((c for c in filet.chemins(arguments) if memoire.document_personnel(c)), None)):
-            infos["niveau"], infos["accord_utilisateur"], infos["toujours"] = "demander", True, None
-            infos["motif"] = " ".join(filter(None, (infos.get("motif"), f"Mode secours : « {os.path.basename(perso)} » "
-                                                    "semble personnel, et ce qui est lu part au cloud : ton accord est "
-                                                    "demandé.")))
         # 8k (30/11/2026) : un geste lourd sans aucun mot en commun avec la demande (contrat) est
         # retenu et soumis a l'utilisateur (fenetre, ou Telegram s'il est absent), jamais refuse en silence ; note au bilan
         if infos["niveau"] != "interdit" and cle in _GESTES_LOURDS \

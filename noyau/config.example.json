@@ -22,6 +22,8 @@
     "moteur": "",
     "ninfer_serveur": "",
     "ninfer_modele": "",
+    "ninfer_reserve": "",
+    "ninfer_reserve_go": 20,
     "llama_server": "{INSTALLATION}\\moteur\\llama-server.exe",
     "modele": "",
     "mmproj": "",

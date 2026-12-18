@@ -10,8 +10,8 @@ tout defaire.
     * une consigne apprise (une phrase), dans une section a part du debut fixe de la conversation ;
     * un reglage souple de REGLAGES, toujours entre ses bornes.
   Les fiches n'en font pas partie (la relecture et le reve les ameliorent deja). Tout le reste est refuse d'office.
-- Decider (cycle, avant le bilan) : 2 appels au cloud au plus, 4 000 caracteres chacun, masquage habituel ; jamais en
-  mode secours, ni sans le module cloud active.
+- Decider (cycle, avant le bilan) : 2 appels au cloud au plus, 4 000 caracteres chacun, masquage habituel ; jamais
+  sans le module cloud active.
 - En essai d'abord : un changement accepte ne sert qu'aux temoins du banc ; garde seulement si le banc reussit, annule
   tout seul sinon. Au plus 2 par cycle. Chaque proposition est une lecon (sorte 'proposition'), retirable et remise.
 """
