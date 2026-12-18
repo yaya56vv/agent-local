@@ -19,6 +19,7 @@ from mcp.server.fastmcp import FastMCP
 
 import filet
 import reglages
+from langue import t as tr
 
 serveur = FastMCP("hermes")
 PROFIL = Path.home()
@@ -90,7 +91,6 @@ import json as _json
 import shutil as _shutil
 import sqlite3 as _sqlite3
 import tempfile as _tempfile
-from langue import t as tr
 
 BASE_HERMES = PROFIL / "AppData/Local/hermes"
 
