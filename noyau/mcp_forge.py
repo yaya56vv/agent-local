@@ -3,19 +3,18 @@
 Trois outils FIXES (la liste des outils du modele ne change jamais : pas de relecture de la conversation) :
 forger_outil, utiliser_outil, lister_outils_forges. Tout le controle est dans forge.py ; le classement « modifie »
 d'un outil qui ecrit est fait par agent.py (garde-fou 11). Les zones interdites et le perimetre des fichiers sont
-relus dans config.json, comme mcp_hermes.py le fait : la barriere tient meme si l'appel ne passait pas par l'agent.
+relus par reglages.charger(), comme mcp_hermes.py le fait : la barriere tient meme si l'appel ne passait pas par l'agent.
 """
 import json
-from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 import forge
+import reglages
 from langue import t as tr
 
-ICI = Path(__file__).parent
-_CONFIG = json.loads((ICI / "config.json").read_text(encoding="utf-8"))
+_CONFIG = reglages.charger()
 ZONES = _CONFIG["autorisations"]["zones_interdites"]
 PERIMETRE = [a for a in _CONFIG["mcp_servers"]["fichiers"]["args"] if a[1:3] == ":\\"]
 

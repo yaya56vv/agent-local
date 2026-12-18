@@ -18,12 +18,14 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 import httpx
 
 import reglages
+from langue import t as tr
 
 SANS_FENETRE = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 FICHIER_PID = reglages.DONNEES / "moteur.pid"
@@ -33,6 +35,9 @@ GABARIT_NINFER = reglages.NOYAU / "gabarit_ninfer_amorce.jinja"
 PROFIL_NINFER = "profil-qwen38-27b.json"   # livre dans le paquet du moteur, a cote de ninfer-serve.exe
 CONTEXTE_MAX_NINFER = 188416   # memoire maximale avec la vision sur une RTX 3090 (24 Go)
 NOMS = {"ninfer": "ninfer", "llama": "llama.cpp"}
+LOCAUX = tuple(NOMS)   # les moteurs locaux du modele (le mode secours n'en a aucun)
+_VERROU = threading.Lock()   # basculer() et relancer() : jamais deux moteurs charges en meme temps sur la carte
+CARTE_OCCUPEE = tr("moteurs.carte_occupee")
 
 
 def _lanceur():
@@ -68,6 +73,11 @@ def installes(lanceur=None):
     return {nom: all(_fichier(f) for f in fichiers(nom, lanceur)) for nom in NOMS}
 
 
+def nom_modele(moteur):
+    """Le modele que sert un moteur, tel que l'utilisateur le lit (fenetre, « ou en es-tu ? ») : le nom de son fichier."""
+    return Path(fichiers(moteur)[1]).stem or NOMS.get(moteur, moteur)
+
+
 def _ram_go():
     class Etat(ctypes.Structure):
         _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
@@ -97,6 +107,16 @@ def index_3090():
 def est_3090(nom):
     nom = str(nom).upper()
     return "RTX 3090" in nom and "3090 TI" not in nom
+
+
+def carte_du_modele(lanceur=None):
+    """Numero (ordre nvidia-smi) de la carte qui porte le modele, lu par la chauffe et le banc : celle des reglages,
+    sinon la 3090 pour ninfer, sinon la premiere carte."""
+    lanceur = lanceur if lanceur is not None else _lanceur()
+    carte = str(lanceur.get("carte_principale", "")).strip()
+    if carte == "" and choisi(lanceur) == "ninfer":
+        carte = index_3090()
+    return carte or "0"
 
 
 def commande(nom, lanceur=None, vision=None):
@@ -201,6 +221,26 @@ def actif(port=None):
     return "llama" if (ident.endswith(".gguf") or proprietaire.startswith("llama")) else "ninfer"
 
 
+def endormi():
+    """True si ninfer est en veille (carte rendue) ; False s'il est eveille, si c'est llama.cpp ou si rien ne repond."""
+    if actif() != "ninfer":
+        return False
+    try:
+        port = _lanceur().get("port") or 8090
+        return httpx.get(f"http://127.0.0.1:{port}/props", timeout=3).json().get("is_sleeping") is True
+    except Exception:
+        return False
+
+
+def _port_pris():
+    """Un programme ecoute sur le port du modele (meme s'il ne sert aucun modele reconnu)."""
+    try:
+        httpx.get(f"http://127.0.0.1:{_lanceur().get('port') or 8090}/v1/models", timeout=3)
+        return True
+    except Exception:
+        return False
+
+
 def demarrer(nom=None):
     """Lance le moteur (celui de config.json par defaut) ; renvoie son numero de processus."""
     lanceur = _lanceur()
@@ -251,10 +291,34 @@ def basculer(nom):
         return True, "moteur.deja"
     if actif() and not notre():
         return False, "moteur.pas_le_notre"   # un autre programme tient le port : on n'y touche pas
-    arreter()
-    time.sleep(3)   # le temps que la carte rende sa memoire
-    demarrer(nom)
-    return (True, "moteur.pret") if attendre(nom) else (False, "moteur.echec")
+    with _VERROU:
+        arreter()
+        time.sleep(3)   # le temps que la carte rende sa memoire
+        demarrer(nom)
+        return (True, "moteur.pret") if attendre(nom) else (False, "moteur.echec")
+
+
+def relancer():
+    """Le modele ne repond plus pendant une mission : relance une fois le moteur choisi, puis l'autre moteur installe s'il
+    ne repart pas. Jamais si un programme que nous n'avons pas lance tient le port (il n'est pas arrete).
+    Renvoie (ok, ligne a afficher)."""
+    with _VERROU:
+        if actif():   # relance deja faite par un autre appel, ou simple coupure passagere
+            return True, tr("moteurs.repond_de_nouveau")
+        if _port_pris() and not notre():
+            return False, CARTE_OCCUPEE
+        premier = choisi()
+        for nom in [premier] + [n for n in NOMS if n != premier]:
+            if not installes().get(nom):
+                continue
+            arreter()
+            time.sleep(3)
+            demarrer(nom)
+            if attendre(nom, 180):
+                return True, (tr("moteurs.relance", nom=NOMS[nom]) if nom == premier
+                              else tr("moteurs.repli", premier=NOMS[premier], nom=NOMS[nom]))
+        arreter()
+        return False, tr("moteurs.ne_repart_pas")
 
 
 if __name__ == "__main__":

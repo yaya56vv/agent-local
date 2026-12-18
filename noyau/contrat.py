@@ -148,12 +148,11 @@ def fichier_vide(chemin):
             return "archive sans aucun fichier" if taille <= 32 else None
         if ext == ".pdf":
             try:
-                import pymupdf
+                from pypdf import PdfReader
             except ImportError:
                 return None
             try:
-                with pymupdf.open(chemin) as doc:
-                    return None if doc.page_count else "PDF sans aucune page"
+                return None if len(PdfReader(chemin).pages) else "PDF sans aucune page"
             except Exception:
                 return "ce n'est pas un vrai PDF"
         if ext not in (".zip", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp"):

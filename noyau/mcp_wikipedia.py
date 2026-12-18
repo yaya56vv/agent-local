@@ -145,21 +145,30 @@ class _Documents:
 
     @staticmethod
     def _pages_pdf(fichier):
-        import pymupdf
+        from pypdf import PdfReader
 
-        with pymupdf.open(fichier) as document:
-            sommaire = {page: titre for _, titre, page in document.get_toc() if page > 0}
-            for numero, page in enumerate(document, 1):
-                texte = page.get_text(sort=True).strip()
-                titre = sommaire.get(numero) or next(
-                    (ligne.strip() for ligne in texte.splitlines()
-                     if 7 <= len(ligne.strip()) <= 140 and any(c.isalpha() for c in ligne)), ""
-                )
-                titre = re.sub(r"^(?:slide|投影片)\s+\d+\s*:\s*", "", titre, flags=re.I)
-                page_pdf = f"Page {numero}"
-                yield f"page-{numero}", f"{titre} · {page_pdf}" if titre else page_pdf, (
-                    texte or "Cette page contient des éléments à consulter dans le PDF."
-                )
+        document = PdfReader(fichier)
+        sommaire = {}
+
+        def parcourir(entrees):   # le sommaire de pypdf : une liste, les enfants en liste juste apres leur parent
+            for entree in entrees:
+                if isinstance(entree, list):
+                    parcourir(entree)
+                elif (numero := document.get_destination_page_number(entree)) is not None:
+                    sommaire[numero + 1] = entree.title or ""
+
+        parcourir(document.outline)
+        for numero, page in enumerate(document.pages, 1):
+            texte = (page.extract_text() or "").strip()
+            titre = sommaire.get(numero) or next(
+                (ligne.strip() for ligne in texte.splitlines()
+                 if 7 <= len(ligne.strip()) <= 140 and any(c.isalpha() for c in ligne)), ""
+            )
+            titre = re.sub(r"^(?:slide|投影片)\s+\d+\s*:\s*", "", titre, flags=re.I)
+            page_pdf = f"Page {numero}"
+            yield f"page-{numero}", f"{titre} · {page_pdf}" if titre else page_pdf, (
+                texte or "Cette page contient des éléments à consulter dans le PDF."
+            )
 
     @staticmethod
     def _articles(archive, dossiers):

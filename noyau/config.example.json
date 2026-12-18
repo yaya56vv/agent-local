@@ -8,7 +8,15 @@
     "url": "http://127.0.0.1:8090/v1/chat/completions",
     "temperature": 0.6,
     "tours_max": 150,
-    "reperes_messages": false
+    "reperes_messages": false,
+    "reflexion_dosee": true, "reprise_ninfer": true, "tri_outils": true, "masquage": true,
+    "plafonds_par_outil": true, "tiroirs_conversation": true, "lectures_d_avance": true, "redresser_pages": true,
+    "ocr_images": true, "annonce_consigne": true, "relecture_arret_propre": true, "promesse_sans_geste": true,
+    "promesse_liste_complete": true, "groupe_nomme_declare": true, "etape_avec_preuve": true, "ou_en_es_apres": true,
+    "points_explicites": true, "reprise_consigne": true, "fenetre_par_paliers": true, "indication_par_le_sens": true,
+    "procedures_auto": true, "reponses_directes": true, "echec_par_code": true, "reprise_a_confirmer": true,
+    "relecture_au_bout": true, "accord_de_mission": true, "verification_cloud": true, "garde_n8n": true,
+    "chauffe_releve_secondes": 3, "chauffe_reprise": 90
   },
   "lanceur": {
     "moteur": "",
@@ -43,11 +51,13 @@
     "n8n": false
   },
   "consigne_systeme": "",
+  "rapports": "{SORTIE}\\rapports",
   "mcp_servers": {
     "memoire": {"command": "{PYTHON}", "args": ["{NOYAU}\\mcp_memoire.py"]},
     "programmes": {"command": "{PYTHON}", "args": ["{NOYAU}\\mcp_programmes.py"]},
     "logiciels": {"command": "{PYTHON}", "args": ["{NOYAU}\\mcp_logiciels.py"]},
     "competences": {"command": "{PYTHON}", "args": ["{NOYAU}\\mcp_competences.py"]},
+    "forge": {"command": "{PYTHON}", "args": ["{NOYAU}\\mcp_forge.py"]},
     "planificateur": {"command": "{PYTHON}", "args": ["{NOYAU}\\mcp_planificateur.py"]},
     "materiel": {"command": "{PYTHON}", "args": ["{NOYAU}\\mcp_materiel.py"]},
     "terminal": {"command": "{PYTHON}", "args": ["{NOYAU}\\mcp_terminal.py"]},
@@ -78,7 +88,11 @@
     "motifs_lecture": ["read", "list", "get", "search", "directory_tree", "info", "allowed"],
     "zones_interdites": ["{INSTALLATION}"],
     "courrier": {"serveurs": ["gmail", "yahoo"], "dossier_tri": "Tri Agent Local"},
-    "demander_si_le_fichier_existe": ["fichiers__write_file"],
+    "demander_si_le_fichier_existe": ["fichiers__write_file", "bureautique__modifier_excel", "bureautique__remplacer_dans_word"],
+    "seulement_dans_leur_tiroir": ["n8n__prepare_test_pin_data", "n8n__list_credentials", "n8n__search_nodes", "n8n__get_node_types",
+                                   "n8n__get_workflow_best_practices", "n8n__validate_workflow", "n8n__validate_node_config", "n8n__create_workflow_from_code",
+                                   "n8n__update_workflow", "n8n__restore_workflow_version", "n8n__get_sdk_reference", "n8n__test_workflow",
+                                   "n8n__publish_workflow", "n8n__unpublish_workflow", "n8n__archive_workflow", "n8n__get_workflow_history"],
     "regles": {
       "gmail__move_emails": "demander", "yahoo__move_emails": "demander",
       "gmail__delete_emails": "interdit", "gmail__archive_emails": "interdit", "gmail__send_email": "interdit",

@@ -26,7 +26,7 @@ import accords
 import aiguillage
 import apprentissage
 import artefacts
-import autonome
+import arriere_plan
 import banc
 import chauffe
 import etats
@@ -105,7 +105,7 @@ class Pont:
         chauffe.REPRISE = self._config["llm"].get("chauffe_reprise", chauffe.REPRISE)
         if os.environ.get("AGENT_LOCAL_SECOURS") == "1":   # MODE SECOURS (25/11/2026)
             import llm_cloud
-            self._config["llm"] = {**self._config["llm"], "url": "cloud:openrouter:" + llm_cloud.reglages()[1]}
+            self._config["llm"] = {**self._config["llm"], "url": "cloud:openrouter:" + llm_cloud.cle_et_modele()[1]}
             # Ses mails ne partent jamais dans le cloud (regle du conseiller cloud du 16/11/2026) : pas de messagerie ici.
             for serveur in ("gmail", "yahoo", "cloud"):
                 self._config["mcp_servers"].pop(serveur, None)
@@ -191,16 +191,17 @@ class Pont:
         self._boucle.create_task(self._controle_preparation())
         self._boucle.create_task(asyncio.to_thread(competences.indexer_cartes))   # indication par le sens (01/12/2026)
         if os.environ.get("AGENT_LOCAL_SECOURS") != "1":   # la porte pour n8n (26/11/2026), pas en mode secours
-            self._boucle.create_task(self._ouvrir_porte_n8n())
+            if self._config.get("modules", {}).get("n8n"):   # et seulement avec le module n8n
+                self._boucle.create_task(self._ouvrir_porte_n8n())
             self._actualiser_file()
             self._boucle.call_soon(self._prochain)
         self._boucle.run_forever()
 
     async def _ouvrir_porte_n8n(self):
         try:
-            self._porte = await autonome.demarrer(self)
+            self._porte = await arriere_plan.demarrer(self)
         except Exception as e:
-            await self._signaler({"type": "erreur", "texte": f"Porte n8n (port {autonome.PORT}) indisponible : {e}"})
+            await self._signaler({"type": "erreur", "texte": f"Porte n8n (port {arriere_plan.PORT}) indisponible : {e}"})
 
     async def _vie_du_pupitre(self, pret):
         """Branche les MCP, attend la fermeture de la fenetre, puis les referme. Chaque serveur a sa propre tache, qui
@@ -899,7 +900,7 @@ class Pont:
             return {"ok": False, "texte": str(e)}
 
     def mission_externe(self, texte, titre):
-        """Une mission confiee par n8n (porte autonome.py) : mission AUTONOME, compte rendu sur Telegram."""
+        """Une mission confiee par n8n (porte arriere_plan.py) : mission AUTONOME, compte rendu sur Telegram."""
         return self._lancer_mission(texte, externe=titre)
 
     def montrer(self):

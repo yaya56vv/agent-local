@@ -2910,7 +2910,7 @@ class Agent:
 
     def _palier(self):
         """9e : la taille du palier d'allegement, fixe pour toute la vie d'Agent Local (modele choisi au lancement)."""
-        return PALIER_CARACTERES if self.conf["url"].startswith("cloud:") or moteurs.CHOISI == "qwen4" else PALIER_GRAND
+        return PALIER_CARACTERES if self.conf["url"].startswith("cloud:") else PALIER_GRAND
 
     @staticmethod
     def _alleger(messages, bruts=False, masquer=True, par_outil=True, palier=PALIER_CARACTERES):

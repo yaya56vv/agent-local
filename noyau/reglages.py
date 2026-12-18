@@ -101,10 +101,33 @@ NIVEAUX = {
 }
 
 
+_PROTECTRICES = ("demander_si_le_fichier_existe", "zones_interdites")
+
+
+def _completer(conf, exemple):
+    """Mise a niveau (1.2.0) : ce que config.example.json a gagne depuis l'installation (cles, serveurs, regles) est
+    ajoute ; rien de ce que l'utilisateur a regle n'est remplace. Ordre de l'exemple d'abord (outils toujours ranges
+    de la meme facon), puis ce qui n'est qu'a l'utilisateur. Une liste reste celle de l'utilisateur, sauf les listes
+    qui protegent (_PROTECTRICES : un element de plus = plus de protection), completees de ce que l'exemple ajoute."""
+    for cle, valeur in exemple.items():
+        if isinstance(conf.get(cle), dict) and isinstance(valeur, dict):
+            _completer(conf[cle], valeur)
+        elif cle in _PROTECTRICES and isinstance(conf.get(cle), list) and isinstance(valeur, list):
+            conf[cle] = conf[cle] + [v for v in valeur if v not in conf[cle]]
+    neuf = {cle: conf.get(cle, valeur) for cle, valeur in exemple.items()}
+    neuf.update((cle, valeur) for cle, valeur in conf.items() if cle not in neuf)
+    conf.clear()
+    conf.update(neuf)
+    return conf
+
+
 def brut():
-    """La configuration telle qu'elle est ecrite (pour la page Reglages et l'assistant)."""
-    chemin = CONFIG if CONFIG.exists() else EXEMPLE
-    return json.loads(chemin.read_text(encoding="utf-8"))
+    """La configuration telle qu'elle est ecrite (pour la page Reglages et l'assistant), completee par la mise a niveau :
+    la prochaine sauvegarde l'ecrit entiere."""
+    exemple = json.loads(EXEMPLE.read_text(encoding="utf-8"))
+    if not CONFIG.exists():
+        return exemple
+    return _completer(json.loads(CONFIG.read_text(encoding="utf-8")), exemple)
 
 
 def enregistrer(conf):
