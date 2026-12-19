@@ -613,9 +613,9 @@
  "as.cle_openrouter_env": "OpenRouter Key (cloud advisor)",
  "as.cle_telegram_env": "Telegram Bot Token (created with @BotFather)",
  "as.niveau_prudent": "Cautious",
- "as.niveau_prudent_texte": "It reads freely; it asks you before changing a file, clicking for you or sending anything.",
+ "as.niveau_prudent_texte": "It reads freely; it asks you before modifying a file, clicking for you or sending anything. When you step away, its requests wait for you on Telegram.",
  "as.niveau_equilibre": "Balanced",
- "as.niveau_equilibre_texte": "It writes on its own in its output folder and drives the browser; it asks for everything else.",
+ "as.niveau_equilibre_texte": "It writes on its own in its output folder and drives the browser; it asks for everything else. You can approve a whole mission in one click.",
  "as.niveau_autonome": "Autonomous",
  "as.niveau_autonome_texte": "It acts on its own in your personal folders and programs. It always asks for your approval before deleting, acting as administrator, submitting a form, sending a message or an e-mail, and before any purchase or payment.",
  "as.onglet_vous": "You",
@@ -1137,5 +1137,8 @@
  "moteurs.ne_repart_pas": "the local model does not restart: restart Agent Local.",
  "as.reserve_ninfer": "ninfer reserve folder",
  "as.reserve_ninfer_aide": "What ninfer has already read, kept on disk to resume faster after a restart. Empty: in the Agent Local folder. A fast drive (SSD) is recommended.",
- "as.reserve_ninfer_go": "Maximum reserve size (GB)"
+ "as.reserve_ninfer_go": "Maximum reserve size (GB)",
+ "as.propositions_titre": "Improvement proposals",
+ "as.propositions_aide": "During quiet times, the agent can propose small improvements to the way it works (a learned instruction, or three bounded settings). The cloud advisor reviews them, then the test bench checks them before they are kept. Requires the Cloud advisor module.",
+ "as.propositions_case": "Allow improvement proposals"
 }

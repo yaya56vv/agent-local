@@ -824,9 +824,12 @@ $('emergency-stop-btn').addEventListener('click', () => { couperVoix(); api().ar
 $('btn-mission-annuler').addEventListener('click', () => { couperVoix(); api().arreter(); });
 
 // ---------- « Je m'absente » et « Toujours pour ce geste » (29/11/2026) ----------
-// Absent : la mission en cours ou la suivante ne demande plus rien, sauf l'envoi d'un mail et les actions risquees
-// apres un contenu exterieur (sur Telegram) ; jusqu'a la fin de la mission ou « Je suis la ».
-function preparerAbsent(actif) {
+// Absent, niveau Autonome : la mission en cours ou la suivante ne demande plus rien, sauf l'envoi d'un mail et les actions
+// risquees apres un contenu exterieur (sur Telegram). Niveaux Prudent et Equilibre : chaque accord part sur Telegram et la
+// mission continue sans l'attendre (19/12/2026). Jusqu'a la fin de la mission ou « Je suis la ».
+let absentDOffice = false;
+function preparerAbsent(actif, dOffice) {
+  absentDOffice = dOffice === true;
   const bouton = document.createElement('button');
   bouton.id = 'btn-absent';
   bouton.className = 'mission-btn';
@@ -837,9 +840,10 @@ function preparerAbsent(actif) {
   bandeau.hidden = true;
   bandeau.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2000;background:#7a4b00;'
     + 'color:#fff;padding:8px 14px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.4);max-width:90vw;font-size:14px';
-  bandeau.innerHTML = '🚶 <strong>Mode absent</strong> : je ne te demande rien, sauf l\'envoi d\'un mail et les actions '
-    + 'risquées après un contenu extérieur (sur Telegram). <button class="mission-btn" id="btn-je-suis-la" '
-    + 'style="margin-left:8px">Je suis là</button>';
+  bandeau.innerHTML = '🚶 <strong>Mode absent</strong> : ' + (absentDOffice
+    ? 'je ne te demande rien, sauf l\'envoi d\'un mail et les actions risquées après un contenu extérieur (sur Telegram).'
+    : 'chaque accord t\'attend sur Telegram ; la mission continue ce qui n\'en dépend pas.')
+    + ' <button class="mission-btn" id="btn-je-suis-la" style="margin-left:8px">Je suis là</button>';
   document.body.appendChild(bandeau);
   $('btn-je-suis-la').addEventListener('click', () => api().je_suis_la());
   montrerAbsent(actif);
@@ -850,7 +854,8 @@ function montrerAbsent(actif) {
   bouton.dataset.actif = actif ? '1' : '0';
   bouton.innerHTML = actif ? '<i class="fas fa-user-check"></i> Je suis là' : '<i class="fas fa-walking"></i> Je m\'absente';
   bouton.title = actif ? 'Revenir : les demandes d\'accord reviennent dans la fenêtre'
-    : 'La mission en cours (ou la suivante) se fait sans te demander, sauf mail et contenus extérieurs (Telegram)';
+    : absentDOffice ? 'La mission en cours (ou la suivante) se fait sans te demander, sauf mail et contenus extérieurs (Telegram)'
+      : 'La mission en cours (ou la suivante) t\'envoie ses demandes d\'accord sur Telegram et continue sans les attendre';
   $('bandeau-absent').hidden = !actif;
 }
 function preparerVoletAccords() {
@@ -1006,7 +1011,7 @@ window.addEventListener('pywebviewready', async () => {
     ['volet des accords', preparerVoletAccords], ['accords', chargerAccords],
     ['volet de l\'historique', preparerVoletHistorique], ['historique', chargerHistorique],
     ['volet des tâches', preparerVoletTaches], ['tâches', chargerTaches],
-    ['marche arrière', preparerMarcheArriere], ['absent', () => preparerAbsent(e.absent)], ['reprise', proposerReprise],
+    ['marche arrière', preparerMarcheArriere], ['absent', () => preparerAbsent(e.absent, e.absent_d_office)], ['reprise', proposerReprise],
   ]) await etapeDuDemarrage(nom, faire);
   await etapeDuDemarrage('Telegram', async () => {
     const tg = await api().telegram_etat();   // Telegram : code d'appairage tant qu'aucun telephone n'est relie

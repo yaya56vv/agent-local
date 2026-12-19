@@ -364,7 +364,9 @@ const SECTIONS = {
       <input type="radio" name="as-niveau" value="${n}" ${valeurConf('autorisations', 'mode', 'prudent') === n ? 'checked' : ''}>
       <div><h3>${T('as.niveau_' + n)} ${n === 'prudent' ? `<span class="as-pastille p-reco">${T('as.par_defaut')}</span>` : ''}${n === 'autonome' ? `<span class="as-pastille p-envoi">${T('as.experimente')}</span>` : ''}</h3>
       <p>${T('as.niveau_' + n + '_texte')}</p></div></label>`).join('')}</div>
-    <div class="as-alerte info">${T('as.toujours_actifs')}</div>`,
+    <div class="as-alerte info">${T('as.toujours_actifs')}</div>
+    <div class="as-carte"><h3>${T('as.propositions_titre')}</h3><p>${T('as.propositions_aide')}</p>
+      <label><input type="checkbox" id="as-propositions" ${valeurConf('llm', 'propositions', false) === true ? 'checked' : ''}> ${T('as.propositions_case')}</label></div>`,
 
   modules: () => {
     const m = (id) => valeurConf('modules', id, false);
@@ -524,10 +526,14 @@ const LIENS = {
     if (opts) opts.oninput = () => noter('lanceur', 'options_supplementaires', opts.value.split(/\s+/).filter(Boolean));
   },
 
-  autonomie: (v) => v.querySelectorAll('[name="as-niveau"]').forEach((r) => r.onchange = () => {
-    noter('autorisations', 'mode', r.value);
-    v.querySelectorAll('.as-choix').forEach((c) => c.classList.toggle('choisie', c.contains(r)));
-  }),
+  autonomie: (v) => {
+    v.querySelectorAll('[name="as-niveau"]').forEach((r) => r.onchange = () => {
+      noter('autorisations', 'mode', r.value);
+      v.querySelectorAll('.as-choix').forEach((c) => c.classList.toggle('choisie', c.contains(r)));
+    });
+    const propositions = v.querySelector('#as-propositions');
+    if (propositions) propositions.onchange = () => noter('llm', 'propositions', propositions.checked);
+  },
 
   modules: async (v) => {
     v.querySelectorAll('[data-module]').forEach((c) => c.onchange = () => {

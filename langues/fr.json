@@ -790,9 +790,9 @@
  "as.cle_telegram_env": "Jeton du robot Telegram (créé avec @BotFather)",
  "as.cle_n_n_cle_mcp_txt": "Jeton MCP de n8n",
  "as.niveau_prudent": "Prudent",
- "as.niveau_prudent_texte": "Il lit librement ; il vous demande avant de modifier un fichier, de cliquer pour vous ou d'envoyer quoi que ce soit.",
+ "as.niveau_prudent_texte": "Il lit librement ; il vous demande avant de modifier un fichier, de cliquer pour vous ou d'envoyer quoi que ce soit. Quand vous vous absentez, ses demandes vous attendent sur Telegram.",
  "as.niveau_equilibre": "Équilibré",
- "as.niveau_equilibre_texte": "Il écrit seul dans son dossier de sortie et pilote le navigateur ; il demande pour tout le reste.",
+ "as.niveau_equilibre_texte": "Il écrit seul dans son dossier de sortie et pilote le navigateur ; il demande pour tout le reste. Vous pouvez autoriser toute une mission d'un clic.",
  "as.niveau_autonome": "Autonome",
  "as.niveau_autonome_texte": "Il agit seul dans vos dossiers personnels et vos logiciels. Il demande toujours votre accord pour supprimer, agir en administrateur, envoyer un formulaire, un message ou un e-mail, et pour tout achat ou paiement.",
  "as.onglet_vous": "Vous",
@@ -1200,5 +1200,8 @@
  "lanceur.repli_moteur": "{premier} ne démarre pas : essai avec {nom}.",
  "as.reserve_ninfer": "Dossier de la réserve de ninfer",
  "as.reserve_ninfer_aide": "Ce que ninfer a déjà lu, gardé sur le disque pour reprendre plus vite après un redémarrage. Vide : dans le dossier d'Agent Local. Un disque rapide (SSD) est conseillé.",
- "as.reserve_ninfer_go": "Taille maximale de la réserve (Go)"
+ "as.reserve_ninfer_go": "Taille maximale de la réserve (Go)",
+ "as.propositions_titre": "Propositions d'amélioration",
+ "as.propositions_aide": "Pendant ses temps calmes, l'agent peut proposer de petites améliorations de sa façon de travailler (une consigne apprise, ou trois réglages bornés). Le conseiller cloud les juge, puis le banc d'essai les vérifie avant de les garder. Il faut le module Conseiller cloud.",
+ "as.propositions_case": "Autoriser les propositions d'amélioration"
 }

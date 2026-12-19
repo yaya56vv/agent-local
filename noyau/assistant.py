@@ -1010,6 +1010,7 @@ CHAMPS_MODIFIABLES = {
     "lanceur": {"modele", "mmproj", "contexte", "cartes", "carte_principale", "llama_server", "port", "options_supplementaires",
                 "moteur", "ninfer_serveur", "ninfer_modele", "ninfer_reserve", "ninfer_reserve_go"},
     "autorisations": {"mode"},
+    "llm": {"propositions"},
     "modules": {"vision", "voix", "dictee", "recherche", "navigateur", "windows", "wikipedia", "sante", "reparation",
                 "cloud", "telegram", "messagerie", "hermes", "n8n"},
     "voix": {"nom"},

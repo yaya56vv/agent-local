@@ -211,6 +211,12 @@ def _ranger(observation, p, etat, raison=None):
 
 
 # ---------- proposer (pendant le reve) ----------
+def actives():
+    """Case « Propositions d'amelioration » des Reglages (Autonomie), decochee par defaut (19/12/2026)."""
+    import reglages
+    return reglages.charger().get("llm", {}).get("propositions") is True
+
+
 async def proposer(url, zones=()):
     """Une seule demande au modele local ; renvoie le nombre de propositions rangees."""
     from reve import _demander

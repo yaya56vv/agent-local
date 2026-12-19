@@ -5067,7 +5067,9 @@ class Agent:
     def _reparable(self, arguments, corbeille=False):
         """Decision de l'utilisateur du 29/11/2026 (regle 6) : un fichier existant que le filet copie avant (50 Mo au plus), dans
         ses dossiers personnels hors Telechargements, peut etre ecrase ou mis a la Corbeille sans accord : la marche
-        arriere le remet. Jamais un dossier (le filet ne copie pas les dossiers)."""
+        arriere le remet. Jamais un dossier (le filet ne copie pas les dossiers). Jamais au niveau Prudent."""
+        if not self.auth.get("allegements"):
+            return False
         tous = list(filet.chemins(arguments))
         personnels = self.auth.get("dossiers_personnels", [])
         existants = [c for c in tous if os.path.exists(c)]
@@ -5079,7 +5081,9 @@ class Agent:
     def _ecriture_libre(self, arguments, cible):
         """Decision de l'utilisateur du 28/11/2026 (regle 6) : plus d'accord pour ce qui ne detruit rien. Vrai si la cible n'existe
         pas encore (rien n'est ecrase) et si tous les chemins de l'action sont dans ses dossiers personnels, hors
-        Telechargements (contenu exterieur : tout y reste comme avant, choix de l'utilisateur)."""
+        Telechargements (contenu exterieur : tout y reste comme avant, choix de l'utilisateur). Jamais au niveau Prudent."""
+        if not self.auth.get("allegements"):
+            return False
         cible = str(cible or "").strip().strip('"')
         tous = list(filet.chemins(arguments))
         personnels = self.auth.get("dossiers_personnels", [])
@@ -5745,7 +5749,7 @@ class Agent:
                 # archive neuve dans ses dossiers personnels : libre comme un Word neuf (L'utilisateur, 29/11/2026, regle 6) ;
                 # le filet la note pour la Corbeille, et le sas garde l'accord apres un contenu exterieur
                 infos["niveau"], archive_neuve = "auto", archive[0]
-            elif not self._drapeau and (geste_leger := _reparation_legere(commande)):
+            elif not self._drapeau and self.auth.get("allegements") and (geste_leger := _reparation_legere(commande)):
                 # 8t (Q6) : liste fermee, sans accord, jamais apres un contenu exterieur (sas)
                 infos["niveau"], infos["motif"] = "auto", f"Geste sans risque de la liste fermée ({geste_leger})."
             elif (lien := _telechargement_document(commande)) and (telecharge := lien[0]) and self._ecriture_libre(
@@ -5865,7 +5869,7 @@ class Agent:
         # l'accord de l'utilisateur meme dans une mission sans lui (Telegram et fenetre ; refus sans reponse en 30 minutes).
         # 8g (30/11/2026) : un mail a ses propres adresses (Gmail, Yahoo, lues dans les reglages
         # des comptes) part sans accord, meme apres un contenu exterieur ; a toute autre adresse, l'accord reste.
-        a_soi = cle.endswith("__send_email") and self._mail_a_soi(arguments)
+        a_soi = cle.endswith("__send_email") and self.auth.get("mode") == "autonome" and self._mail_a_soi(arguments)
         # 8h (decision du 30/11/2026, seance 14.4) : un mail que la demande ne prevoit pas (hors contrat)
         # demande toujours son accord, a lui-meme aussi ; absent, sur Telegram, sans bloquer la mission
         if a_soi and infos["niveau"] != "interdit" and not contrat.prevoit(self._contrat, "mail"):

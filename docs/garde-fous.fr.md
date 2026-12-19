@@ -9,30 +9,46 @@ Règle de conception : **une protection est dans le code, jamais seulement dans 
 | | Prudent (défaut) | Équilibré | Autonome |
 |---|---|---|---|
 | Lire fichiers, pages, matériel | libre | libre | libre |
-| Écrire un fichier | accord | libre dans le dossier de sortie, accord ailleurs | libre dans les dossiers personnels, accord ailleurs |
+| Écrire un fichier, créer ou modifier un Word, un Excel, un PDF | accord | libre dans le dossier de sortie, accord ailleurs | libre dans les dossiers personnels, accord ailleurs |
+| Écraser ou mettre à la Corbeille un fichier que le filet a copié, archive neuve, document public téléchargé | accord | libre dans le dossier de sortie | libre dans les dossiers personnels (hors Téléchargements) |
 | Cliquer et taper dans un logiciel (Windows-MCP) | accord | accord | libre |
 | Navigateur : se déplacer, lire | libre | libre | libre |
 | Navigateur : cliquer, remplir | accord | libre, sauf envoi, paiement, mot de passe | libre, sauf envoi, paiement, mot de passe |
 | Lancer un programme | accord | accord | libre |
-| Supprimer | interdit par Windows-MCP ; Corbeille sur accord | Corbeille, sur accord | Corbeille, sur accord |
+| Supprimer (autre cas) | interdit par Windows-MCP ; Corbeille sur accord | Corbeille, sur accord | Corbeille, sur accord |
 | PowerShell qui modifie, administrateur, installation de logiciels | accord | accord | accord |
-| Envoyer des données (cloud, n8n, formulaire, message, e-mail, achat, paiement) | accord | accord | accord |
-| Tâche planifiée (personne ne surveille) | lecture seule | lecture seule | les accords sont refusés d'office |
+| Envoyer des données (cloud, n8n, formulaire, message, achat, paiement) | accord | accord | accord |
+| Envoyer un e-mail | accord | accord | accord ; à vos propres adresses, libre quand la demande prévoit un mail |
+| Oublier un souvenir (il est fermé, « Remettre » le fait revenir) | accord | libre | libre |
+| Relancer une tâche planifiée déjà acceptée | accord | libre | libre |
+| Forger un outil / utiliser un outil forgé | accord / accord | accord / libre | libre / libre |
+| n8n : préparer, modifier, tester un brouillon de workflow | accord | libre, sauf un workflow en service ou un test qui agit pour de vrai | idem |
+| n8n : mettre en service, arrêter, archiver un workflow | accord | accord | accord |
 | Apprendre une nouvelle fiche de compétence | accord | accord | libre |
+| Tâche planifiée, mission envoyée par n8n (personne ne surveille) | lecture seule | lecture seule | libre, sauf ce qui garde votre accord (sur Telegram) |
+| « Je m'absente » | chaque accord vous attend sur Telegram ; la mission continue sans l'attendre | idem | libre, sauf ce qui garde votre accord (sur Telegram) |
+| « Toute la mission » (accord de mission) | non proposé | proposé | proposé |
+
+Gardent toujours leur propre accord, même avec « Toute la mission » ou « Je m'absente » : un e-mail à une autre adresse que les vôtres, une action à risque après la lecture d'un contenu extérieur (garde-fou 12), la mise en service d'un workflow, un geste peut-être déjà fait avant un arrêt, les logiciels, le registre en écriture et l'arrêt forcé d'un programme.
+
+**« Toujours pour ce geste »** (bouton d'une demande d'accord, aux trois niveaux) : le même outil sur la même cible exacte passe ensuite sans accord. Jamais pour l'administrateur, les réparations, Hermès, l'arrêt forcé, pour mettre en service, modifier ou tester un workflow n8n, ni après un contenu extérieur. La liste se relit et se retire dans le volet « Accords permanents ».
 
 ## Toujours actifs
 
 1. **Zone interdite** (garde-fous 1 et 6) : le dossier d'installation (code, réglages, carnet, conversations) ne peut être ni lu ni modifié, par aucun outil. Une commande PowerShell, une mission Hermès ou un chemin qui le cite sont refusés, quelle que soit leur écriture (`/` ou `\`, variables `%USERPROFILE%` et `$env:USERPROFILE`, `~`, nom court `8.3`).
-2. **Écraser un fichier** redemande l'accord (garde-fou 2).
-3. **Journal** de tout ce qui modifie (garde-fou 3), visible et effaçable dans Réglages → Mes données.
+2. **Écraser un fichier** redemande l'accord (garde-fou 2), sauf, aux niveaux Équilibré et Autonome, un fichier de 50 Mo au plus que le filet copie avant.
+3. **Journal** de tout ce qui modifie (garde-fou 3), visible et effaçable dans Réglages → Mes données. Les refus du programme y sont notés aussi.
 4. **Navigateur** (garde-fou 4, `garde_navigateur.py`) : jamais de mot de passe, de code ou de numéro de carte tapé par l'agent ; adresses locales et du réseau privé refusées ; seulement http et https ; envoi de formulaire et boutons d'engagement sur accord.
-5. **Messagerie** (garde-fou 5) : seul le déplacement de INBOX vers « Tri Agent Local » est permis ; suppression, envoi et archivage sont invisibles pour le modèle.
+5. **Messagerie** (garde-fou 5) : l'envoi passe par votre accord ; un mail déjà parti n'est jamais renvoyé dans la même mission ; un mail ne se déplace que de INBOX vers « Tri Agent Local », sur accord ; suppression, archivage et téléchargement de pièce jointe sont invisibles pour le modèle.
 6. **PowerShell trié** (garde-fou 6) : l'analyseur de PowerShell liste chaque commande appelée ; seules les lectures passent sans accord.
 7. **Hors des dossiers personnels** (garde-fou 7) : une modification ailleurs demande l'accord.
-8. **Filet de sécurité** (garde-fou 8, `filet.py`) : copie de chaque fichier avant modification, gardée 7 jours ; bouton « Annuler la dernière modification ».
+8. **Filet de sécurité** (garde-fou 8, `filet.py`) : copie de chaque fichier avant modification, gardée 7 jours ; bouton « Marche arrière » pour revenir à un point choisi (un fichier que vous avez modifié depuis n'est remis que si vous le choisissez).
 9. **Word et Excel** (garde-fou 9) : jamais écrits avec les outils texte, qui les abîmeraient.
 10. **Windows-MCP** (garde-fou 10) : lecture libre ; écriture de fichiers et du registre sur accord ; suppression vers la Corbeille (ou interdite en Prudent) ; adresses locales refusées.
-11. **Tâches planifiées** (garde-fou 11) : en Prudent et Équilibré, seules les lectures s'exécutent.
+11. **Tâches planifiées** (garde-fou 11) : en Prudent et Équilibré, seules les lectures s'exécutent, et toute demande d'accord est refusée d'office (aussi pour une mission envoyée par n8n).
+12. **Le sas** (garde-fou 12) : ce qui vient de l'extérieur (pages web, mails, fichiers téléchargés, Hermès, conseiller cloud) est marqué pour le modèle comme des données, jamais des ordres. Après une telle lecture, toute action à risque (commande qui modifie, envoi, suppression, installation…) redemande votre accord, à tous les niveaux.
+13. **Outils forgés** (garde-fou 13) : un outil écrit par l'agent passe par un contrôle du code et une liste blanche de bibliothèques ; un outil qui écrit un fichier demande votre accord comme une commande qui modifie ; jamais de forge dans une mission sans vous.
+14. **Lecture seule** (garde-fou 14) : quand votre demande dit « lecture seule » ou « n'enregistre rien », le programme refuse tout ce qui écrirait un fichier pendant la mission.
 
 ## Outils administrateur (facultatifs, `outils-admin/`)
 

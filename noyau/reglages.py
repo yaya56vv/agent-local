@@ -30,7 +30,6 @@ _TOUJOURS = {
     "cloud__demander_au_cloud": "demander",
     "n8n__execute_workflow": "demander",
     "planificateur__supprimer_tache": "demander",
-    "memoire__oublier": "demander",
     "terminal__executer_powershell": "demander",
     "terminal__mettre_a_la_corbeille": "demander",
     "terminal__executer_en_administrateur": "demander",
@@ -43,6 +42,17 @@ _TOUJOURS = {
     "hermes__lancer_mission": "demander",
     "reparation__lancer_reparation": "demander",
     "memoire__retenir": "auto",
+    # remplacer un souvenir : l'ancien est garde comme historique, le programme exige un fait nouveau (chiffre, date...)
+    "memoire__remplacer_souvenir": "auto",
+    # messagerie : l'envoi demande toujours l'accord (jamais « Toujours » apres un contenu exterieur, accords.py) ;
+    # un mail a ses propres adresses part sans accord au niveau Autonome seulement (agent.py)
+    "gmail__send_email": "demander", "yahoo__send_email": "demander",
+    # construction n8n (module n8n, outils seulement dans leur tiroir) : les lectures sont libres ; mettre en service,
+    # arreter ou archiver un workflow demande toujours l'accord
+    "n8n__search_nodes": "auto", "n8n__get_node_types": "auto", "n8n__get_workflow_best_practices": "auto",
+    "n8n__validate_workflow": "auto", "n8n__validate_node_config": "auto", "n8n__get_sdk_reference": "auto",
+    "n8n__list_credentials": "auto", "n8n__prepare_test_pin_data": "auto", "n8n__get_workflow_history": "auto",
+    "n8n__publish_workflow": "demander", "n8n__unpublish_workflow": "demander", "n8n__archive_workflow": "demander",
     # Windows-MCP : outils qui ne font que regarder ou attendre
     "windows__Snapshot": "auto", "windows__Screenshot": "auto", "windows__Wait": "auto", "windows__WaitFor": "auto",
     "windows__DisplayInventory": "auto", "windows__Scroll": "auto", "windows__Move": "auto",
@@ -54,6 +64,33 @@ _TOUJOURS = {
     "navigateur__browser_tabs": "auto", "navigateur__browser_wait_for": "auto", "navigateur__browser_resize": "auto",
 }
 
+# Outils neufs de la 1.2.0 (classement valide par l'utilisateur le 19/12/2026), et creer un document : comme ecrire
+# un fichier (Prudent : accord ; Equilibre : libre dans le dossier de sortie ; Autonome : libre dans les dossiers
+# personnels ; ailleurs, le garde-fou 7 redemande l'accord).
+_ECRIRE_DES_DOCUMENTS = ("bureautique__creer_word", "bureautique__creer_excel", "bureautique__modifier_excel",
+                         "bureautique__remplacer_dans_word", "pdf__creer_pdf", "pdf__assembler_pdf", "pdf__extraire_pages",
+                         "pdf__remplir_formulaire")
+# brouillons n8n : le programme redemande l'accord pour un workflow en service ou un test qui agit pour de vrai
+_BROUILLONS_N8N = ("n8n__create_workflow_from_code", "n8n__update_workflow", "n8n__restore_workflow_version",
+                   "n8n__test_workflow")
+
+
+def _neufs(niveau):
+    """Regles des outils neufs : « demander » au niveau Prudent, « auto » au-dessus, sauf forger (accord en Equilibre)."""
+    libre = "demander" if niveau == "prudent" else "auto"
+    return {**{cle: libre for cle in _ECRIRE_DES_DOCUMENTS + _BROUILLONS_N8N},
+            "memoire__oublier": libre,             # ferme le souvenir (Retirer le fait revenir)
+            "planificateur__lancer_tache": libre,  # une tache deja acceptee ; refusee dans une mission sans l'utilisateur
+            "forge__utiliser_outil": libre,        # un outil qui ecrit garde l'accord (garde-fou 13)
+            "forge__forger_outil": "auto" if niveau == "autonome" else "demander"}
+
+
+# allegements : archive neuve, document public telecharge, Corbeille et ecrasement d'un fichier que le filet copie,
+# nouveau fichier par Windows-MCP, remplacer un Word ou un Excel, gestes legers (docker start...). Aucun au niveau
+# Prudent ; dans le dossier de sortie au niveau Equilibre, dans les dossiers personnels au niveau Autonome.
+# « Je m'absente » : au niveau Autonome, tout passe d'office sauf ce qui garde l'accord de l'utilisateur (sur Telegram) ;
+# aux niveaux Prudent et Equilibre, chaque accord part sur Telegram et la mission continue sans l'attendre.
+# Accord de mission (« Toute la mission ») : niveaux Equilibre et Autonome.
 NIVEAUX = {
     # Prudent (par defaut) : il lit librement ; il demande avant de modifier, de cliquer pour l'utilisateur ou
     # d'envoyer quoi que ce soit.
@@ -62,7 +99,9 @@ NIVEAUX = {
         "dossiers_personnels": ["{SORTIE}"],
         "suppression_windows": "interdit",
         "taches_planifiees_lecture_seule": True,
+        "allegements": False, "absent_d_office": False, "accord_de_mission": False,
         "regles": {
+            **_neufs("prudent"),
             "windows__PowerShell": "interdit",   # doublon de terminal__executer_powershell
             "windows__Scrape": "interdit",       # doublon de recherche__lire_page
             "fichiers__write_file": "demander", "fichiers__edit_file": "demander",
@@ -77,7 +116,9 @@ NIVEAUX = {
         "dossiers_personnels": ["{SORTIE}"],
         "suppression_windows": "corbeille",
         "taches_planifiees_lecture_seule": True,
+        "allegements": True, "absent_d_office": False, "accord_de_mission": True,
         "regles": {
+            **_neufs("equilibre"),
             "fichiers__write_file": "auto", "fichiers__edit_file": "auto",
             "fichiers__create_directory": "auto", "fichiers__move_file": "auto",
             "programmes__lancer_programme": "demander",
@@ -91,7 +132,9 @@ NIVEAUX = {
         "dossiers_personnels": DOSSIERS_PERSONNELS,
         "suppression_windows": "corbeille",
         "taches_planifiees_lecture_seule": False,
+        "allegements": True, "absent_d_office": True, "accord_de_mission": True,
         "regles": {
+            **_neufs("autonome"),
             "fichiers__write_file": "auto", "fichiers__edit_file": "auto",
             "fichiers__create_directory": "auto", "fichiers__move_file": "auto",
             "programmes__lancer_programme": "auto",
@@ -181,7 +224,8 @@ def charger() -> dict:
     auth["mode"] = next(n for n, v in NIVEAUX.items() if v is niveau)
     # Regles ecrites dans config.json (interdits de la messagerie, de n8n...) : elles l'emportent sur le niveau.
     auth["regles"] = {**_TOUJOURS, **niveau["regles"], **auth.get("regles", {})}
-    for cle in ("serveurs_libres", "dossiers_personnels", "suppression_windows", "taches_planifiees_lecture_seule"):
+    for cle in ("serveurs_libres", "dossiers_personnels", "suppression_windows", "taches_planifiees_lecture_seule",
+                "allegements", "absent_d_office", "accord_de_mission"):
         auth[cle] = niveau[cle]
     auth.setdefault("zones_interdites", ["{INSTALLATION}"])
     return {cle: _developper(valeur, marques) for cle, valeur in conf.items()}

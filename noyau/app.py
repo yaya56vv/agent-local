@@ -325,6 +325,10 @@ class Pont:
                               "texte": f"{qui} : {appel.get('serveur')} › {appel['outil']} autorise d'office."})
         return True
 
+    def _regle(self, cle):
+        """Un reglage du niveau de prudence (reglages.NIVEAUX) : allegements, « Je m'absente », accord de mission."""
+        return bool(self._config.get("autorisations", {}).get(cle))
+
     async def _demander(self, appel):
         # Garde-fou 11 (version publique) : pendant une tache planifiee ou une mission de n8n, personne ne surveille ;
         # aux niveaux Prudent et Equilibre, toute demande d'accord est refusee d'office
@@ -338,13 +342,16 @@ class Pont:
         # filet et la marche arriere restent), SAUF ce que l'agent marque « accord_utilisateur » (le sas, l'envoi d'un mail) :
         # l'accord est demande sur Telegram ET dans la fenetre, et la mission continue sans attendre (« attente ») ;
         # la reponse de l'utilisateur, si elle arrive pendant la mission, est lue au point sur suivant (agent.decision_tardive).
-        if self._sans_utilisateur() and not appel.get("accord_utilisateur"):
+        # Niveaux Prudent et Equilibre (19/12/2026) : « Je m'absente » ne fait rien passer d'office ; la demande part sur
+        # Telegram et la mission continue sans l'attendre (« attente »), comme pour ce qui garde l'accord.
+        if (self._autonome or (self._absent and self._regle("absent_d_office"))) and not appel.get("accord_utilisateur"):
             return await self._d_office(appel)
         # 8w : l'accord de mission reprend ce meme regime, l'utilisateur present : ce qui porte accord_utilisateur (sas, mail, publier un
         # workflow...) ou a_part (logiciels, registre, arret force, suppression aux cibles calculees) garde sa fenetre
         if self._accord_mission and not appel.get("accord_utilisateur") and not appel.get("a_part"):
             return await self._d_office(appel, mission=True)
-        if self._config["llm"].get("accord_de_mission", True) and not self._sans_utilisateur() \
+        if self._config["llm"].get("accord_de_mission", True) and self._regle("accord_de_mission") \
+                and not self._sans_utilisateur() \
                 and not appel.get("accord_utilisateur") and not appel.get("a_part") and self._agent:
             appel = {**appel, "mission": self._agent.resume_de_mission()}
         ident = appel["id"]
@@ -366,7 +373,7 @@ class Pont:
                     if telephone:
                         await self._telegram.accord_donne(ident, futur.result())
                     return futur.result()
-                if not appel.get("accord_utilisateur"):   # il vient de partir : le regime sans lui s'applique
+                if not appel.get("accord_utilisateur") and self._regle("absent_d_office"):   # il vient de partir
                     self._fermer_demande(ident)
                     await self._signaler({"type": "autorisation", "id": ident, "accordee": True})
                     return await self._d_office(appel)
@@ -897,9 +904,10 @@ class Pont:
         if _ABSENT_SEUL.match(simple) or (self._occupe and not self._autonome and _ABSENT.search(simple)):
             self._passer_absent(True)
             await self._telegram.envoyer_texte(
-                "🚶 D'accord : je ne te demande plus rien, sauf l'envoi d'un mail et les actions risquées après un "
-                "contenu extérieur (ici, avec des boutons). Ça dure jusqu'à la fin de la mission"
-                + (" en cours." if self._occupe else " suivante."))
+                ("🚶 D'accord : je ne te demande plus rien, sauf l'envoi d'un mail et les actions risquées après un "
+                 "contenu extérieur (ici, avec des boutons). " if self._regle("absent_d_office") else
+                 "🚶 D'accord : chaque accord t'arrivera ici, avec des boutons ; la mission continue ce qui n'en "
+                 "dépend pas. ") + "Ça dure jusqu'à la fin de la mission" + (" en cours." if self._occupe else " suivante."))
             return
         if _EXPLORATION_COMPLETE.match(simple):
             raison = await self._exploration_complete()
@@ -993,7 +1001,8 @@ class Pont:
                     if apprentissage.cycle_du() and self._calme(banc.CALME):
                         # le cycle : la decision du conseiller sur les propositions (2 appels au plus ; acceptee = en
                         # essai, verifiee ensuite par le banc), puis le bilan
-                        await asyncio.to_thread(propositions.decider)
+                        if propositions.actives():   # case des Reglages, decochee par defaut
+                            await asyncio.to_thread(propositions.decider)
                         await self._envoyer_bilan()
                         apprentissage.cycle_fait()    # le compteur repart a zero (les lecons non envoyees attendent)
                     await self._banc_si_calme()
@@ -1015,7 +1024,8 @@ class Pont:
                 "moteur": moteurs.actif(),
                 "moteurs_installes": moteurs.installes(),
                 # controle de preparation (None tant qu'il tourne : la ligne arrive alors par un evenement)
-                "preparation": self._preparation, "absent": self._absent}
+                "preparation": self._preparation, "absent": self._absent,
+                "absent_d_office": self._regle("absent_d_office")}
 
     # --- moteur du chef : ninfer ou llama.cpp ---
     # Le lanceur charge le moteur choisi dans les Reglages ; ce bouton change de moteur pour la session en cours,

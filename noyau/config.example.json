@@ -16,7 +16,7 @@
     "points_explicites": true, "reprise_consigne": true, "fenetre_par_paliers": true, "indication_par_le_sens": true,
     "procedures_auto": true, "reponses_directes": true, "echec_par_code": true, "reprise_a_confirmer": true,
     "relecture_au_bout": true, "accord_de_mission": true, "verification_cloud": true, "garde_n8n": true,
-    "chauffe_releve_secondes": 3, "chauffe_reprise": 90
+    "chauffe_releve_secondes": 3, "chauffe_reprise": 90, "propositions": false
   },
   "lanceur": {
     "moteur": "",
@@ -97,24 +97,18 @@
                                    "n8n__publish_workflow", "n8n__unpublish_workflow", "n8n__archive_workflow", "n8n__get_workflow_history"],
     "regles": {
       "gmail__move_emails": "demander", "yahoo__move_emails": "demander",
-      "gmail__delete_emails": "interdit", "gmail__archive_emails": "interdit", "gmail__send_email": "interdit",
+      "gmail__delete_emails": "interdit", "gmail__archive_emails": "interdit",
       "gmail__save_to_mailbox": "interdit", "gmail__add_email_account": "interdit",
       "gmail__download_attachment": "interdit", "gmail__mark_emails_as_read": "interdit",
-      "yahoo__delete_emails": "interdit", "yahoo__archive_emails": "interdit", "yahoo__send_email": "interdit",
+      "yahoo__delete_emails": "interdit", "yahoo__archive_emails": "interdit",
       "yahoo__save_to_mailbox": "interdit", "yahoo__add_email_account": "interdit",
       "yahoo__download_attachment": "interdit", "yahoo__mark_emails_as_read": "interdit",
       "hermes__resultat_mission": "auto",
-      "n8n__get_workflow_history": "interdit", "n8n__get_workflow_version": "interdit", "n8n__publish_workflow": "interdit",
-      "n8n__unpublish_workflow": "interdit", "n8n__prepare_test_pin_data": "interdit", "n8n__list_credentials": "interdit",
-      "n8n__list_n8n_connect_services": "interdit", "n8n__list_tags": "interdit", "n8n__search_data_tables": "interdit",
-      "n8n__create_data_table": "interdit", "n8n__rename_data_table": "interdit", "n8n__add_data_table_column": "interdit",
-      "n8n__delete_data_table_column": "interdit", "n8n__rename_data_table_column": "interdit",
-      "n8n__add_data_table_rows": "interdit", "n8n__search_nodes": "interdit", "n8n__get_node_types": "interdit",
-      "n8n__get_workflow_best_practices": "interdit", "n8n__explore_node_resources": "interdit",
-      "n8n__validate_workflow": "interdit", "n8n__validate_node_config": "interdit",
-      "n8n__create_workflow_from_code": "interdit", "n8n__search_projects": "interdit", "n8n__search_folders": "interdit",
-      "n8n__archive_workflow": "interdit", "n8n__update_workflow": "interdit", "n8n__restore_workflow_version": "interdit",
-      "n8n__get_sdk_reference": "interdit", "n8n__test_workflow": "interdit"
+      "n8n__get_workflow_version": "interdit", "n8n__list_n8n_connect_services": "interdit", "n8n__list_tags": "interdit",
+      "n8n__search_data_tables": "interdit", "n8n__create_data_table": "interdit", "n8n__rename_data_table": "interdit",
+      "n8n__add_data_table_column": "interdit", "n8n__delete_data_table_column": "interdit",
+      "n8n__rename_data_table_column": "interdit", "n8n__add_data_table_rows": "interdit",
+      "n8n__explore_node_resources": "interdit", "n8n__search_projects": "interdit", "n8n__search_folders": "interdit"
     }
   },
   "memoire": {"souvenirs_rappeles": 8, "messages_gardes": 60},

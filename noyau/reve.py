@@ -283,7 +283,7 @@ async def rever(url, signaler):
 
     # 3 bis. les propositions d'amelioration (MISSION_PROPOSITIONS.md) : UN appel, au plus 2 propositions, jugees
     # ensuite par le conseiller cloud au cycle ; rien n'est applique ici
-    if reste():
+    if reste() and propositions.actives():
         bilan["propositions"] = await propositions.proposer(url)
 
     # 4. synthese sur plusieurs conversations
