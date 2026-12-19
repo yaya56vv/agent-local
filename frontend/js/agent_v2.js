@@ -3,8 +3,9 @@
 
 const $ = (id) => document.getElementById(id);
 const api = () => window.pywebview.api;
-let celluleEnCours = {}, taches = [], plan = null, tours = 0;
+let celluleEnCours = {}, taches = [], plan = null, tours = 0, etatFinal = null, prefixeObjectif = "";
 let debutMission = 0, chrono = null, filtre = 'all', autorisationEnCours = null;
+let competenceChoisie = null, ficheAffichee = null, propositionProcedure = null;
 
 // ---------- volets depliants (comme avant) ----------
 document.querySelectorAll('.accordion-header').forEach((h) => {
@@ -25,7 +26,33 @@ function creerColonne(qui) {
   col.innerHTML = `<div class="flux-header">${TITRES[qui] || qui}</div><div class="flux-content"></div>`;
   $('live-stream-container').appendChild(col);
   colonnes[qui] = col;
+  preparerSuivi(col);
   return col;
+}
+// Defilement (demande du 26/11/2026, l'agent va trop vite pour lire) : en bas, le flux suit le direct ;
+// des que l'utilisateur remonte avec la molette, il reste ou il lit et un bouton « Revenir au direct » apparait.
+function preparerSuivi(col) {
+  const zone = col.querySelector('.flux-content');
+  col.style.position = 'relative';
+  zone.dataset.suivre = '1';
+  const bouton = document.createElement('button');
+  bouton.type = 'button';
+  bouton.textContent = '↓ Revenir au direct';
+  bouton.style.cssText = 'position:absolute;right:18px;bottom:14px;z-index:5;display:none;padding:6px 14px;'
+    + 'border-radius:16px;border:1px solid #00ffaa;background:rgba(0,20,15,0.92);color:#00ffaa;cursor:pointer;'
+    + 'font-size:13px;box-shadow:0 0 8px rgba(0,255,170,0.4)';
+  col.appendChild(bouton);
+  const enBas = () => zone.scrollHeight - zone.scrollTop - zone.clientHeight < 40;
+  zone.addEventListener('scroll', () => {
+    const suivre = enBas();
+    zone.dataset.suivre = suivre ? '1' : '';
+    bouton.style.display = suivre ? 'none' : '';
+  });
+  bouton.addEventListener('click', () => {
+    zone.dataset.suivre = '1';
+    bouton.style.display = 'none';
+    zone.scrollTop = zone.scrollHeight;
+  });
 }
 function preparerColonne() {
   $('live-stream-container').innerHTML = '';
@@ -56,7 +83,7 @@ function ajouterTexte(slot, texte) {
   celluleEnCours[cle].textContent += texte;
   defiler();
 }
-function defiler() { const c = contenu(); c.scrollTop = c.scrollHeight; }
+function defiler() { const c = contenu(); if (c.dataset.suivre !== '') c.scrollTop = c.scrollHeight; }
 function appliquerFiltre(row) { row.style.display = (filtre === 'all' || row.dataset.slot === filtre) ? '' : 'none'; }
 
 document.querySelectorAll('.timeline-filters .filter-btn').forEach((b) => {
@@ -69,7 +96,7 @@ document.querySelectorAll('.timeline-filters .filter-btn').forEach((b) => {
 });
 
 // ---------- panneau Mission ----------
-const ICONES = { fait: '✓', 'en-cours': '●', 'a-faire': '○', bloque: '!', annule: '✕' };
+const ICONES = { fait: '✓', 'en-cours': '●', 'a-faire': '○', bloque: '!', annule: '✕', 'a-verifier': '?' };
 function badgeMission(texte, classe) { const b = $('mission-etat-badge'); b.textContent = texte; b.className = `mission-etat-badge ${classe}`; }
 function dessinerTaches() {
   const liste = plan || taches;   // le plan annonce par l'agent, sinon ses actions au fil de l'eau
@@ -106,8 +133,16 @@ function ouvrirAutorisation(ev) {
   $('confirm-agent-name').textContent = T('ui.agent_v2.agent_local');
   $('confirm-action-type').textContent = `${ev.serveur} › ${ev.outil}`;
   $('confirm-action-params').textContent = JSON.stringify(ev.arguments, null, 2);
+  $('confirm-always-btn').hidden = !ev.toujours;   // « Toujours pour ce geste » (29/11/2026)
+  $('confirm-mission-btn').hidden = !ev.mission;   // 8w : « Autoriser toute la mission » (06/12/2026)
+  const m = ev.mission;
+  const resume = m ? `<div class="accord-mission">`
+    + (m.contrat ? `<div><b>Contrat</b><br>${echapper(m.contrat).replace(/\n/g, '<br>')}</div>` : '')
+    + (m.plan && m.plan.length ? `<div><b>Plan</b><ol>${m.plan.map((e) => `<li>${echapper(e)}</li>`).join('')}</ol></div>` : '')
+    + `<div><b>« Toute la mission » : plus aucun accord jusqu'à la fin, sauf pour</b><ul>`
+    + m.a_part.map((e) => `<li>${echapper(e)}</li>`).join('') + '</ul></div></div>' : '';
   document.querySelector('.modal-warning-footer').innerHTML =
-    `<strong>${echapper(ev.motif || T('ui.agent_v2.action_modifie'))}</strong> ${T('ui.agent_v2.tu_autorises')}`;
+    `<strong>${echapper(ev.motif || 'Cette action modifie quelque chose sur ta machine.')}</strong> Tu autorises ?${resume}`;
   $('confirmation-modal').classList.remove('hidden');
   statutAgent(T('ui.agent_v2.attend_ton_accord'), 'status-active');
   badgeMission(T('ui.agent_v2.en_attente'), 'attente');
@@ -121,21 +156,84 @@ function repondre(accord) {
   badgeMission(T('ui.agent_v2.en_cours'), 'en-cours');
 }
 $('confirm-approve-btn').addEventListener('click', () => repondre(true));
+$('confirm-always-btn').addEventListener('click', () => repondre('toujours'));
+$('confirm-mission-btn').addEventListener('click', () => repondre('mission'));
 $('confirm-deny-btn').addEventListener('click', () => repondre(false));
 window.closeConfirmationModal = () => repondre(false);
+
+// ---------- question unique (27/11/2026) : une carte dans le fil, distincte de la fenetre d'accord ----------
+let questionEnCours = null;
+const placeholderOrigine = $('chat-input').placeholder;
+const PLACEHOLDER_GUIDAGE = 'Écris ici pour guider l’agent pendant la mission (ex. : non, plutôt dans Documents)…';
+let missionGuidable = false;   // mission de l'utilisateur en cours : la saisie sert au guidage (27/11/2026)
+const SOURCES_QUESTION = { bouton: 'ta réponse', libre: 'ta réponse', delai: 'sans réponse : conseil pris',
+  automatique: 'mission sans toi : conseil pris', appris: 'déjà tranché par toi' };
+function fermerQuestion(id) {
+  const c = $(`question-${id}`);
+  if (c) c.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+}
+function afficherQuestion(ev) {
+  if (ev.etat === 'refusee') { nouvelleLigne('action').textContent = `❓ Question non posée · ${ev.texte}`; defiler(); return; }
+  if (ev.etat === 'posee') {
+    questionEnCours = ev.id;
+    const c = nouvelleLigne('response');
+    c.id = `question-${ev.id}`;
+    c.classList.add('question-carte');
+    c.innerHTML = `<strong>❓ ${echapper(ev.question)}</strong>${ev.pourquoi ? `<br><small>${echapper(ev.pourquoi)}</small>` : ''}`
+      + '<div class="question-choix"></div><small>ou écris ta réponse ci-dessous.</small>';
+    ev.choix.forEach((choix, i) => {
+      const b = document.createElement('button');
+      b.className = `question-bouton${i === 0 ? ' conseille' : ''}`;
+      b.textContent = i === 0 ? `${choix} (conseillé)` : choix;
+      b.addEventListener('click', () => api().repondre_question(ev.id, choix, 'bouton'));
+      c.querySelector('.question-choix').appendChild(b);
+    });
+    $('chat-send').disabled = false;
+    $('chat-input').placeholder = 'Ta réponse à la question…';
+    statutAgent('Attend ta réponse', 'status-active');
+    badgeMission('Question', 'attente');
+    defiler(); return;
+  }
+  fermerQuestion(ev.id);   // repondue : bouton, texte libre, delai, mission sans l'utilisateur ou choix deja appris
+  if (questionEnCours === ev.id) {
+    questionEnCours = null;
+    $('chat-send').disabled = !missionGuidable;
+    $('chat-input').placeholder = missionGuidable ? PLACEHOLDER_GUIDAGE : placeholderOrigine;
+    statutAgent('Travaille', 'status-working');
+    badgeMission('En cours', 'en-cours');
+  }
+  nouvelleLigne('action').textContent = `❓ ${ev.question}\n→ ${ev.reponse} (${SOURCES_QUESTION[ev.source] || ev.source})`
+    + (ev.appris ? `\n🧠 Choix appris : ${ev.appris}` : '');
+  defiler();
+}
 
 // ---------- voix : les phrases arrivent en mp3 et sont jouees dans l'ordre ----------
 const fileAudio = [];
 let audioEnCours = null;
-function voyantAudio(parle) {
+// Le voyant Audio (12/12/2026) : vert = lecture, orange = phrase en preparation (voix nommee), rouge = phrase sautee
+// ou voix en erreur, eteint = au repos ou Muet. La synthese envoie son etat (« voix_etat ») ; la lecture est vue ici.
+let synthese = { etat: 'repos', voix: '', texte: '' };
+function voyantAudio() {
   const p = $('global-audio-led');
-  if (p) p.style.boxShadow = parle ? '0 0 10px 2px rgba(0, 255, 170, 0.7)' : '';
+  if (!p) return;
+  const muet = $('audio-output-mode') && !$('audio-output-mode').value;
+  const [couleur, titre] = audioEnCours ? ['0, 255, 170', `Lecture à voix haute en cours${synthese.voix ? ' (' + synthese.voix + ')' : ''}`]
+    : muet ? ['', 'Voix coupée (Muet)']
+    : synthese.etat === 'prepare' ? ['255, 170, 0', `Voix ${synthese.voix} : phrase en préparation…`]
+    : synthese.etat === 'erreur' ? ['255, 68, 102', synthese.texte || 'Voix en erreur : le texte reste affiché.']
+    : ['', `Voix au repos${synthese.voix ? ' (' + synthese.voix + ')' : ''}`];
+  p.style.boxShadow = couleur ? `0 0 10px 2px rgba(${couleur}, 0.7)` : '';
+  p.title = titre;
+}
+function etatVoix(ev) {
+  synthese = { etat: ev.etat, voix: ev.voix || synthese.voix, texte: ev.texte || '' };
+  voyantAudio();
 }
 function jouerSuivant() {
-  if (audioEnCours || !fileAudio.length) { if (!audioEnCours) voyantAudio(false); return; }
-  const morceau = fileAudio.shift();   // { audio, format } : mp3 d'Henri ou wav de Ludvig (voix de secours)
+  if (audioEnCours || !fileAudio.length) { if (!audioEnCours) voyantAudio(); return; }
+  const morceau = fileAudio.shift();   // { audio, format } : mp3 de la voix principale ou wav de la voix de secours
   audioEnCours = new Audio(`data:audio/${morceau.format === 'wav' ? 'wav' : 'mpeg'};base64,${morceau.audio}`);
-  voyantAudio(true);
+  voyantAudio();
   const suite = () => { audioEnCours = null; jouerSuivant(); };
   audioEnCours.onended = suite;
   audioEnCours.onerror = suite;
@@ -144,7 +242,8 @@ function jouerSuivant() {
 function couperVoix() {
   fileAudio.length = 0;
   if (audioEnCours) { audioEnCours.pause(); audioEnCours = null; }
-  voyantAudio(false);
+  synthese.etat = 'repos';
+  voyantAudio();
 }
 async function preparerSelecteurVoix() {
   const sel = $('audio-output-mode');
@@ -152,11 +251,22 @@ async function preparerSelecteurVoix() {
   sel.innerHTML = Object.entries(r.choix).map(([id, nom]) => `<option value="${id}">${echapper(nom)}</option>`).join('')
     + `<option value="">${T('ui.agent_v2.muet')}</option>`;
   sel.value = r.nom;
-  sel.onchange = () => { if (!sel.value) couperVoix(); api().regler_voix(sel.value); };
+  sel.onchange = () => { if (!sel.value) couperVoix(); api().regler_voix(sel.value); voyantAudio(); };
+  voyantAudio();
+}
+
+// Veille de ninfer (27/11/2026) : apres 8 min sans demande, la carte graphique est rendue. Toutes les 30 s, « Au repos »
+// devient « En veille » (et l'inverse) ; les autres etats (Travaille, Erreur...) ne sont jamais touches.
+async function surveillerVeille() {
+  const statut = document.querySelector('#agents-list [data-agent="chef"] .agent-status');
+  if (!statut || !['Au repos', 'En veille'].includes(statut.textContent)) return;
+  const m = await api().moteur_etat();
+  statut.textContent = m.veille ? 'En veille' : 'Au repos';
+  statut.title = m.veille ? 'Le modèle dort : la carte graphique est libre. Il se réveille à la prochaine demande (environ 10 s).' : '';
 }
 
 // ---------- moteur du modele : ninfer ou llama.cpp (version 1.1.0) ----------
-// Affiche seulement quand les deux moteurs sont installes (RTX 3090) ; change de moteur pour la session en cours.
+// Affiche seulement quand les deux moteurs sont installes ; change de moteur pour la session en cours.
 const NOMS_MOTEURS = { ninfer: 'ninfer', llama: 'llama.cpp' };
 function nomDuChef(moteur) {
   return T('ui.agent_v2.chef_modele_local') + (moteur ? ` · ${NOMS_MOTEURS[moteur] || moteur}` : '');
@@ -195,6 +305,8 @@ function majMoteur(ev) {
 
 // ---------- jauge de la memoire du modele (remplie a chaque reflexion, videe par une nouvelle conversation) ----------
 function preparerJaugeMemoire() {
+  const place = document.querySelector('.audio-controls');
+  if (!place || $('jauge-memoire')) return;
   const jauge = document.createElement('div');
   jauge.id = 'jauge-memoire';
   jauge.className = 'service-status-pill';
@@ -203,10 +315,12 @@ function preparerJaugeMemoire() {
     <span style="flex:1;height:6px;min-width:60px;border-radius:3px;background:rgba(255,255,255,0.12);overflow:hidden">
       <span id="jauge-memoire-barre" style="display:block;height:100%;width:0%;border-radius:3px;transition:width .4s,background .4s"></span></span>
     <span id="jauge-memoire-texte" class="pill-label">0 %</span>`;
-  document.querySelector('.audio-controls').prepend(jauge);
+  place.prepend(jauge);
   majJaugeMemoire(0, 0);
 }
 function majJaugeMemoire(jetons, limite) {
+  if (!$('jauge-memoire-barre')) preparerJaugeMemoire();   // jamais creee (demarrage en partie rate) : creee ici
+  if (!$('jauge-memoire-barre')) return;
   const pct = limite ? Math.min(100, Math.round(100 * jetons / limite)) : 0;
   const couleur = pct < 60 ? '#00ffaa' : pct < 85 ? '#ffaa00' : '#ff4466';
   const barre = $('jauge-memoire-barre');
@@ -221,15 +335,54 @@ function majJaugeMemoire(jetons, limite) {
     : T('ui.agent_v2.memoire_du_modele_vide_conversation');
 }
 
+// ---------- jauge de chauffe de la carte du modele (29/11/2026, chauffe.py) : a cote de la memoire, au repos 1 fois par minute ----------
+function preparerJaugeChauffe() {
+  const jauge = document.createElement('div');
+  jauge.id = 'jauge-chauffe';
+  jauge.className = 'service-status-pill';
+  jauge.style.cssText = 'gap:8px';
+  jauge.innerHTML = `<i class="fas fa-temperature-half"></i><span id="jauge-chauffe-carte" class="pill-label">GPU</span>
+    <span id="jauge-chauffe-texte" class="pill-label">…</span>`;
+  const voisine = $('jauge-memoire');
+  if (voisine) voisine.after(jauge); else document.querySelector('.audio-controls')?.prepend(jauge);
+  majJaugeChauffe({ attente: true });
+}
+function majJaugeChauffe(ev) {
+  const texte = $('jauge-chauffe-texte');
+  if (!texte) return;
+  let valeur = '—', couleur = '#8899aa', titre;
+  if (ev.carte && $('jauge-chauffe-carte')) $('jauge-chauffe-carte').textContent = ev.carte;
+  if (ev.attente) titre = 'Première mesure dans moins d\'une minute.';
+  else if (ev.repos) { valeur = 'veille'; titre = 'Modèle en veille ou arrêté : la carte n\'est pas mesurée.'; }
+  else if (ev.indisponible) { valeur = '?'; titre = 'Mesure indisponible : LibreHardwareMonitor ne répond pas. Tout continue normalement.'; }
+  else {
+    const m = Math.round(ev.memoire);
+    valeur = `${m} °C`;
+    couleur = m < 88 ? '#00ffaa' : m < 94 ? '#ffaa00' : '#ff4466';
+    titre = `Mémoire de la carte du modèle : ${m} °C` + (ev.puce != null ? ` · puce ${Math.round(ev.puce)} °C` : '')
+      + (ev.puissance != null ? ` · ${Math.round(ev.puissance)} W` : '')
+      + `\nÀ partir de 94 °C, l'agent fait court ; à ${ev.pause} °C, pause automatique jusqu'à 94 °C.`;
+  }
+  texte.textContent = valeur;
+  texte.style.color = couleur;
+  $('jauge-chauffe').title = titre;
+}
+
 // ---------- evenements venus du noyau ----------
-window.agentEvenement = (lot) => lot.forEach(traiter);
+// Une erreur d'affichage ne remonte jamais au noyau (12/12/2026 : une jauge absente avait arrete une mission, prise
+// pour une panne du modele) : elle est notee dans la console, et les autres evenements du lot sont traites.
+window.agentEvenement = (lot) => lot.forEach((ev) => {
+  try { traiter(ev); } catch (err) { console.error(`Affichage de « ${ev && ev.type} » impossible :`, err); }
+});
 
 function traiter(ev) {
   agentCourant = ev.agent || 'chef';   // chaque evenement va dans la colonne de son agent
   switch (ev.type) {
     case 'memoire': majJaugeMemoire(ev.jetons, ev.limite); break;
     case 'moteur': majMoteur(ev); break;
-    case 'voix': fileAudio.push({ audio: ev.audio, format: ev.format || 'mpeg' }); jouerSuivant(); break;
+    case 'voix': if (synthese.etat === 'prepare') synthese.etat = 'repos';
+      fileAudio.push({ audio: ev.audio, format: ev.format || 'mpeg' }); jouerSuivant(); break;
+    case 'voix_etat': etatVoix(ev); break;
     case 'voix_stop': couperVoix(); break;
     case 'voix_erreur': nouvelleLigne('response').textContent = `🔇 ${ev.texte}`; defiler(); break;
     case 'taches_maj': chargerTaches(); break;
@@ -243,24 +396,83 @@ function traiter(ev) {
       defiler(); break;
     }
     case 'telegram': nouvelleLigne('action').textContent = ev.texte; defiler(); break;
+    case 'a_verifier': nouvelleLigne('response').textContent = ev.texte; defiler(); break;   // 8p : geste coupé par Stop
     case 'conversation_reprise':
       afficherConversation(ev.messages);
-      nouvelleLigne('response').textContent = T('ui.agent_v2.reprise_de_la_mission_interrompue');
+      nouvelleLigne('response').textContent = ev.file ? 'Mission #' + ev.file : '📱 Reprise de la mission interrompue (demandée depuis le téléphone)…';
       chargerHistorique(); break;
     case 'nouvelle_conversation':
       preparerColonne(); celluleEnCours = {}; majJaugeMemoire(0, 0);
       nouvelleLigne('response').textContent = T('ui.agent_v2.nouvelle_conversation_demandee_depuis_le');
       setTimeout(chargerHistorique, 300); break;
     case 'refus_auto': nouvelleLigne('action').textContent = `⛔ ${ev.texte} (${ev.outil})`; defiler(); break;
+    case 'rapport_du_soir': nouvelleLigne('response').textContent = ev.texte; defiler(); break;   // 8h
+    case 'contrat': {   // 8h : le contrat de mission, écrit par le programme (un « oui » ne le change jamais)
+      const lignes = [(prefixeObjectif || '') + ev.objectif];
+      if (ev.livrables && ev.livrables.length) lignes.push('À la fin : ' + ev.livrables.join(' ; '));
+      if (ev.interdits && ev.interdits.length) lignes.push('Interdit : ' + ev.interdits.join(' ; '));
+      if (ev.precisions && ev.precisions.length) lignes.push('Précisions : ' + ev.precisions.join(' ; '));
+      $('mission-objectif-texte').textContent = lignes.join('\n'); break;
+    }
+    case 'mission_etat': etatFinal = ev.etat; break;   // inachevee, ou attente d'une reponse de l'utilisateur (8f)
+    case 'file_maj': actualiserFile().catch(() => fileInfo('File indisponible.')); break;
+    case 'mission_differee':
+      fileInfo(ev.texte); ouvrirFile(true); badgeMission('En attente', 'en-cours'); break;
     case 'debut_mission':
-      taches = []; plan = null; tours = 0; debutMission = Date.now();
-      $('mission-objectif-texte').textContent = ev.planifiee ? `⏰ ${ev.planifiee} — ${ev.texte}` : ev.texte;
-      if (ev.planifiee) { nouvelleLigne('response').textContent = `${T('ui.agent_v2.tache_planifiee_v1', {v1: ev.planifiee})}`; defiler(); }
+      taches = []; plan = null; tours = 0; debutMission = Date.now(); etatFinal = null;
+      prefixeObjectif = ev.planifiee ? `⏰ ${ev.planifiee} — ` : '';
+      $('mission-objectif-texte').textContent = prefixeObjectif + ev.texte;
+      if (ev.planifiee) { nouvelleLigne('response').textContent = `⏰ Tâche planifiée : ${ev.planifiee}`; defiler(); }
       if (ev.telephone) { const c = nouvelleLigne('response'); c.textContent = `📱 ${ev.texte}`; c.style.opacity = '0.75'; defiler(); }
-      badgeMission(T('ui.agent_v2.en_cours'), 'en-cours'); statutAgent(T('ui.agent_v2.travaille'), 'status-working');
+      badgeMission('En cours', 'en-cours'); statutAgent('Travaille', 'status-working');
+      reinitialiserPause(ev.pause_possible === true);
+      // guidage : la saisie reste ouverte pendant une mission de l'utilisateur (jamais pendant une mission sans lui)
+      missionGuidable = !ev.planifiee && ev.pause_possible === true;
+      $('chat-send').disabled = !missionGuidable;
+      if (missionGuidable) $('chat-input').placeholder = PLACEHOLDER_GUIDAGE;
       clearInterval(chrono);
       chrono = setInterval(() => { $('mission-duree').textContent = `${Math.round((Date.now() - debutMission) / 1000)} s`; }, 500);
       dessinerTaches(); break;
+    case 'aiguillage': {   // la voie choisie par le programme (27/11/2026)
+      const voies = { rapide: '⚡ Voie rapide', normale: '🛤 Voie normale', difficile: '🧭 Voie difficile',
+                      directe: '⚡ Réponse directe' };
+      nouvelleLigne('action').textContent = `${voies[ev.voie] || ev.voie} · ${ev.raison}`;
+      defiler(); break;
+    }
+    case 'duree_annoncee':   // la duree annoncee (28/11/2026) : une indication tiree des missions semblables
+    case 'chauffe_ligne':    // la chauffe de la carte du modele (29/11/2026) : fin de mission, pause et reprise
+    case 'temps_ligne':      // où est parti le temps de la mission (9M, 17/12/2026) : fenêtre seulement
+    case 'outils_choisis':   // le tri des outils (29/11/2026) : base + tiroirs, ajout, liste complete remise
+    case 'plan_cloud':       // la verification finale par le cloud (lignes de mcp_cloud et d'agent.py)
+    case 'procedure':        // les lectures d'une procedure validee, faites par le programme (9F, 13/12/2026)
+    case 'ou_en_es':         // « tu en es ou ? » (8e, 30/11/2026) : la reponse du programme, pendant la mission
+      nouvelleLigne('action').textContent = ev.texte;
+      defiler(); break;
+    case 'chauffe': majJaugeChauffe(ev); break;
+    case 'pause_demandee':
+      $('btn-mission-pause').disabled = true;
+      $('btn-mission-pause').textContent = 'Pause demandée…';
+      badgeMission('Pause demandée', 'attente'); break;
+    case 'mission_pausee':
+      $('btn-mission-pause').textContent = 'En pause';
+      $('mission-reprise').hidden = false;
+      $('mission-consigne').focus();
+      statutAgent('En pause', 'status-active');
+      badgeMission('En pause', 'attente'); break;
+    case 'mission_reprise':
+      reinitialiserPause(true);
+      statutAgent('Travaille', 'status-working');
+      badgeMission('En cours', 'en-cours');
+      if (ev.consigne) {
+        nouvelleLigne('action').textContent = `Consigne pour la suite · ${ev.consigne}`;
+        defiler();
+      }
+      break;
+    case 'procedure_proposee':
+      propositionProcedure = ev;
+      afficherProcedure();
+      nouvelleLigne('action').textContent = `Procédure proposée pour « ${ev.nom} ». Consulte-la dans Compétences.`;
+      defiler(); break;
     case 'tour':
       Object.keys(celluleEnCours).filter((k) => k.startsWith(`${agentCourant}:`)).forEach((k) => delete celluleEnCours[k]);
       if (agentCourant === 'chef') { tours = ev.numero; $('mission-etapes').textContent = tours; }
@@ -273,11 +485,11 @@ function traiter(ev) {
     case 'etape': {
       const e = plan && plan[ev.numero - 1];
       if (e) {
-        e.etat = ev.echec ? 'bloque' : 'fait';
-        e.detail = ev.note || '';
+        e.etat = { reussi: 'fait', echoue: 'bloque', a_confirmer: 'a-verifier' }[ev.etat] || (ev.echec ? 'bloque' : 'fait');
+        e.detail = (ev.note || '') + (ev.contournement ? ' (avec contournement)' : '');
         etapeSuivanteEnCours();
       }
-      nouvelleLigne('action').textContent = `${ev.echec ? '!' : '✓'} ${T('ui.agent_v2.etape_v1', {v1: ev.numero})}${e ? ` : ${e.titre}` : ''}${ev.note ? `\n${ev.note}` : ''}`;
+      nouvelleLigne('action').textContent = `${ev.echec ? '!' : ev.etat === 'a_confirmer' ? '?' : '✓'} Étape ${ev.numero}${e ? ` : ${e.titre}` : ''}${ev.contournement ? ' (fait, avec contournement)' : ''}${ev.note ? `\n${ev.note}` : ''}`;
       dessinerTaches(); defiler(); break;
     }
     case 'rappel': {
@@ -288,15 +500,22 @@ function traiter(ev) {
       if (ev.competences && ev.competences.length) {
         c.textContent += T('ui.agent_v2.competence_s_a_suivre') + ev.competences.map((f) => f.nom).join(', ');
       }
+      if (ev.outils && ev.outils.length) c.textContent += '\n🔧 Outil(s) forgé(s) utiles : ' + ev.outils.join(', ');
+      if (ev.exemple) c.textContent += `\n🧭 Exemple suivi (mission semblable qui a réussi) : « ${ev.exemple} »`;
       defiler(); break;
     }
-    case 'apprentissage':
-      celluleEnCours = {};
-      statutAgent(T('ui.agent_v2.apprend'), 'status-working');
-      nouvelleLigne('action').textContent = T('ui.agent_v2.moment_d_apprentissage_y_a');
-      defiler(); break;
+    case 'apprentissage': afficherRelecture(ev); break;
+    case 'reve': afficherReve(ev); break;
+    case 'exploration': afficherExploration(ev); break;
+    case 'banc': afficherBanc(ev); break;
+    case 'preparation': afficherPreparation(ev.texte); break;
+    case 'outils_branches': outilsBranches(ev); break;
+    case 'lecons_maj': chargerLecons(); chargerCarnet(); chargerCompetences(); break;
+    case 'absent': montrerAbsent(ev.actif); break;
+    case 'accords_maj': chargerAccords(); break;
     case 'reflexion': ajouterTexte('thought', ev.texte); break;
     case 'texte': ajouterTexte('response', ev.texte); break;
+    case 'reponse': $('btn-mission-pause').disabled = true; break;
     case 'appel_outil': {
       const c = nouvelleLigne('action');
       c.textContent = `${ev.serveur === 'competences' ? '📘' : '🔧'} ${ev.serveur} › ${ev.outil}${ev.niveau === 'demander' ? `  (${T('ui.agent_v2.autorisation_requise')})` : ''}\n${JSON.stringify(ev.arguments)}`;
@@ -304,19 +523,39 @@ function traiter(ev) {
       taches.push({ id: ev.id, titre: `${ev.agent ? '🤝 ' : ''}${ev.serveur} › ${ev.outil}`, etat: 'en-cours' });
       dessinerTaches(); defiler(); break;
     }
-    case 'demande_autorisation': ouvrirAutorisation(ev); break;
+    case 'demande_autorisation': {
+      if (!ev.absent) { ouvrirAutorisation(ev); break; }
+      // 8g : l'utilisateur absent, aucune fenetre qui attend un clic : une ligne d'information, la demande part sur Telegram
+      const c = $(`appel-${ev.id}`) || nouvelleLigne('action');
+      c.textContent += `\n⌛ Accord demandé sur Telegram (${ev.serveur} › ${ev.outil}) : la mission continue sans attendre.`;
+      defiler(); break;
+    }
+    case 'question': afficherQuestion(ev); break;
     case 'autorisation': {
+      if (ev.attente) {   // l'utilisateur absent : demande partie sur Telegram ; on peut aussi repondre ici
+        if (autorisationEnCours === ev.id) {   // 8g : jamais une fenetre qui attend un clic quand l'utilisateur est absent
+          autorisationEnCours = null; $('confirmation-modal').classList.add('hidden');
+          const c = $(`appel-${ev.id}`);
+          if (c) c.textContent += '\n⌛ Accord demandé sur Telegram : la mission continue sans attendre.';
+        }
+        const t = taches.find((x) => x.id === ev.id);
+        if (t) { t.detail = 'En attente de ton accord'; }
+        dessinerTaches(); break;
+      }
       if (autorisationEnCours === ev.id) { autorisationEnCours = null; $('confirmation-modal').classList.add('hidden'); }
       const t = taches.find((x) => x.id === ev.id);
       const c = $(`appel-${ev.id}`);
-      if (c) c.textContent += ev.accordee ? T('ui.agent_v2.autorise_par_toi') : T('ui.agent_v2.refuse_par_toi');
-      if (t && !ev.accordee) { t.etat = 'annule'; t.detail = T('ui.agent_v2.refuse'); }
+      if (c) c.textContent += ev.perimee ? '\n⌛ pas de réponse : non fait' : ev.accordee ? '\n✓ autorisé par toi' : '\n✕ refusé par toi';
+      if (t && !ev.accordee) { t.etat = 'annule'; t.detail = 'Refusé'; }
       dessinerTaches(); break;
     }
     case 'resultat_outil': {
       const t = taches.find((x) => x.id === ev.id);
-      const echec = new RegExp(`^(${T('commun.prefixe_erreur')}|${T('commun.prefixe_refus')})`).test(ev.resultat);
-      if (t) { t.etat = echec ? 'bloque' : 'fait'; t.detail = `${ev.duree} s`; }
+      // 8q : l'etat du geste vient du programme (etats.py) : fait, raté, ou à vérifier
+      if (t) {
+        t.etat = { reussi: 'fait', echoue: 'bloque', a_confirmer: 'a-verifier' }[ev.etat] || 'fait';
+        t.detail = `${{ reussi: 'fait', echoue: 'raté', a_confirmer: 'à vérifier' }[ev.etat] || 'fait'} · ${ev.duree} s`;
+      }
       const c = $(`appel-${ev.id}`);
       if (c) c.textContent += `\n→ ${ev.resultat.slice(0, 600)}`;
       if (ev.serveur === 'memoire') chargerCarnet();
@@ -324,21 +563,138 @@ function traiter(ev) {
       if (ev.serveur === 'planificateur') chargerTaches();
       dessinerTaches(); defiler(); break;
     }
-    case 'erreur': nouvelleLigne('response').textContent = `⚠ ${ev.texte}`; statutAgent(T('ui.agent_v2.erreur'), 'status-error'); badgeMission(T('ui.agent_v2.erreur'), 'erreur'); break;
+    case 'erreur': nouvelleLigne('response').textContent = `⚠ ${ev.texte}`; statutAgent('Erreur', 'status-error'); badgeMission('Erreur', 'erreur'); break;
+    case 'guidage_pris': majGuidage(ev.ids, 'pris'); break;
+    case 'guidage_suivant': majGuidage(ev.ids, 'suivant'); break;
+    case 'guidage_jete': majGuidage(ev.ids, 'jete'); break;
     case 'fin_mission':
+      missionGuidable = false;
       clearInterval(chrono);
+      reinitialiserPause(false);
       if (autorisationEnCours) { autorisationEnCours = null; $('confirmation-modal').classList.add('hidden'); }
-      if (!$('mission-etat-badge').classList.contains('erreur')) badgeMission(T('ui.agent_v2.terminee'), 'terminee');
-      statutAgent(T('ui.agent_v2.au_repos'), 'status-idle');
+      if (questionEnCours) { fermerQuestion(questionEnCours); questionEnCours = null; }
+      $('chat-input').placeholder = placeholderOrigine;
+      // 8f : jamais « Terminée » quand des étapes restent à faire, ou quand l'utilisateur doit répondre à une question
+      if (!$('mission-etat-badge').classList.contains('erreur')) {
+        if (etatFinal === 'inachevee') badgeMission('Inachevée', 'erreur');
+        else if (etatFinal === 'attente') badgeMission('En attente de ta réponse', 'en-cours');
+        else badgeMission('Terminée', 'terminee');
+      }
+      statutAgent('Au repos', 'status-idle');
       $('chat-send').disabled = false;
       chargerHistorique();
-      $('chat-input').focus(); break;
+      if (!ev.differee && !ev.file && document.hasFocus()) $('chat-input').focus(); break;
   }
 }
 
+function reinitialiserPause(possible) {
+  const bouton = $('btn-mission-pause');
+  bouton.disabled = !possible;
+  bouton.textContent = 'Pause';
+  $('mission-reprise').hidden = true;
+  $('mission-consigne').value = '';
+}
+
+$('btn-mission-pause').addEventListener('click', async () => {
+  const r = await api().mission_pause();
+  if (!r.ok) nouvelleLigne('action').textContent = r.raison;
+});
+
+$('mission-reprise').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await api().mission_reprendre($('mission-consigne').value);
+  if (!r.ok) nouvelleLigne('action').textContent = r.raison;
+});
+
 // ---------- envoi d'un message ----------
+// 9K. Les libellés de file sont neutres. La consigne reste dans le fil de la mission.
+let versionFile = 0, depotFile = null;
+const fileInfo = texte => { $('file-info').textContent = texte; };
+function ouvrirFile(ouvrir) {
+  const colonne = document.querySelector('.dashboard-mission');
+  if (ouvrir && colonne.classList.contains('panneau-replie')) colonne.querySelector('.bouton-replier')?.click();
+  $('file-liste').hidden = !ouvrir;
+  $('file-ouvrir').setAttribute('aria-expanded', String(ouvrir));
+}
+$('file-ouvrir').onclick = () => ouvrirFile($('file-liste').hidden);
+async function piloterFile(m, action) {
+  try {
+    const r = await api().file_commande(m.id, m.version, action);
+    fileInfo(r.ok ? '' : r.raison);
+    await actualiserFile();
+  } catch { fileInfo('Commande non confirmée. Vérifie la file.'); }
+}
+async function actualiserFile() {
+  const version = ++versionFile;
+  const r = await api().file_etat();
+  if (version !== versionFile || !r.disponible) return;
+  $('file-panel').hidden = $('ajouter-file').hidden = false;
+  const liste = $('file-liste'), stop = $('file-stop');
+  const fin = m => ['terminee','annulee','erreur'].includes(m.etat);
+  const nombre = r.missions.filter(m => !fin(m)).length;
+  $('file-ouvrir').textContent = (r.stop ? 'En pause' : 'File') + ' · ' + nombre;
+  stop.textContent = r.stop ? 'Reprendre la file' : 'Geler les départs';
+  stop.onclick = () => piloterFile({id: 0, version: 0}, r.stop ? 'continuer' : 'bloquer');
+  $('file-panel').classList.toggle('file-gelee', r.stop);
+  const contenu = document.createDocumentFragment();
+  if (!r.missions.length) contenu.append('Aucune demande.');
+  for (const m of r.missions) {
+    const ligne = document.createElement('article');
+    ligne.className = 'file-ligne ' + m.etat;
+    const titre = document.createElement('strong');
+    titre.textContent = '#' + m.id + ' · ' + m.origine + ' · ' + m.libelle;
+    const detail = document.createElement('small');
+    detail.textContent = [new Date(1000*m.cree).toLocaleString(LANGUE, {day:'2-digit', month:'2-digit',
+      hour:'2-digit',minute:'2-digit'}), m.bilan, m.motif, m.priorite > 0 ? 'Prioritaire' : ''].filter(Boolean).join(' · ');
+    ligne.append(titre, detail);
+    const bouton = (libelle, action) => {
+      const b = document.createElement('button');
+      b.className = 'file-btn'; b.type = 'button'; b.textContent = libelle;
+      b.onclick = async () => { b.disabled = true; await piloterFile(m, action); b.disabled = false; };
+      ligne.append(b);
+    };
+    if (m.etat === 'prete') bouton('En premier', 'premier');
+    if (['prete','active'].includes(m.etat)) bouton('Suspendre', 'suspendre');
+    if (m.etat === 'ecran') bouton('Donner la main', 'ecran');
+    if (['suspendue','interrompue','moteur','ressource'].includes(m.etat)) bouton('Reprendre','reprendre');
+    if (!fin(m) && !['cloture','suspension'].includes(m.etat)) bouton('Annuler','annuler');
+    if (fin(m) && m.conversation) {
+      const voir = document.createElement('button');
+      voir.className = 'file-btn'; voir.type = 'button'; voir.textContent = 'Voir le fil';
+      voir.onclick = async () => {
+        const rep = await api().conversation_reprendre(m.conversation);
+        if (rep.ok) afficherConversation(rep.messages); else fileInfo(rep.raison);
+      };
+      ligne.append(voir);
+    }
+    contenu.append(ligne);
+  }
+  liste.replaceChildren(contenu);
+}
+$('ajouter-file').onclick = async () => {
+  const b = $('ajouter-file'), zone = $('chat-input'), texte = zone.value.trim(), pj = pieceJointe;
+  if (b.disabled || (!texte && !pj)) return;
+  b.disabled = true;
+  try {
+    if (!depotFile || depotFile.texte !== texte || depotFile.pj !== pj)
+      depotFile = {texte, pj, cle: crypto.randomUUID()};
+    const r = await api().file_ajouter(texte, depotFile.cle, pj);
+    if (!r.ok) { fileInfo(r.raison); return; }
+    if (zone.value.trim() === texte) zone.value = '';
+    if (pieceJointe === pj) retirerPieceJointe();
+    depotFile = null;
+    fileInfo('Demande #' + r.id + ' enregistrée');
+    ouvrirFile(true);
+    await actualiserFile();
+  } catch { fileInfo('Vérifie la file avant de réessayer.'); }
+  finally { b.disabled = false; }
+};
+
 async function envoyer() {
   agentCourant = 'chef';
+  // une nouvelle demande ramene le flux au direct
+  const zoneChef = contenu(); zoneChef.dataset.suivre = '1';
+  const retour = zoneChef.parentElement.querySelector(':scope > button'); if (retour) retour.style.display = 'none';
   const zone = $('chat-input');
   let texte = zone.value.trim();
   if (!texte && !pieceJointe) return;
@@ -352,12 +708,31 @@ async function envoyer() {
   agentCourant = 'chef';   // des evenements ont pu arriver pendant l'attente
   if (!r.ok) { nouvelleLigne('response').textContent = `⚠ ${r.raison}`; return; }
   zone.value = '';
+  // « Je m'absente » : le bandeau le montre ; « Fais ton exploration complete » : l'avancement arrive par evenements
+  if (r.absent || r.commande) { retirerPieceJointe(); return; }
   retirerPieceJointe();
-  $('chat-send').disabled = true;
   const c = nouvelleLigne('response');
-  c.textContent = `🧑 ${texte}`;
   c.style.opacity = '0.75';
+  if (r.guidage) {   // guidage pendant la mission (27/11/2026) : lu au prochain moment sur, sans annuler la mission
+    c.dataset.guidage = r.guidage;
+    c.dataset.texte = texte;
+    etatGuidage(c, r.etat === 'suivante' ? 'suivant' : r.apres_accord ? 'accord' : 'attente');
+  } else {
+    $('chat-send').disabled = true;
+    c.textContent = `🧑 ${texte}`;
+  }
   defiler();
+}
+const ETATS_GUIDAGE = {
+  attente: '⏳ en attente', accord: '⏳ lu après ta réponse à la demande d’accord', pris: '✓ pris en compte',
+  suivant: '→ devient la demande suivante', jete: '✗ non pris en compte (mission annulée)',
+};
+function etatGuidage(ligne, etat) { ligne.textContent = `🧑 ${ligne.dataset.texte} · ${ETATS_GUIDAGE[etat]}`; }
+function majGuidage(ids, etat) {
+  ids.forEach((id) => {
+    const ligne = document.querySelector(`[data-guidage="${id}"]`);
+    if (ligne) etatGuidage(ligne, etat);
+  });
 }
 $('chat-send').addEventListener('click', envoyer);
 $('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
@@ -413,8 +788,10 @@ function preparerNouvelleConversation() {
   const bouton = document.createElement('button');
   bouton.id = 'nouvelle-conversation';
   bouton.className = 'file-button';
-  bouton.title = T('ui.agent_v2.nouvelle_conversation_repartir_de_zero');
-  bouton.innerHTML = '<i class="fas fa-plus"></i>';
+  bouton.title = 'Nouvelle conversation : repartir de zéro (le carnet et les compétences sont gardés)';
+  // libelle visible (L'utilisateur, 28/11/2026 : le « + » seul n'etait pas reconnu comme « nouvelle conversation »)
+  bouton.innerHTML = '<i class="fas fa-plus"></i><span>Nouvelle conversation</span>';
+  Object.assign(bouton.style, { width: 'auto', padding: '0 10px', gap: '6px', fontSize: '13px', whiteSpace: 'nowrap' });
   bouton.addEventListener('click', async () => {
     const r = await api().nouvelle_conversation();
     if (!r.ok) { nouvelleLigne('response').textContent = `⚠ ${r.raison}`; defiler(); return; }
@@ -446,63 +823,202 @@ document.addEventListener('click', (e) => {
 $('emergency-stop-btn').addEventListener('click', () => { couperVoix(); api().arreter(); });
 $('btn-mission-annuler').addEventListener('click', () => { couperVoix(); api().arreter(); });
 
-// ---------- filet de securite : annuler la derniere modification de fichier (12/11/2026) ----------
-function preparerBoutonAnnuler() {
+// ---------- « Je m'absente » et « Toujours pour ce geste » (29/11/2026) ----------
+// Absent : la mission en cours ou la suivante ne demande plus rien, sauf l'envoi d'un mail et les actions risquees
+// apres un contenu exterieur (sur Telegram) ; jusqu'a la fin de la mission ou « Je suis la ».
+function preparerAbsent(actif) {
   const bouton = document.createElement('button');
-  bouton.id = 'btn-annuler-modification';
+  bouton.id = 'btn-absent';
   bouton.className = 'mission-btn';
-  bouton.title = T('ui.agent_v2.annuler_la_derniere_modification_de');
-  bouton.innerHTML = `<i class="fas fa-undo"></i> ${T('ui.agent_v2.annuler_la_derniere_modification')}`;
-  bouton.addEventListener('click', async () => {
-    agentCourant = 'chef';
-    const d = await api().derniere_modification();
-    if (!d) { nouvelleLigne('action').textContent = T('ui.agent_v2.aucune_modification_a_annuler_rien'); defiler(); return; }
-    if (!confirm(`${T('ui.agent_v2.annuler_la_derniere_modification_n', {v1: d.outil, v2: d.quand, v3: d.fichiers.join('\n')})}`)) return;
-    const r = await api().annuler_modification();
-    nouvelleLigne('action').textContent = `↶ ${r.texte}`;
+  bouton.addEventListener('click', () => (bouton.dataset.actif === '1' ? api().je_suis_la() : api().je_m_absente()));
+  document.querySelector('.mission-controles').prepend(bouton);
+  const bandeau = document.createElement('div');
+  bandeau.id = 'bandeau-absent';
+  bandeau.hidden = true;
+  bandeau.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2000;background:#7a4b00;'
+    + 'color:#fff;padding:8px 14px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.4);max-width:90vw;font-size:14px';
+  bandeau.innerHTML = '🚶 <strong>Mode absent</strong> : je ne te demande rien, sauf l\'envoi d\'un mail et les actions '
+    + 'risquées après un contenu extérieur (sur Telegram). <button class="mission-btn" id="btn-je-suis-la" '
+    + 'style="margin-left:8px">Je suis là</button>';
+  document.body.appendChild(bandeau);
+  $('btn-je-suis-la').addEventListener('click', () => api().je_suis_la());
+  montrerAbsent(actif);
+}
+function montrerAbsent(actif) {
+  const bouton = $('btn-absent');
+  if (!bouton) return;
+  bouton.dataset.actif = actif ? '1' : '0';
+  bouton.innerHTML = actif ? '<i class="fas fa-user-check"></i> Je suis là' : '<i class="fas fa-walking"></i> Je m\'absente';
+  bouton.title = actif ? 'Revenir : les demandes d\'accord reviennent dans la fenêtre'
+    : 'La mission en cours (ou la suivante) se fait sans te demander, sauf mail et contenus extérieurs (Telegram)';
+  $('bandeau-absent').hidden = !actif;
+}
+function preparerVoletAccords() {
+  const volet = document.createElement('div');
+  volet.className = 'right-accordion memory-explorer-accordion';
+  volet.innerHTML = `
+    <div class="accordion-header memory-header connected" data-target="accords-list">
+      <span class="memory-label"><i class="fas fa-infinity"></i> Accords permanents</span><span class="triangle">▶</span>
+    </div>
+    <div id="accords-list" class="accordion-content">
+      <div id="accords-arbre" class="memory-tree" style="max-height:300px;overflow-y:auto"></div>
+    </div>`;
+  $('right-panel').appendChild(volet);
+  const entete = volet.querySelector('.accordion-header');
+  entete.addEventListener('click', () => { $('accords-list').classList.toggle('open'); entete.classList.toggle('open'); });
+}
+async function chargerAccords() {
+  const liste = await api().accords_lister();
+  $('accords-arbre').innerHTML = liste.length ? liste.map((a) => `
+    <div class="memory-doc"><small>${echapper(dateLisible(a.quand))}</small><br>${echapper(a.libelle)}<br>
+      <button class="mission-btn" style="margin-top:4px" data-accord="${a.id}">Retirer</button></div>`).join('')
+    : '<div class="memory-empty">Aucun accord permanent. Le bouton « Toujours » d\'une demande d\'accord en ajoute un, pour ce geste précis seulement.</div>';
+  $('accords-arbre').querySelectorAll('[data-accord]').forEach((b) => b.addEventListener('click', async () => {
+    await api().accords_retirer(b.dataset.accord);
+    nouvelleLigne('action').textContent = '♾ Accord permanent retiré : ce geste redemandera ton accord.';
     defiler();
-  });
+    chargerAccords();
+  }));
+}
+
+// ---------- la marche arriere (filet de securite du 12/11/2026 ; accord de l'utilisateur du 29/11/2026) ----------
+// Les points de retour, du plus recent au plus ancien ; un clic montre en une phrase ce qui va revenir en arriere,
+// puis un seul clic confirme. Un fichier modifie depuis (par l'utilisateur) n'est remis que s'il le choisit.
+function preparerMarcheArriere() {
+  const fenetre = document.createElement('div');
+  fenetre.id = 'marche-arriere';
+  fenetre.className = 'modal-overlay hidden';
+  fenetre.innerHTML = `<div class="modal-content modal-info">
+    <div class="modal-header"><h3>↶ Marche arrière</h3>
+      <button class="modal-close" id="ma-fermer"><i class="fas fa-times"></i></button></div>
+    <div class="modal-body" id="ma-corps" style="max-height:60vh;overflow-y:auto"></div>
+    <div class="modal-footer" id="ma-pied"></div></div>`;
+  document.body.appendChild(fenetre);
+  const corps = $('ma-corps'), pied = $('ma-pied');
+  const fermer = () => fenetre.classList.add('hidden');
+  $('ma-fermer').addEventListener('click', fermer);
+
+  async function lister() {
+    pied.innerHTML = '';
+    const points = await api().points_de_retour();
+    if (!points.length) { corps.textContent = 'Aucun point de retour : rien n\'a été modifié ces 7 derniers jours.'; return; }
+    corps.innerHTML = points.map((p) => `<div style="margin-bottom:14px">
+      <button class="mission-btn" data-point="${echapper(p.point)}">↶ ${echapper(p.libelle)}</button>
+      ${p.tours.map((t) => `<div style="margin:4px 0 0 18px">
+        <a href="#" data-point="${echapper(t.point)}" title="Revenir à l'état d'${echapper(t.libelle)}">↶ ${echapper(t.libelle)}</a> :
+        ${echapper(t.lignes.join(' ; ') || 'aucun changement de fichier constaté')}</div>`).join('')}
+      ${p.non_defaisable.length ? `<div style="margin:4px 0 0 18px">⚠ Non défaisable : ${echapper(p.non_defaisable.join(' ; '))}</div>` : ''}
+    </div>`).join('');
+    corps.querySelectorAll('[data-point]').forEach((el) => el.addEventListener('click', (ev) => {
+      ev.preventDefault(); apercu(el.dataset.point);
+    }));
+  }
+
+  async function apercu(point) {
+    const a = await api().apercu_retour(point);
+    if (!a) { lister(); return; }
+    corps.innerHTML = `<p><strong>${echapper(a.phrase)}</strong></p>` + (a.modifies.length
+      ? `<p>Modifié depuis (par toi ?) : je n'y touche pas, sauf si tu choisis « Remettre quand même » (ta version part alors d'abord à la Corbeille).</p>`
+        + a.modifies.map((c, i) => `<div style="margin:4px 0">${echapper(c)}<br>
+          <label><input type="radio" name="ma-${i}" value="garder" checked> Garder ma version</label>
+          <label style="margin-left:12px"><input type="radio" name="ma-${i}" value="remettre" data-chemin="${echapper(c)}"> Remettre quand même</label></div>`).join('')
+      : '');
+    pied.innerHTML = `<button class="btn-modal btn-danger" id="ma-retour">Retour à la liste</button>
+      <button class="btn-modal btn-success" id="ma-confirmer">↶ Confirmer</button>`;
+    $('ma-retour').addEventListener('click', lister);
+    $('ma-confirmer').addEventListener('click', async () => {
+      const remettre = [...corps.querySelectorAll('input[value="remettre"]:checked')].map((x) => x.dataset.chemin);
+      const r = await api().revenir(point, remettre);
+      fermer();
+      agentCourant = 'chef';
+      nouvelleLigne(r.ok ? 'action' : 'response').textContent = `${r.ok ? '↶' : '⚠'} ${r.texte}`;
+      defiler();
+    });
+  }
+
+  const bouton = document.createElement('button');
+  bouton.id = 'btn-marche-arriere';
+  bouton.className = 'mission-btn';
+  bouton.title = 'Remettre les fichiers comme avant une mission ou un tour (copies gardées 7 jours)';
+  bouton.innerHTML = '<i class="fas fa-undo"></i> Marche arrière';
+  bouton.addEventListener('click', () => { fenetre.classList.remove('hidden'); corps.textContent = '…'; lister(); });
   document.querySelector('.mission-controles').prepend(bouton);
 }
 
 // ---------- au demarrage : agent et MCP reels ----------
-window.addEventListener('pywebviewready', async () => {
-  preparerColonne();
-  const e = await api().etat();
-  const etiquette = document.querySelector('label[for="audio-output-mode"]');
-  if (etiquette) etiquette.textContent = T('ui.agent_v2.voix');
-  preparerSelecteurVoix();
-  preparerJaugeMemoire();
-  if (e.moteurs_installes && e.moteurs_installes.ninfer && e.moteurs_installes.llama) preparerSelecteurMoteur(e.moteur);
-  preparerConversation();
-  $('agents-list').innerHTML = `<div class="agent-item" data-agent="chef">
-    <span class="agent-name">${echapper(nomDuChef(e.moteur))}</span><span class="agent-status status-idle">${e.pret ? T('ui.agent_v2.au_repos') : T('ui.page.demarrage')}</span></div>`;
-  $('mcp-status-list').innerHTML = e.serveurs.map((s) => {
+// ---------- les serveurs MCP branches (au demarrage, ou quand le branchement finit apres la fenetre) ----------
+let enBranchement = false, outilsRecus = null;   // outilsRecus : evenement arrive avant l'etape qui l'affiche
+function dessinerOutils(serveurs) {
+  $('mcp-status-list').innerHTML = serveurs.map((s) => {
     const ok = s.etat === 'branche';
     const auto = s.outils.filter((o) => o.niveau === 'auto').length;
     return `<div class="mcp-item ${ok ? 'status-ready' : 'status-error'}" title="${echapper(s.etat)}">
       <span class="mcp-indicator"></span><span class="mcp-name">${echapper(s.nom)} · ${s.outils.length} outils (${auto} libres)</span></div>`;
   }).join('') || `<div class="mcp-item status-error"><span class="mcp-indicator"></span><span class="mcp-name">${T('ui.agent_v2.aucun_mcp')}</span></div>`;
   $('mcp-status-list').classList.add('open');
-  nouvelleLigne('response').textContent = `${T('ui.agent_v2.agent_local_pret_v1_mcp', {v1: e.serveurs.length})}`;
+  nouvelleLigne('response').textContent = `Agent Local prêt. ${serveurs.length} MCP branché(s). Écris ta demande en bas.`;
+}
+function outilsBranches(ev) {
+  if (!enBranchement) { outilsRecus = ev; return; }
+  enBranchement = false;
+  agentCourant = 'chef';
+  dessinerOutils(ev.serveurs || []);
+  const statut = document.querySelector('#agents-list [data-agent="chef"] .agent-status');
+  if (statut && statut.textContent === 'Démarrage…') statut.textContent = 'Au repos';
   defiler();
-  preparerNouvelleConversation();
-  chargerCarnet();
-  preparerVoletCompetences();
-  chargerCompetences();
-  preparerVoletHistorique();
-  chargerHistorique();
-  preparerVoletTaches();
-  chargerTaches();
-  preparerBoutonAnnuler();
-  proposerReprise();
-  const tg = await api().telegram_etat();   // Telegram : code d'appairage tant qu'aucun telephone n'est relie
-  if (tg.actif && tg.code) {
-    nouvelleLigne('action').textContent = `${T('ui.agent_v2.telegram_envoie_ce_code_a', {v1: tg.code})}`;
-    defiler();
+}
+
+// Chaque etape est independante (12/12/2026) : une etape ratee (service de voix, Telegram…) est notee dans la console
+// et n'empeche plus les suivantes (jauges, volets) de se mettre en place.
+async function etapeDuDemarrage(nom, faire) {
+  try { await faire(); } catch (err) { console.error(`Démarrage de la fenêtre, ${nom} :`, err); }
+}
+window.addEventListener('pywebviewready', async () => {
+  await etapeDuDemarrage('colonne', preparerColonne);
+  let e = { serveurs: [] };
+  await etapeDuDemarrage('état', async () => { e = await api().etat(); });
+  await etapeDuDemarrage('file des missions', actualiserFile);
+  const etiquette = document.querySelector('label[for="audio-output-mode"]');
+  if (etiquette) etiquette.textContent = 'Voix';
+  await etapeDuDemarrage('voix', preparerSelecteurVoix);
+  await etapeDuDemarrage('jauge de mémoire', preparerJaugeMemoire);
+  await etapeDuDemarrage('jauge de chauffe', preparerJaugeChauffe);
+  if (e.moteurs_installes?.ninfer && e.moteurs_installes?.llama) {   // 1.1.0 : seulement avec les deux moteurs
+    await etapeDuDemarrage('moteur', () => preparerSelecteurMoteur(e.moteur));
   }
+  await etapeDuDemarrage('conversation', preparerConversation);
+  await etapeDuDemarrage('agents et MCP', () => {
+    if (!e.pret && outilsRecus) Object.assign(e, { pret: true, serveurs: outilsRecus.serveurs || [] });
+    $('agents-list').innerHTML = `<div class="agent-item" data-agent="chef">
+    <span class="agent-name">${echapper(nomDuChef(e.moteur))}</span><span class="agent-status status-idle">${e.pret ? 'Au repos' : 'Démarrage…'}</span></div>`;
+    if (e.pret) dessinerOutils(e.serveurs);
+    else {   // le branchement continue (Internet coupe…) : le vrai nombre arrive par « outils_branches »
+      enBranchement = true;
+      nouvelleLigne('response').textContent = 'Agent Local démarre : outils en cours de branchement…';
+    }
+    if (e.preparation) afficherPreparation(e.preparation);   // sinon, il arrive par l'evenement « preparation »
+    defiler();
+  });
+  for (const [nom, faire] of [
+    ['nouvelle conversation', preparerNouvelleConversation], ['carnet', chargerCarnet],
+    ['volet des fiches', preparerVoletCompetences], ['fiches', chargerCompetences],
+    ['volet des leçons', preparerVoletLecons], ['leçons', chargerLecons],
+    ['volet des accords', preparerVoletAccords], ['accords', chargerAccords],
+    ['volet de l\'historique', preparerVoletHistorique], ['historique', chargerHistorique],
+    ['volet des tâches', preparerVoletTaches], ['tâches', chargerTaches],
+    ['marche arrière', preparerMarcheArriere], ['absent', () => preparerAbsent(e.absent)], ['reprise', proposerReprise],
+  ]) await etapeDuDemarrage(nom, faire);
+  await etapeDuDemarrage('Telegram', async () => {
+    const tg = await api().telegram_etat();   // Telegram : code d'appairage tant qu'aucun telephone n'est relie
+    if (tg.actif && tg.code) {
+      nouvelleLigne('action').textContent = `${T('ui.agent_v2.telegram_envoie_ce_code_a', {v1: tg.code})}`;
+      defiler();
+    }
+  });
   setInterval(chargerTaches, 60000);
+  setInterval(surveillerVeille, 30000);
 });
+
 
 // ---------- volet Memoire : le carnet ----------
 function dessinerSouvenirs(liste) {
@@ -545,6 +1061,7 @@ function preparerVoletCompetences() {
       <div id="competences-stats" class="memory-stats-bar"></div>
       <div id="competences-arbre" class="memory-tree"></div>
       <div id="competence-apercu" class="memory-preview hidden" style="white-space:pre-wrap"></div>
+      <div id="competence-procedure"></div>
     </div>`;
   $('right-panel').appendChild(volet);
   const entete = volet.querySelector('.accordion-header');
@@ -556,12 +1073,237 @@ async function chargerCompetences() {
   $('competences-arbre').innerHTML = liste.length ? liste.map((c) => `
     <div class="memory-doc" data-competence="${echapper(c.nom)}" title="${T('ui.agent_v2.mise_a_jour_le_v1', {v1: echapper(c.maj)})}">
       📘 <strong>${echapper(c.nom)}</strong><br><small>${echapper(c.description)}</small></div>`).join('')
-    : `<div class="memory-empty">${T('ui.agent_v2.aucune_competence_pour_l_instant')}</div>`;
-  $('competences-arbre').querySelectorAll('[data-competence]').forEach((el) => el.addEventListener('click', async () => {
-    const f = await api().competence_lire(el.dataset.competence);
-    const apercu = $('competence-apercu');
-    apercu.textContent = f ? `${f.nom}\n${f.description}\n\n${f.contenu}` : T('ui.agent_v2.fiche_introuvable');
-    apercu.classList.remove('hidden');
+    : '<div class="memory-empty">Aucune compétence pour l\'instant. L\'agent en créera après ses missions réussies.</div>';
+  $('competences-arbre').querySelectorAll('[data-competence]').forEach((el) =>
+    el.addEventListener('click', () => ouvrirCompetence(el.dataset.competence)));
+}
+
+async function ouvrirCompetence(nom) {
+  competenceChoisie = nom;
+  const f = await api().competence_lire(nom);
+  if (competenceChoisie !== nom) return;
+  ficheAffichee = f;
+  const apercu = $('competence-apercu');
+  apercu.textContent = f ? `${f.nom}\n${f.description}\n\n${f.contenu}` : 'Fiche introuvable.';
+  apercu.classList.remove('hidden');
+  afficherProcedure();
+}
+
+function afficherProcedure() {
+  const zone = $('competence-procedure');
+  if (!zone) return;
+  zone.replaceChildren();
+  const fiche = ficheAffichee;
+  if (!fiche) return;
+  zone.className = 'procedure-commande';
+  const proposition = propositionProcedure?.nom === fiche.nom ? propositionProcedure : null;
+  const etat = document.createElement('span');
+  etat.setAttribute('role', 'status');
+  etat.textContent = fiche.erreur_procedure || '';
+  zone.appendChild(etat);
+
+  function bouton(texte, action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mission-btn mission-btn-reprendre';
+    b.textContent = texte;
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        const r = await action();
+        if (r?.ok === false) etat.textContent = r.raison;
+      } finally {
+        b.disabled = false;
+      }
+    });
+    zone.appendChild(b);
+  }
+
+  bouton(fiche.procedure || proposition ? 'Proposer une autre procédure' : 'Proposer une procédure', async () => {
+    const r = await api().procedure_proposer(fiche.nom);
+    if (r.ok) etat.textContent = 'Le modèle prépare une proposition…';
+    return r;
+  });
+  const definition = proposition?.definition || fiche.procedure;
+  if (!definition) return;
+  const titre = document.createElement('strong');
+  titre.textContent = proposition ? 'Procédure proposée' : 'Procédure enregistrée';
+  zone.appendChild(titre);
+  if (definition.demande) {   // 9F : la phrase-motif validee par l'utilisateur (la procedure se lance seule)
+    const quand = document.createElement('p');
+    quand.textContent = `Se lance seule quand la demande correspond à : ${definition.demande}`
+      + (definition.sauf ? ` (sauf : ${definition.sauf})` : '');
+    zone.appendChild(quand);
+  }
+  const liste = document.createElement('ol');
+  for (const etape of definition.etapes) {
+    const li = document.createElement('li');
+    const details = document.createElement('pre');
+    li.textContent = etape.titre;
+    details.textContent = `${etape.outil}\n${JSON.stringify(etape.arguments)}`;
+    li.appendChild(details);
+    liste.appendChild(li);
+  }
+  zone.appendChild(liste);
+  if (proposition) {
+    const valeurs = document.createElement('pre');
+    valeurs.textContent = Object.entries(definition.parametres)
+      .map(([nom, defaut]) => `${nom} = ${JSON.stringify(defaut)}`).join('\n');
+    if (valeurs.textContent) zone.appendChild(valeurs);
+    bouton('Enregistrer cette procédure', async () => {
+      const r = await api().procedure_enregistrer(proposition.id);
+      if (r.ok) {
+        propositionProcedure = null;
+        if (competenceChoisie === fiche.nom) await ouvrirCompetence(fiche.nom);
+      }
+      return r;
+    });
+    return;
+  }
+  const champs = Object.entries(definition.parametres).map(([nom, defaut]) => {
+    const label = document.createElement('label');
+    label.textContent = nom.replaceAll('_', ' ');
+    const champ = document.createElement('input');
+    champ.type = typeof defaut === 'number' ? 'number' : typeof defaut === 'boolean' ? 'checkbox' : 'text';
+    champ.className = 'mission-input';
+    champ.value = defaut;
+    if (champ.type === 'checkbox') champ.checked = defaut;
+    if (champ.type === 'number') champ.step = Number.isInteger(defaut) ? '1' : 'any';
+    label.appendChild(champ);
+    zone.appendChild(label);
+    return [nom, champ];
+  });
+  bouton('Exécuter la procédure', () => {
+    if (champs.some(([, champ]) => champ.type === 'number' && (!champ.value || !champ.checkValidity()))) {
+      return {ok: false, raison: 'Vérifie les paramètres numériques.'};
+    }
+    const valeurs = Object.fromEntries(champs.map(([nom, champ]) => [nom,
+      champ.type === 'checkbox' ? champ.checked : champ.type === 'number' ? champ.valueAsNumber : champ.value]));
+    return api().procedure_executer(fiche.nom, valeurs);
+  });
+}
+
+// ---------- relecture de fin de mission et volet « Ce que j'ai appris » (27/11/2026) ----------
+// La relecture tourne en arriere-plan, agent libre : elle ne change pas l'etat affiche de l'agent.
+function afficherRelecture(ev) {
+  let texte;
+  if (ev.etat === 'debut') texte = '📘 Relecture de la mission en arrière-plan : y a-t-il quelque chose à retenir ?';
+  else if (ev.etat === 'abandon') texte = '📘 Relecture abandonnée : ta nouvelle demande passe en premier (la prochaine relecture la rattrapera).';
+  else if (ev.etat === 'erreur') texte = `📘 Relecture interrompue : ${ev.texte}`;
+  else {
+    const ecrites = (ev.lecons || []).filter((l) => l.ecrit);
+    const ecartees = (ev.lecons || []).length - ecrites.length;
+    texte = ecrites.length ? '📘 Retenu :\n' + ecrites.map((l) => `• ${l.texte}`).join('\n') : '📘 Relecture : rien de nouveau à retenir.';
+    if (ecartees) texte += `\n(${ecartees} proposition(s) écartée(s) : déjà connue(s) ou incomplète(s).)`;
+  }
+  nouvelleLigne('action').textContent = texte;
+  defiler();
+}
+// Le reve : temps calme, agent libre ; une demande de l'utilisateur l'arrete net.
+function afficherReve(ev) {
+  let texte;
+  if (ev.etat === 'debut') texte = '💤 Rêve : je range ma mémoire pendant ce temps calme…';
+  else if (ev.etat === 'abandon') texte = '💤 Rêve interrompu : ta demande passe en premier (je reprendrai plus tard).';
+  else if (ev.etat === 'erreur') texte = `💤 Rêve arrêté : ${ev.texte}`;
+  else if (ev.etat === 'rien') texte = ev.texte;   // pas de reve : la raison, une fois par temps calme (29/11/2026)
+  else {
+    const b = ev.bilan || {};
+    const ch = b.changements || [];
+    texte = `💤 Rêve ${b.termine ? 'terminé' : 'mis en pause (durée maximale)'} : ${b.notes || 0} conversation(s) relue(s), `
+      + (ch.length ? `${ch.length} changement(s) :\n` + ch.map((c) => `• ${c}`).join('\n') : 'rien à changer.')
+      + (b.signalements ? `\n🔎 ${b.signalements} point(s) à regarder dans « Ce que j'ai appris » (je ne retire rien sans toi).` : '')
+      + (b.propositions ? `\n💡 ${b.propositions} proposition(s) d'amélioration : le conseiller décidera au prochain cycle.` : '');
+  }
+  nouvelleLigne('action').textContent = texte;
+  defiler();
+}
+// L'exploration du terrain : temps calme, lecture seule ; une demande de l'utilisateur l'arrete net.
+let ligneAvancement = null;   // exploration complete : une seule ligne, remplacee a chaque terrain (29/11/2026)
+function afficherExploration(ev) {
+  let texte;
+  if (ev.etat === 'avancement') {
+    if (!ligneAvancement) ligneAvancement = nouvelleLigne('action');
+    ligneAvancement.textContent = `🗺 Exploration complète : terrain ${ev.numero} sur ${ev.total} (${ev.nom})…`;
+    defiler(); return;
+  }
+  ligneAvancement = null;
+  if (ev.etat === 'debut' && ev.complete) texte = `🗺 Exploration complète : ${ev.total} terrain(s) à découvrir, en lecture seule. Une demande de ta part l'interrompt.`;
+  else if (ev.etat === 'fin' && ev.complete) {
+    const n = ev.notes || [];
+    texte = `🗺 Exploration complète ${ev.restants ? 'interrompue' : 'terminée'}${ev.duree ? (ev.duree < 90 ? ` en ${ev.duree} s` : ` en ${Math.round(ev.duree / 60)} min`) : ''} : `
+      + `${n.length} note(s) écrite(s), ${ev.ecartees || 0} terrain(s) sans note (rien d'utile ou note refusée par le contrôle)`
+      + (ev.restants ? `, ${ev.restants} terrain(s) restant(s), pris par les prochains temps calmes ou en redemandant.` : '.');
+  }
+  else if (ev.etat === 'debut') texte = '🗺 Exploration : je découvre ton ordinateur (lecture seule)…';
+  else if (ev.etat === 'abandon') texte = '🗺 Exploration interrompue : ta demande passe en premier (je reprendrai plus tard).';
+  else if (ev.etat === 'erreur') texte = `🗺 Exploration arrêtée : ${ev.texte}`;
+  else {
+    const n = ev.notes || [];
+    texte = n.length ? `🗺 Exploration : ${n.length} note(s) gardée(s) :\n` + n.map((x) => `• ${x}`).join('\n')
+      : '🗺 Exploration : rien de nouveau à noter.';
+  }
+  nouvelleLigne('action').textContent = texte;
+  defiler();
+}
+// Le controle de preparation au demarrage : une seule ligne, qu'elle arrive avec
+// l'etat de depart ou plus tard par un evenement.
+let preparationAffichee = false;
+function afficherPreparation(texte) {
+  if (preparationAffichee || !texte) return;
+  preparationAffichee = true;
+  nouvelleLigne('action').textContent = texte;
+  defiler();
+}
+// Le banc d'essai : apres un changement, en temps calme ; une demande de l'utilisateur l'arrete net.
+function afficherBanc(ev) {
+  const texte = ev.etat === 'debut' ? '🧪 Banc d\'essai : je vérifie que je fonctionne toujours bien…'
+    : ev.etat === 'abandon' ? '🧪 Banc d\'essai interrompu : ta demande passe en premier (je le referai plus tard).'
+    : ev.etat === 'erreur' ? `🧪 Banc d'essai arrêté : ${ev.texte}` : ev.texte;
+  nouvelleLigne('action').textContent = texte;
+  defiler();
+}
+const SORTES_LECON = { fait: '🧠 Carnet', piege: '⚠ Piège', methode: '📘 Nouvelle fiche', fiche: '📘 Fiche améliorée',
+  fusion: '🔗 Fusion', remplacement: '✏ Remplacement', outil: '🔧 Outil forgé', exemple: '🧭 Exemple', choix: '❓ Choix', voie: '🛤 Voie',
+  signalement: '🔎 À regarder', proposition: '💡 Proposition', lien: '🧷 Lien', a_revoir: '⏸ À revoir' };
+const ORIGINES_LECON = { relecture: 'relecture de fin de mission', mission: 'noté pendant une mission', reve: 'rêve',
+  programme: 'mission réussie', question: 'tes réponses à une question', aiguillage: 'réponse rapide corrigée',
+  bibliothecaire: 'bibliothécaire', exploration: 'exploration du PC', transfert: 'transmis par Claude',
+  socle: 'un fait dont il dépendait a changé' };
+SORTES_LECON.oubli = '🗑 Oubli';
+function preparerVoletLecons() {
+  const volet = document.createElement('div');
+  volet.className = 'right-accordion memory-explorer-accordion';
+  volet.innerHTML = `
+    <div class="accordion-header memory-header connected" data-target="lecons-list">
+      <span class="memory-label"><i class="fas fa-graduation-cap"></i> Ce que j'ai appris</span><span class="triangle">▶</span>
+    </div>
+    <div id="lecons-list" class="accordion-content">
+      <div id="lecons-stats" class="memory-stats-bar"></div>
+      <div id="lecons-arbre" class="memory-tree" style="max-height:360px;overflow-y:auto"></div>
+    </div>`;
+  $('right-panel').appendChild(volet);
+  const entete = volet.querySelector('.accordion-header');
+  entete.addEventListener('click', () => { $('lecons-list').classList.toggle('open'); entete.classList.toggle('open'); });
+}
+async function chargerLecons() {
+  const liste = await api().lecons_lister();
+  const enPlace = liste.filter((l) => l.etat === 'gardee').length;
+  $('lecons-stats').innerHTML = `<span class="memory-total">${enPlace} leçon(s) en place · ${liste.length - enPlace} retirée(s)</span>`;
+  $('lecons-arbre').innerHTML = liste.length ? liste.map((l) => `
+    <div class="memory-doc" style="${l.etat === 'gardee' ? '' : 'opacity:0.5'}">
+      <strong>${SORTES_LECON[l.sorte] || echapper(l.sorte)}</strong>
+      <small>${echapper(dateLisible(l.quand))} · ${ORIGINES_LECON[l.origine] || echapper(l.origine)}</small><br>
+      ${echapper(l.libelle)}<br>
+      ${l.en_attente ? `<button class="mission-btn" style="margin-top:4px;margin-right:4px" data-lecon="${l.id}" data-action="garder">Garder</button>` : ''}
+      <button class="mission-btn" style="margin-top:4px" data-lecon="${l.id}" data-action="${l.etat === 'gardee' ? 'retirer' : 'remettre'}">
+        ${l.etat === 'gardee' ? 'Retirer' : 'Remettre'}</button></div>`).join('')
+    : '<div class="memory-empty">Rien d\'appris pour l\'instant. Chaque leçon apparaîtra ici, et dans le bilan envoyé sur Telegram toutes les 5 missions.</div>';
+  $('lecons-arbre').querySelectorAll('[data-lecon]').forEach((b) => b.addEventListener('click', async () => {
+    const action = { retirer: 'lecon_retirer', remettre: 'lecon_remettre', garder: 'lecon_garder' }[b.dataset.action];
+    const r = await api()[action](b.dataset.lecon);
+    nouvelleLigne('action').textContent = `📘 ${r.ok ? r.texte : '⚠ ' + r.texte}`;
+    defiler();
+    chargerLecons(); chargerCarnet(); chargerCompetences();
   }));
 }
 
@@ -745,4 +1487,57 @@ async function chargerTaches() {
   document.addEventListener('mousedown', (e) => { if (!menu.contains(e.target)) cacher(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cacher(); });
   window.addEventListener('blur', cacher);
+})();
+
+// ---------- panneaux lateraux rabattables (26/11/2026) ----------
+// Agents, Memoire et Mission se replient en une fine barre verticale pour laisser toute la place au flux.
+// Clic sur la fleche (ou sur la barre repliee) pour deplier. L'etat est garde d'une ouverture a l'autre.
+(function panneauxRabattables() {
+  const disposition = document.querySelector('.dashboard-layout');
+  if (!disposition) return;
+  const panneaux = [
+    { cle: 'gauche', el: document.querySelector('.dashboard-left'), largeur: '260px', vers: '◀', depli: '▶' },
+    { cle: 'memoire', el: document.querySelector('.dashboard-right'), largeur: '300px', vers: '▶', depli: '◀' },
+    { cle: 'mission', el: document.querySelector('.dashboard-mission'), largeur: '300px', vers: '▶', depli: '◀' },
+  ];
+  const style = document.createElement('style');
+  style.textContent = `
+    .panneau-replie > :not(.zone-header) { display: none !important; }
+    .panneau-replie { overflow: hidden !important; cursor: pointer; }
+    .panneau-replie .zone-header { height: 100%; padding: 10px 0 !important; display: flex; flex-direction: column;
+      align-items: center; gap: 12px; border-bottom: none !important; }
+    .panneau-replie .zone-header > :not(h2):not(.bouton-replier) { display: none !important; }
+    .panneau-replie .zone-header h2 { writing-mode: vertical-rl; white-space: nowrap; font-size: 13px; margin: 0; }
+    .bouton-replier { background: none; border: 1px solid rgba(0,255,170,0.35); color: #00ffaa; border-radius: 4px;
+      cursor: pointer; font-size: 11px; padding: 1px 6px; margin-left: 8px; line-height: 16px; }
+    .bouton-replier:hover { background: rgba(0,255,170,0.12); }`;
+  document.head.appendChild(style);
+  let etat = {};
+  try { etat = JSON.parse(localStorage.getItem('panneaux-replies') || '{}'); } catch (e) { etat = {}; }
+  function appliquer() {
+    // ordre de la grille : agents, flux (1fr), memoire, mission
+    const etroit = window.innerWidth <= 1330;
+    const reduit = p => etat[p.cle] ?? (etroit && p.cle === 'memoire');
+    const l = panneaux.map(p => reduit(p) ? '36px' : p.largeur);
+    disposition.style.setProperty('grid-template-columns', `${l[0]} 1fr ${l[1]} ${l[2]}`, 'important');
+    panneaux.forEach((p) => {
+      if (!p.el || !p.bouton) return;
+      p.el.classList.toggle('panneau-replie', reduit(p));
+      p.bouton.textContent = reduit(p) ? p.depli : p.vers;
+      p.bouton.title = reduit(p) ? 'Déplier ce panneau' : 'Replier ce panneau (plus de place pour le flux)';
+    });
+    try { localStorage.setItem('panneaux-replies', JSON.stringify(etat)); } catch (e) { /* sans memoire : tant pis */ }
+  }
+  panneaux.forEach((p) => {
+    const entete = p.el && p.el.querySelector('.zone-header');
+    if (!entete) return;
+    p.bouton = document.createElement('button');
+    p.bouton.type = 'button';
+    p.bouton.className = 'bouton-replier';
+    entete.appendChild(p.bouton);
+    p.bouton.addEventListener('click', (e) => { e.stopPropagation(); etat[p.cle] = !p.el.classList.contains('panneau-replie'); appliquer(); });
+    p.el.addEventListener('click', () => { if (p.el.classList.contains('panneau-replie')) { etat[p.cle] = false; appliquer(); } });
+  });
+  window.addEventListener('resize', appliquer);
+  appliquer();
 })();

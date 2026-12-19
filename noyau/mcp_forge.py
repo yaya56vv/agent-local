@@ -2,7 +2,7 @@
 
 Trois outils FIXES (la liste des outils du modele ne change jamais : pas de relecture de la conversation) :
 forger_outil, utiliser_outil, lister_outils_forges. Tout le controle est dans forge.py ; le classement « modifie »
-d'un outil qui ecrit est fait par agent.py (garde-fou 11). Les zones interdites et le perimetre des fichiers sont
+d'un outil qui ecrit est fait par agent.py (garde-fou 13). Les zones interdites et le perimetre des fichiers sont
 relus par reglages.charger(), comme mcp_hermes.py le fait : la barriere tient meme si l'appel ne passait pas par l'agent.
 """
 import json

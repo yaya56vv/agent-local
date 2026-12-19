@@ -982,7 +982,7 @@ def donnees_souvenirs():
 
 def donnees_oublier(id_souvenir):
     import memoire
-    return memoire.oublier(int(id_souvenir)) is not None
+    return memoire.effacer_souvenir(int(id_souvenir)) is not None
 
 
 def donnees_oublier_tout():
@@ -1008,7 +1008,7 @@ def donnees_vider_journal():
 CHAMPS_MODIFIABLES = {
     "utilisateur": {"prenom", "dossier_sortie", "langue"},
     "lanceur": {"modele", "mmproj", "contexte", "cartes", "carte_principale", "llama_server", "port", "options_supplementaires",
-                "moteur", "ninfer_serveur", "ninfer_modele"},
+                "moteur", "ninfer_serveur", "ninfer_modele", "ninfer_reserve", "ninfer_reserve_go"},
     "autorisations": {"mode"},
     "modules": {"vision", "voix", "dictee", "recherche", "navigateur", "windows", "wikipedia", "sante", "reparation",
                 "cloud", "telegram", "messagerie", "hermes", "n8n"},

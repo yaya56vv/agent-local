@@ -349,7 +349,9 @@ const SECTIONS = {
       ${mode === 'reglages' ? `<div class="as-carte"><h3>${T('as.tester_modele')}</h3><p>${T('as.tester_modele_aide')}</p>
         <div class="as-ligne"><button class="as-btn" id="as-tester-modele">${T('as.tester')}</button></div><div id="as-test-modele" class="as-mono"></div></div>
         <details class="as-avances"><summary>${T('as.options_expertes')}</summary><div style="display:grid;gap:10px;padding-top:10px">
-          ${ni ? `<label class="as-champ" for="as-exe-ninfer">${T('as.programme_ninfer')}<input type="text" id="as-exe-ninfer" value="${echappe(valeurConf('lanceur', 'ninfer_serveur'))}"></label>` : ''}
+          ${ni ? `<label class="as-champ" for="as-exe-ninfer">${T('as.programme_ninfer')}<input type="text" id="as-exe-ninfer" value="${echappe(valeurConf('lanceur', 'ninfer_serveur'))}"></label>
+          <label class="as-champ" for="as-reserve">${T('as.reserve_ninfer')}<input type="text" id="as-reserve" value="${echappe(valeurConf('lanceur', 'ninfer_reserve'))}"><small>${T('as.reserve_ninfer_aide')}</small></label>
+          <label class="as-champ" for="as-reserve-go">${T('as.reserve_ninfer_go')}<input type="number" min="1" max="500" step="1" id="as-reserve-go" value="${echappe(valeurConf('lanceur', 'ninfer_reserve_go', 20))}"></label>` : ''}
           <label class="as-champ" for="as-exe">${T('as.programme_llama')}<input type="text" id="as-exe" value="${echappe(valeurConf('lanceur', 'llama_server'))}"></label>
           <label class="as-champ" for="as-port">${T('as.port')}<input type="text" id="as-port" value="${echappe(valeurConf('lanceur', 'port', 8090))}"></label>
           <label class="as-champ" for="as-repartition">${T('as.repartition')}<input type="text" id="as-repartition" value="${echappe(valeurConf('lanceur', 'cartes'))}"><small>${T('as.repartition_aide')}</small></label>
@@ -513,8 +515,10 @@ const LIENS = {
       const r = await A('tester_modele');
       zoneTest.textContent = r.ok ? T('as.test_resultat', { v1: r.reponse, v2: String(r.vitesse).replace('.', T('as.separateur_decimal')), v3: r.duree }) : r.message;
     };
-    [['#as-exe', 'llama_server'], ['#as-exe-ninfer', 'ninfer_serveur'], ['#as-port', 'port'], ['#as-repartition', 'cartes']].forEach(([s, c]) => {
-      const e = v.querySelector(s); if (e) e.oninput = () => noter('lanceur', c, c === 'port' ? Number(e.value) : e.value);
+    [['#as-exe', 'llama_server'], ['#as-exe-ninfer', 'ninfer_serveur'], ['#as-port', 'port'], ['#as-repartition', 'cartes'],
+     ['#as-reserve', 'ninfer_reserve'], ['#as-reserve-go', 'ninfer_reserve_go']].forEach(([s, c]) => {
+      const e = v.querySelector(s);
+      if (e) e.oninput = () => noter('lanceur', c, ['port', 'ninfer_reserve_go'].includes(c) ? Number(e.value) : e.value);
     });
     const opts = v.querySelector('#as-options');
     if (opts) opts.oninput = () => noter('lanceur', 'options_supplementaires', opts.value.split(/\s+/).filter(Boolean));

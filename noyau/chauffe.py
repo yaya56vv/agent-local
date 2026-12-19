@@ -186,8 +186,10 @@ async def relever_une_fois():
     _dernier = r
     for c in list(_compteurs):
         c.ajouter(r)
-    await _dire({"type": "chauffe", **({"memoire": r["memoire"], "puce": r["puce"], "puissance": r["puissance"],
-                                         "pause": PAUSE} if r else {"indisponible": True})})
+    carte = _nom_carte().replace("NVIDIA ", "").replace("GeForce ", "")   # « RTX 3090 », pour la jauge
+    await _dire({"type": "chauffe", "carte": carte, **({"memoire": r["memoire"], "puce": r["puce"],
+                                                        "puissance": r["puissance"], "pause": PAUSE}
+                                                       if r else {"indisponible": True})})
     return r
 
 

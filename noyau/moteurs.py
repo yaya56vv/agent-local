@@ -51,6 +51,14 @@ def _chemin(valeur):
     return os.path.expandvars(str(valeur or "").strip())
 
 
+def _taille_reserve(valeur):
+    """Taille de la reserve de ninfer en Gio (Reglages) : 20 par defaut, entre 1 et 500."""
+    try:
+        return min(500, max(1, int(float(valeur))))
+    except (TypeError, ValueError):
+        return 20
+
+
 def _fichier(valeur):
     try:
         return bool(valeur) and Path(_chemin(valeur)).is_file()
@@ -149,9 +157,15 @@ def commande(nom, lanceur=None, vision=None):
         # reserve sur le disque : le debut deja calcule (outils, consigne) et les conversations survivent a un
         # redemarrage (7 jours) ; les sessions d'une autre version ou d'un autre modele sont ignorees et vieillissent
         reserve = Path(_chemin(lanceur.get("ninfer_reserve")) or RESERVE_NINFER)
-        reserve.mkdir(parents=True, exist_ok=True)
+        try:   # dossier choisi dans les Reglages ; illisible ou relatif : celui d'Agent Local
+            if not reserve.is_absolute():
+                raise OSError
+            reserve.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            reserve = RESERVE_NINFER
+            reserve.mkdir(parents=True, exist_ok=True)
         arguments += ["--context-store", str(reserve),
-                      "--context-store-max-gib", str(int(lanceur.get("ninfer_reserve_go") or 20)),
+                      "--context-store-max-gib", str(_taille_reserve(lanceur.get("ninfer_reserve_go"))),
                       "--context-store-ttl-hours", "168", "--context-store-idle-seconds", "30",
                       "--context-store-restore-seconds", "20"]
         if vision:

@@ -9,7 +9,7 @@ et rend un resultat. Le programme garde la main :
   - inscription au registre des lecons (sorte 'outil'), retirable et remise ; ce que l'utilisateur a retire ne revient pas.
 L'outil ne lit ni n'ecrit RIEN lui-meme : un parametre "x-fichier": "lecture" est lu ici (barrieres des zones
 interdites et perimetre de l'outil fichiers) ; un parametre "x-fichier": "ecriture" designe un NOUVEAU fichier ecrit
-ici avec le resultat (outil classe « modifie » par le garde-fou 11 d'agent.py : accord de l'utilisateur, comme le terminal).
+ici avec le resultat (outil classe « modifie » par le garde-fou 13 d'agent.py : accord de l'utilisateur, comme le terminal).
 """
 import ast
 import json

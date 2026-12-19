@@ -341,7 +341,7 @@ _COMPRESS_VALEURS = {"-path": r".+", "-literalpath": r".+", "-destinationpath": 
 
 # Les programmes ou l'utilisateur regarde ou ecrit un document (reparation 8d, renforcement : l'agent avait arrete Calc de force
 # pour liberer le tableau ; la fiche dit de demander a l'utilisateur de le fermer). Leur arret force est refuse ; l'arret force
-# des autres programmes reste soumis a l'accord de l'utilisateur (garde-fou 19).
+# des autres programmes reste soumis a l'accord de l'utilisateur (garde-fous 6 et 10).
 _BUREAUTIQUE = re.compile(r"(?i)^(soffice(\.bin|\.exe|\.com)?|scalc|swriter|simpress|sdraw|smath|sbase|excel|winword|"
                           r"powerpnt|onenote|acrord32|acrobat)(\.exe)?$")
 _MOTIF_BUREAUTIQUE = ("arreter de force le programme ou l'utilisateur a peut-etre un document ouvert est refuse (il perdrait ce "
@@ -1163,7 +1163,7 @@ SORTES_REFUS = (
     ("document_ouvert", r"ouvert dans un programme|arreter de force"), ("configuration", r"interdit par la configuration"),
     ("filet", r"copie de securite"), ("fichier_factice", r"fichier vide ou factice"),   # 8v
 )
-# « Lecture seule » (27/11/2026) : quand l'utilisateur demande de ne rien ecrire, aucun fichier n'est
+# Garde-fou 14, « Lecture seule » (27/11/2026) : quand l'utilisateur demande de ne rien ecrire, aucun fichier n'est
 # enregistre pendant la mission, pas meme un bilan automatique. Garde-fou renforce, dans le code (texte sans accents).
 # « ecris bonjour sans enregistrer » ne veut pas dire lecture seule (accord de l'utilisateur du 29/11/2026, reparation 8d) :
 # « sans enregistrer / sauvegarder » seuls ne comptent plus ; « sans RIEN enregistrer » reste reconnu
@@ -3193,7 +3193,7 @@ class Agent:
             [s["texte"] for s in souvenirs if s.get("essentiel") and competences._simple(s["categorie"]) == "preferences"
              and len(apprentissage._mots(s["texte"]) & mots_demande) >= 2]
             + [s["texte"] for s, _, outils in self._regles if not outils]))
-        # outils forges proches de la demande (27/11/2026) ; mission sans l'utilisateur = pas de forge (garde-fou 11)
+        # outils forges proches de la demande (27/11/2026) ; mission sans l'utilisateur = pas de forge (garde-fou 13)
         self._outils_rappel, self._autonome = forge.rechercher(objectif), autonome
         # au plus UN exemple de mission reussie, seulement s'il ressemble vraiment (MISSION_EXEMPLES.md)
         disponibles = set(self.pupitre.outils) | _NOMS_INTERNES
@@ -5607,7 +5607,7 @@ class Agent:
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
                                      "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
                 return f"REFUS : {motif}"
-        # Garde-fou 11 (decision du 27/11/2026, MISSION_OUTILS.md) : les outils forges. Un outil qui ecrit un
+        # Garde-fou 13 (27/11/2026) : les outils forges. Un outil qui ecrit un
         # fichier est classe comme une commande du terminal qui modifie (accord de l'utilisateur, copie de securite, journal) ;
         # un outil de calcul pur est une lecture. Forger n'ecrit que dans le dossier des outils (comme une fiche), et
         # jamais pendant une mission sans l'utilisateur (tache planifiee, n8n). Le garde-fou 1 ci-dessous voit aussi les chemins
@@ -5802,7 +5802,7 @@ class Agent:
         if (cle == "terminal__mettre_a_la_corbeille" or corbeille) and infos["niveau"] == "demander" \
                 and self._reparable(arguments, corbeille=True):
             infos["niveau"], infos["motif"] = "auto", None
-        # Garde-fou 13 : le filet de securite (decision du 12/11/2026 ; « garde-fou 8 » avant le 12/12/2026). Un fichier de plus de 50 Mo n'est pas
+        # Garde-fou 8 : le filet de securite (12/11/2026). Un fichier de plus de 50 Mo n'est pas
         # copie avant modification : l'action demande donc l'accord de l'utilisateur, puisqu'elle ne pourra pas etre annulee.
         sauvegarder = not lecture and outil["serveur"] != "navigateur"
         # Pour verifier un fichier annonce en fin de mission (VERIFICATION_FICHIER) : etat des fichiers AVANT l'action ;

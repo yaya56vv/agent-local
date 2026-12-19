@@ -331,23 +331,64 @@ def oublier(id_souvenir):
     return ligne["texte"]
 
 
+# Tout ce que l'agent a appris, range dans le carnet par les modules de l'apprentissage : vide par « Mes donnees ».
+# Une table nee plus tard et oubliee ici garderait ce qu'elle a appris apres « Effacer tout » : a ajouter avec elle.
+APPRIS = ("socles", "souvenirs",          # le carnet et les liens entre souvenirs
+          "lecons",                       # « Ce que j'ai appris » (textes des souvenirs, des fiches, des choix)
+          "exemples",                     # missions reussies rappelees comme exemples
+          "terrains", "plan_fichiers",    # exploration du PC et plan des dossiers
+          "reve_notes", "reve_etat",      # notes et avancement du reve
+          "questions",                    # choix appris par la question unique
+          "usages", "biblio_paires",      # le bibliothecaire
+          "observations", "propositions",  # propositions d'amelioration
+          "accords_permanents",           # « Toujours pour ce geste »
+          "cycle_etat")                   # compteur du cycle de 5 missions
+# Les lecons qui citent un souvenir par son numero (cible) : effacees avec lui par « Mes donnees ».
+_LECONS_D_UN_SOUVENIR = ("fait", "oubli", "remplacement", "a_revoir", "choix", "lien")
+
+
+def _tables(c):
+    return {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
+def effacer_souvenir(id_souvenir):
+    """Rubrique « Mes donnees » : efface un souvenir pour de bon, et les lecons qui le citent (son texte n'y reste pas).
+    Les mecanismes internes (fusions) passent par oublier(), qui garde leurs lecons."""
+    texte = oublier(id_souvenir)
+    if texte is not None:
+        with connexion() as c:
+            if "lecons" in _tables(c):
+                marques = ",".join("?" * len(_LECONS_D_UN_SOUVENIR))
+                c.execute(f"DELETE FROM lecons WHERE (sorte IN ({marques}) AND cible=?) "
+                          "OR json_extract(detail, '$.ancien_id')=?",
+                          (*_LECONS_D_UN_SOUVENIR, str(id_souvenir), int(id_souvenir)))
+    return texte
+
+
 def oublier_tout():
-    """Rubrique « Mes donnees » des Reglages : vide tout le carnet (apres confirmation dans la fenetre).
-    PUB2 : les liens entre souvenirs (socles) partent avec eux ; les autres tables de ce qui a ete appris sont a
-    ajouter avec la rubrique (seance 5)."""
+    """Rubrique « Mes donnees » des Reglages : efface tout ce que l'agent a appris (APPRIS), apres confirmation dans la
+    fenetre. Les fiches de competence et les outils forges ont leurs propres volets ; les reglages ne bougent pas."""
     with connexion() as c:
+        presentes = _tables(c)
         n = c.execute("SELECT COUNT(*) FROM souvenirs").fetchone()[0]
-        c.execute("DELETE FROM socles")
-        c.execute("DELETE FROM souvenirs")
+        for table in APPRIS:
+            if table in presentes:
+                c.execute(f"DELETE FROM {table}")
     return n
 
 
 def vider_conversations():
-    """Rubrique « Mes donnees » des Reglages : efface l'historique des conversations (apres confirmation)."""
+    """Rubrique « Mes donnees » des Reglages : efface l'historique des conversations, les artefacts qu'elles ont
+    produits et les missions finies de la file (apres confirmation). Une mission en file ou en cours reste."""
     with connexion() as c:
+        presentes = _tables(c)
         n = c.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
         c.execute("DELETE FROM messages")
         c.execute("DELETE FROM conversations")
+        if "artefacts" in presentes:
+            c.execute("DELETE FROM artefacts")
+        if "file_missions" in presentes:
+            c.execute("DELETE FROM file_missions WHERE etat IN ('terminee', 'annulee', 'erreur')")
     return n
 
 
