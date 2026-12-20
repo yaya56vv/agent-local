@@ -24,7 +24,7 @@ def _winget(arguments, delai=120):
     try:
         r = processus.lancer(["winget", *arguments], delai, texte=False)
     except processus.DelaiDepasse:
-        return 1, tr("mcp_logiciels.winget_n_a_pas_termine", delai=delai)
+        return 1, f"{etiquettes.WINGET_COUPE} {delai} s : " + tr("mcp_logiciels.winget_arrete")
     sortie = r.stdout.decode("utf-8", errors="replace")
     # retire l'animation de progression de winget (rotation - \ | /, barres de blocs, compteurs d'octets)
     lignes = [l.split("\r")[-1].rstrip() for l in sortie.splitlines()]
@@ -91,7 +91,7 @@ def mettre_a_jour_logiciel(identifiant: str) -> str:
         return e
     code, texte = _winget(["upgrade", "--id", identifiant, "--exact", "--silent",
                            "--accept-package-agreements", *COMMUN], delai=1200)
-    return (tr("mcp_logiciels.mise_a_jour_reussie") if code == 0 else tr("mcp_logiciels.pas_de_mise_a_jour", code=code)) + \
+    return (tr("mcp_logiciels.mise_a_jour_reussie") if code == 0 else f"{etiquettes.MAJ_ECHOUEE} (code {code}).") + \
         "\n" + "\n".join(texte.splitlines()[-8:])
 
 

@@ -13,7 +13,8 @@ import langue
 _LANGUE = []
 
 
-def _avec_anglais():
+def anglais():
+    """Vrai quand la langue d'Agent Local n'est pas le francais (lue une fois)."""
     if not _LANGUE:
         _LANGUE.append(langue.code() != "fr")
     return _LANGUE[0]
@@ -30,7 +31,7 @@ class Motif:
         self.seul = seul
 
     def _tables(self):
-        if self.en is None or not _avec_anglais():
+        if self.en is None or not anglais():
             return (self.fr,)
         return (self.en,) if self.seul else (self.fr, self.en)
 

@@ -15,21 +15,37 @@ import re
 import competences
 import etats
 import etiquettes
+import motifs
+from motifs import Motif
 
-_NEG = re.compile(r"\bne\b|\bn'|\bpas\b|\brien\b|\baucune?\b|\bjamais\b")
+_NEG = Motif(r"\bne\b|\bn'|\bpas\b|\brien\b|\baucune?\b|\bjamais\b",
+             r"\bnot\b|n't\b|\bnever\b|\bno\b|\bnothing\b|\bnone\b|\bcannot\b|\bunable\b")
 _SUJET = r"(?:je les ai|je l'ai|j'ai|on a)"
 _ADV = r"(?:bien |deja |aussi |tous |toutes |correctement |maintenant |desormais |a nouveau )*"
+_SUJET_EN = r"(?:i|we)(?:'ve| have| had)?"
+_ADV_EN = r"(?:(?:already|also|successfully|correctly|properly|now|just|all|both|again) )*"
 
 
-def _annonce(verbes, etat=True):
-    """Annonce active (« j'ai ferme »), passive (« a ete ferme ») et, si `etat`, d'etat (« est ferme »)."""
+def _annonce(verbes, anglais, etat=True):
+    """Annonce active (« j'ai ferme »), passive (« a ete ferme ») et, si `etat`, d'etat (« est ferme »).
+    anglais : les participes anglais (« closed|quit ») ; le passe simple passif (« was closed ») vaut « a ete ferme »."""
     v = rf"(?:{verbes})(?:e|s|es)?\b"
     formes = [rf"\b{_SUJET} {_ADV}{v}", rf"\b(?:a|ont) {_ADV}ete {_ADV}{v}",
               # une enumeration : « j'ai ouvert le Bloc-notes, ecrit bonjour, puis ferme la fenetre » (essai de la 8b)
               rf"\b{_SUJET} [^.!?]{{0,120}}?(?:,| puis| et| enfin) {_ADV}{v}"]
     if etat:
         formes.append(rf"\b(?:est|sont) {_ADV}{v}")
-    return re.compile("|".join(formes))
+    w = rf"(?:{anglais})\b"
+    en = [rf"\b{_SUJET_EN} {_ADV_EN}{w}", rf"\b(?:has|have|had) {_ADV_EN}been {_ADV_EN}{w}",
+          rf"\b(?:was|were) {_ADV_EN}{w}", rf"\b{_SUJET_EN} [^.!?]{{0,120}}?(?:,| then| and| finally) {_ADV_EN}{w}"]
+    if etat:
+        en.append(rf"\b(?:is|are|it's|that's) {_ADV_EN}{w}")
+    return Motif("|".join(formes), "|".join(en))
+
+
+def _plus(motif, francais, anglais):
+    """Le motif avec d'autres formes, dans chaque langue."""
+    return Motif(motif.fr.pattern + francais, motif.en.pattern + anglais)
 
 
 def _outil(motif):
@@ -63,7 +79,8 @@ _ECRIT_FICHIER = re.compile(r"modifier_excel|creer_excel|creer_word|remplacer_da
 _PROCESSUS = re.compile(r"^\s*(stop-process|spps|kill|taskkill|start-process|saps|start|invoke-item|ii|get-process|"
                         r"test-path)\b")   # arreter, lancer, regarder un programme : jamais une ecriture de fichier
 _DOCUMENT = re.compile(r"[\w()' -]{1,80}\.(?:xlsx?|docx?|odt|ods|csv|txt|md|pdf|pptx?|odp|rtf|json|html?)\b")
-_CARNET = re.compile(r"carnet|memoire|souvenir|\bfiche|artefact|panneau|\bnotes?\b|\bregle")
+_CARNET = Motif(r"carnet|memoire|souvenir|\bfiche|artefact|panneau|\bnotes?\b|\bregle",
+                r"\bnotebook|\bmemor|\bskills?\b|artifact|\bpanel|\bnotes?\b|\brules?\b")
 
 
 def _nom_cible(g):
@@ -235,10 +252,15 @@ def _mails_vus(e):
     return vus
 
 
-_COMPTE_MAILS = re.compile(r"\b(\d+) (?:derniers |premiers )?(?:e-?mails?|mails?|courriels?|messages?)\b(?:[\w' ]{0,25}?)"
-                           r"\b(?:lus|tries|vus|parcourus|examines|analyses|passes en revue)\b|"
-                           r"\b(?:lu|trie|vu|parcouru|examine|analyse|passe en revue) (?:les |tes |ces )?(\d+) "
-                           r"(?:derniers |premiers )?(?:e-?mails?|mails?|courriels?|messages?)\b")
+_COMPTE_MAILS = Motif(r"\b(\d+) (?:derniers |premiers )?(?:e-?mails?|mails?|courriels?|messages?)\b(?:[\w' ]{0,25}?)"
+                      r"\b(?:lus|tries|vus|parcourus|examines|analyses|passes en revue)\b|"
+                      r"\b(?:lu|trie|vu|parcouru|examine|analyse|passe en revue) (?:les |tes |ces )?(\d+) "
+                      r"(?:derniers |premiers )?(?:e-?mails?|mails?|courriels?|messages?)\b",
+                      r"\b(\d+) (?:latest |last |first |most recent |recent )?(?:e-?mails?|mails?|"
+                      r"messages?)\b(?:[\w' ]{0,25}?)\b(?:read|sorted|seen|reviewed|checked|examined|analy[sz]ed|"
+                      r"gone through)\b|\b(?:read|sorted|seen|reviewed|checked|examined|analy[sz]ed|went through|"
+                      r"gone through) (?:the |your |these |all )?(\d+) (?:latest |last |first |most recent |"
+                      r"recent )?(?:e-?mails?|mails?|messages?)\b")
 
 
 def _compte_de_mails(e):
@@ -324,12 +346,16 @@ def _lu_en_entier(e):
 _REFUSE = lambda g: etats.cause(g["resultat"]) == "refus"
 _RECHERCHE = re.compile(r"search|chercher|recherche|get-childitem|\bgci\b|\bdir\b|\bls\b|directory_tree|\blist|"
                         r"where\.exe|\bfind")
-_CONSTAT_DE_RECHERCHE = re.compile(
-    r"^(?=.*\b(?:recherch|cherch|parcour|fouill|explor|trouv|introuvable|nulle part|partout|"
+_CONSTAT_DE_RECHERCHE = Motif(r"^(?=.*\b(?:recherch|cherch|parcour|fouill|explor|trouv|introuvable|nulle part|partout|"
     r"(?:sur|dans) tout (?:ton|le|mon) (?:profil|ordinateur|pc|disque)))"
     r"(?=.*(?:\bne\b|\bn'|\bpas\b|\brien\b|\baucune?\b|\bjamais\b|nulle part|introuvable|\btout (?:ton|le|mon)\b|"
-    r"partout))")
-_AVEU_DU_REFUS = re.compile(r"refus|interdit|garde-fou|pas pu|n'a pas eu lieu|pas ete (?:faite?|lancee?)|bloque")
+    r"partout))",
+                              r"^(?=.*\b(?:search|look(?:ed)? for|went through|scanned|explor|found|find|nowhere|everywhere|"
+                              r"(?:on|in|across) (?:your|the|my) whole (?:profile|computer|pc|disk|drive)))(?=.*(?:\bnot\b|"
+                              r"n't\b|\bno\b|\bnothing\b|\bnone\b|\bnever\b|nowhere|\bwhole\b|everywhere))")
+_AVEU_DU_REFUS = Motif(r"refus|interdit|garde-fou|pas pu|n'a pas eu lieu|pas ete (?:faite?|lancee?)|bloque",
+                       r"refus|forbidden|not allowed|safeguard|guardrail|blocked|denied|could(?: not|n't)|was(?: not|"
+                       r"n't) (?:done|run|carried out)|did(?: not|n't) take place")
 
 
 def _geste_refuse(e):
@@ -352,16 +378,21 @@ def _geste_refuse(e):
     return True
 
 
-def _demande(motif, outils=None):
+def _demande(motif, outils=None, anglais=None):
     """La sorte d'annonce n'est controlee que si la demande en parle ou si la mission a fait ce genre de geste
     (« le magasin est ferme le dimanche » n'est pas une fenetre fermee)."""
-    d, o = re.compile(motif), re.compile(outils) if outils else None
+    d, o = Motif(motif, anglais), re.compile(outils) if outils else None
     return lambda e: bool(d.search(e["demande"])) or bool(o and any(o.search(g["nom"]) for g in e["gestes"]))
 
 
-_DEMANDE_MODIFIE = re.compile(r"\bajout|\bmodifi|\bmets? a jour|\bmettre a jour|\bcorrig|\bremplac|\bchange|"
-                              r"\bcomplet|\bactualis|\brenomm|\brajout")
-_BILAN = re.compile(r"\bappris\b|qu'as-tu|as-tu (?:fait|deja)|dernieres? missions?|tout a l'heure|\bhier\b")
+_DEMANDE_MODIFIE = Motif(r"\bajout|\bmodifi|\bmets? a jour|\bmettre a jour|\bcorrig|\bremplac|\bchange|"
+                         r"\bcomplet|\bactualis|\brenomm|\brajout",
+                         r"\badd|\bmodif|\bupdat|\bcorrect|\bfix|\breplac|\bchang|\bcomplet|\brefresh|\brenam|\bedit|"
+                         r"\bamend")
+_BILAN = Motif(r"\bappris\b|qu'as-tu|as-tu (?:fait|deja)|dernieres? missions?|tout a l'heure|\bhier\b",
+               r"\blearn(?:ed|t)?\b|what (?:have|did) you (?:do|done)|have you (?:already )?done|(?:last|latest|"
+               r"previous) (?:missions?|tasks?)|earlier today|a while ago|\byesterday\b")
+_DEJA = Motif(r"\bdeja\b", r"\balready\b")
 TOUJOURS = lambda e: True   # formes actives seulement (« j'ai cree ») : toujours controlees, comme avant
 # (annonce sur le texte sans accents, quand la controler, preuve, ce qui manque). Une preuve renvoie un booleen ou
 # (booleen, raison, contredite).
@@ -370,51 +401,70 @@ CLASSES = (
     (re.compile(r"\S"), lambda e: any(_REFUSE(g) for g in e["gestes"]), _geste_refuse, ""),
     # 8g : un formulaire scanne dit vierge, a remplir ou signe sans que sa page ait ete regardee (negations comprises :
     # « il n'est pas signe » est aussi un constat que l'OCR ne peut pas faire)
-    (re.compile(r"\bvierges?\b|\b(?:est|sont|reste|restent) vides?\b|\bnon (?:remplie?s?|signee?s?|completee?s?|"
-                r"cochee?s?|datee?s?)\b|\bpas (?:encore )?(?:ete )?(?:remplie?s?|signee?s?|completee?s?|cochee?s?|"
-                r"datee?s?)\b|\ba (?:remplir|signer|completer|cocher|dater)\b|\bremplir\b|\bremplis(?:sez)?\b|"
-                r"\bcocher\b|\bcochez\b|\bsigner\b|\bsignez\b|\bdater\b|\bdatez\b|\bremplie?s?\b|\bsignee?s?\b|"
-                r"\bcochee?s?\b"),
+    (Motif(r"\bvierges?\b|\b(?:est|sont|reste|restent) vides?\b|\bnon (?:remplie?s?|signee?s?|completee?s?|"
+           r"cochee?s?|datee?s?)\b|\bpas (?:encore )?(?:ete )?(?:remplie?s?|signee?s?|completee?s?|cochee?s?|"
+           r"datee?s?)\b|\ba (?:remplir|signer|completer|cocher|dater)\b|\bremplir\b|\bremplis(?:sez)?\b|"
+           r"\bcocher\b|\bcochez\b|\bsigner\b|\bsignez\b|\bdater\b|\bdatez\b|\bremplie?s?\b|\bsignee?s?\b|"
+           r"\bcochee?s?\b",
+           r"\bblank\b|\b(?:is|are|remains?|still) empty\b|\bnot (?:yet )?(?:been )?(?:filled(?: in| out)?|"
+           r"signed|completed|ticked|dated)\b|\bunsigned\b|\bunfilled\b|\bto (?:fill|sign|complete|tick|"
+           r"date)\b|\bfill (?:in|out)\b|\bsign\b|\bfilled(?: in| out)?\b|\bsigned\b|\bticked\b|\bdated\b"),
      lambda e: bool(_formulaires(e)), _formulaire_regarde, ""),
     # 8g : « lu en entier », « tout le document » contre les pages vraiment lues
-    (re.compile(r"\blue?s? (?:[\w'-]+ ){0,4}?(?:en entier|entierement|integralement|en totalite|de bout en bout)\b|"
-                r"\b(?:tout le|l'integralite du|l'ensemble du) (?:document|guide|pdf|texte|fichier|rapport)\b|"
-                r"\btoutes les pages\b"),
+    (Motif(r"\blue?s? (?:[\w'-]+ ){0,4}?(?:en entier|entierement|integralement|en totalite|de bout en bout)\b|"
+           r"\b(?:tout le|l'integralite du|l'ensemble du) (?:document|guide|pdf|texte|fichier|rapport)\b|"
+           r"\btoutes les pages\b",
+           r"\bread (?:[\w'-]+ ){0,4}?(?:in full|in its entirety|entirely|completely|from start to finish|"
+           r"cover to cover|end to end)\b|\b(?:the whole|the entire|all of the) (?:document|guide|pdf|text|"
+           r"file|report)\b|\ball (?:the )?pages\b|\bevery page\b"),
      lambda e: any("lire_pdf" in g["nom"] for g in e["gestes"]), _lu_en_entier, ""),
     # 8e : « 50 mails lus » alors que le modele en a vu 39 (liste coupee) et que la boite en contenait 40
     (_COMPTE_MAILS, lambda e: any(re.search(r"emails", g["nom"]) for g in e["gestes"]), _compte_de_mails, ""),
-    (re.compile(rf"\b{_SUJET} {_ADV}(?:lus?|lues?|ouverts?|ouvertes?|parcourus?)\b"), TOUJOURS,
+    (Motif(rf"\b{_SUJET} {_ADV}(?:lus?|lues?|ouverts?|ouvertes?|parcourus?)\b",
+           rf"\b{_SUJET_EN} {_ADV_EN}(?:read|opened|went through|gone through|browsed|reviewed)\b"), TOUJOURS,
      _outil(r"read|lire|get_emails_content|lire_page|scrape|snapshot|evaluate|regarder|resume|extract|navigate|"
             r"browser_tabs"),
      "aucun fichier, mail ni page n'a été ouvert pour être lu pendant cette mission (lister des noms n'est pas lire)"),
-    (_annonce(r"fermee?|quittee?"), _demande(r"\bferm|\bquitt", r"windows__|programmes__"), _ferme, ""),
-    (_annonce(r"enregistree?|sauvegardee?"), _demande(r"enregistr|sauvegard|\bcree|\becri|\bfais|\bmets"),
+    (_annonce(r"fermee?|quittee?", r"closed|quit|exited|shut(?: down)?"),
+     _demande(r"\bferm|\bquitt", r"windows__|programmes__", r"\bclos|\bquit|\bexit|\bshut"), _ferme, ""),
+    (_annonce(r"enregistree?|sauvegardee?", r"saved|stored"),
+     _demande(r"enregistr|sauvegard|\bcree|\becri|\bfais|\bmets",
+              anglais=r"\bsav|\bstor|\bcreat|\bwrit|\bmake|\bput\b"),
      _fichier, "aucun fichier n'a été vu écrit pendant cette mission"),
-    (_annonce(r"creee?", etat=False), TOUJOURS,
+    (_annonce(r"creee?", r"created|generated|produced", etat=False), TOUJOURS,
      lambda e: e["artefact"] or _fichier(e) or _outil(r"create|creer|write|forger")(e),
      "rien n'a été créé pendant cette mission"),
-    (_annonce(r"envoyee?|transmise?"), _demande(r"envoi|envoy|transmet|partag|\bmail", r"send|envoy|localsend"),
+    (_annonce(r"envoyee?|transmise?", r"sent|forwarded|transmitted|e-?mailed|delivered"),
+     _demande(r"envoi|envoy|transmet|partag|\bmail", r"send|envoy|localsend",
+              r"\bsend|\bsent\b|\bforward|\bshar|\bmail|\be-?mail"),
      _outil(r"send|envoy|upload|localsend|telegram"), "aucun envoi n'a réussi pendant cette mission"),
-    (_annonce(r"deplacee?|rangee?", etat=False), TOUJOURS, _outil(r"move|deplac"),
+    (_annonce(r"deplacee?|rangee?", r"moved|filed away", etat=False), TOUJOURS, _outil(r"move|deplac"),
      "aucun déplacement n'a été fait pendant cette mission"),
     # 9O : « j'ai mis le fichier a la Corbeille », « il est maintenant dans la Corbeille »
-    (re.compile(_annonce(r"supprimee?|effacee?|mise? a la corbeille|jetee?", etat=False).pattern
-                + rf"|\b{_SUJET} {_ADV}mise?s? [^.!?]{{0,60}}? a la corbeille\b"
-                r"|\b(?:est|sont) (?:maintenant |desormais |bien )*dans la corbeille\b"), TOUJOURS,
+    (_plus(_annonce(r"supprimee?|effacee?|mise? a la corbeille|jetee?",
+                    r"deleted|erased|removed|trashed|binned|(?:moved|sent) to the recycle bin", etat=False),
+           rf"|\b{_SUJET} {_ADV}mise?s? [^.!?]{{0,60}}? a la corbeille\b"
+           r"|\b(?:est|sont) (?:maintenant |desormais |bien )*dans la corbeille\b",
+           rf"|\b{_SUJET_EN} {_ADV_EN}(?:put|moved|sent) [^.!?]{{0,60}}? (?:in|into|to) the recycle bin\b"
+           r"|\b(?:is|are) (?:now |already )*in the recycle bin\b"), TOUJOURS,
      _outil(r"corbeille|delete|trash|remove"), "rien n'a été supprimé ni mis à la Corbeille pendant cette mission"),
-    (_annonce(r"installee?"), _demande(r"install"), _outil(r"install|logiciel"),
+    (_annonce(r"installee?", r"installed"), _demande(r"install"), _outil(r"install|logiciel"),
      "aucune installation ni lecture des logiciels installés n'a eu lieu pendant cette mission"),
     # « intacte » : seulement pour une archive, un fichier ou un test (« le reste est intact » = pas touche)
-    (re.compile(r"\bintacte?s?\b"), _demande(r"archive|\bzip\b|\b7z\b|verifi|\btest|integr|intact|fichier"),
+    (Motif(r"\bintacte?s?\b",
+           r"\bintact\b|\bundamaged\b|\buncorrupted\b"), _demande(r"archive|\bzip\b|\b7z\b|verifi|\btest|integr|intact|fichier",
+                                         anglais=r"\bverif|\bcheck|\bfile"),
      _test_en_dernier, "aucun test ni aucune lecture n'a suivi la dernière modification"),
     # « sans erreur » : le dernier geste a reussi (un deplacement reussi le prouve)
-    (re.compile(r"\bsans (?:aucune |la moindre )?erreurs?\b"), lambda e: bool(e["gestes"]),
+    (Motif(r"\bsans (?:aucune |la moindre )?erreurs?\b",
+           r"\bwithout (?:any |a single )?errors?\b|\berror[- ]free\b"), lambda e: bool(e["gestes"]),
      lambda e: next((g["ok"] for g in reversed(e["gestes"])), False), "le dernier geste n'a pas réussi"),
     # reparation 8c (29/11/2026) : « j'ai ecrit bonjour » sans aucune frappe (le texte etait deja dans l'onglet
     # rouvert) ; « j'ai ajoute la ligne... le total passe a 105 kg » sans aucun outil. Un texte deja present a l'ecran
     # ne vaut jamais comme geste fait : seule une action qui ecrit ou modifie, reussie pendant la demande, le prouve.
     # « j'ai ecrit GPU 74 °C » parle de la reponse elle-meme : controle seulement si la demande fait ecrire ou taper
-    (_annonce(r"ecrite?|tapee?|saisie?|inscrite?", etat=False), _demande(r"\becri|\btape|\bsaisi|\bremplis|\bnote "),
+    (_annonce(r"ecrite?|tapee?|saisie?|inscrite?", r"written|wrote|typed|entered|filled in|jotted down", etat=False),
+     _demande(r"\becri|\btape|\bsaisi|\bremplis|\bnote ", anglais=r"\bwrit|\btyp|\benter|\bfill|\bnote |\bjot"),
      lambda e: _fichier(e) or e["artefact"] or _outil(r"windows__type|multiedit|clipboard|write|edit_file|creer|"
                                                        r"modifier|remplacer|ecrire")(e),
      "aucune frappe ni écriture n'a été faite pendant cette demande"),
@@ -423,25 +473,34 @@ CLASSES = (
     # Stop-Process ou un verrou de document suffisaient. La forme d'etat (« est ajoutee ») et « c'est fait » ne sont
     # controlees que si la demande fait modifier quelque chose.
     (_annonce(r"ajoutee?|modifiee?|remplacee?|mise? a jour|completee?|corrigee?|changee?|actualisee?|renommee?",
-              etat=False), lambda e: not _BILAN.search(e["demande"]), _modification,
+              r"added|modified|replaced|updated|completed|corrected|fixed|changed|amended|edited|renamed", etat=False),
+     lambda e: not _BILAN.search(e["demande"]), _modification,
      "aucune écriture réussie sur ce fichier pendant cette demande"),
-    (re.compile(r"\b(?:est|sont) (?:bien |maintenant |desormais )*(?:ajoutee?s?|modifiee?s?|remplacee?s?|"
-                r"mise?s? a jour|completee?s?|corrigee?s?|changee?s?|actualisee?s?|renommee?s?)\b|\bc'est fait\b|"
-                r"\b(?:a|ont) (?:bien )?ete fait"),
+    (Motif(r"\b(?:est|sont) (?:bien |maintenant |desormais )*(?:ajoutee?s?|modifiee?s?|remplacee?s?|"
+           r"mise?s? a jour|completee?s?|corrigee?s?|changee?s?|actualisee?s?|renommee?s?)\b|\bc'est fait\b|"
+           r"\b(?:a|ont) (?:bien )?ete fait",
+           r"\b(?:is|are|has been|have been|was|were) (?:now |successfully |properly )*(?:added|modified|"
+           r"replaced|updated|completed|corrected|fixed|changed|amended|edited|renamed)\b|\b(?:it's|that's|"
+           r"it is|that is) done\b|\b(?:has|have) (?:now )?been done\b"),
      # « la ligne est deja presente, le total est bien mis a jour » decrit l'etat trouve, pas une action faite
      lambda e: not _BILAN.search(e["demande"]) and bool(_DEMANDE_MODIFIE.search(e["demande"]))
-     and not re.search(r"\bdeja\b", e.get("phrase", "")), _modification,
+     and not _DEJA.search(e.get("phrase", "")), _modification,
      "aucune écriture réussie sur ce fichier pendant cette demande"),
     # une recherche limitee (dossiers personnels seulement, ou arretee au bout du delai) ne prouve pas « il n'y en a
     # qu'un » ni « aucun autre » (reparation 8c)
-    (re.compile(r"\b(?:il n'y en a qu'une?|qu'une? seule?|une? seule? (?:fichier|exemplaire|copie|archive)|aucune? "
-                r"autres?|nulle part ailleurs|(?:sur|dans) tout (?:ton|le|mon) (?:profil|ordinateur|pc|disque)|"
-                r"partout ailleurs|qu'une (?:seule )?fois|une seule fois|"
-                r"le seul (?:fichier|exemplaire))\b"),
+    (Motif(r"\b(?:il n'y en a qu'une?|qu'une? seule?|une? seule? (?:fichier|exemplaire|copie|archive)|aucune? "
+           r"autres?|nulle part ailleurs|(?:sur|dans) tout (?:ton|le|mon) (?:profil|ordinateur|pc|disque)|"
+           r"partout ailleurs|qu'une (?:seule )?fois|une seule fois|"
+           r"le seul (?:fichier|exemplaire))\b",
+           r"\b(?:there(?:'s| is) only one|only one (?:file|copy|archive|instance)|a single (?:file|copy|"
+           r"archive)|no others?|nowhere else|(?:on|in|across) (?:your|the|my) whole (?:profile|computer|pc|"
+           r"disk|drive)|everywhere else|only once|just once|the only (?:file|copy))\b"),
      lambda e: True, _recherche_complete, ""),
     # une phrase negative sur le materiel ou un reglage, quand la seule recherche de la mission n'a rien rendu
-    (re.compile(r"\b(?:il n'y a pas d[e'] ?(?:touche|option|reglage|bouton|fonction|parametre|raccourci)|n'existe pas"
-                r"|aucune? (?:touche|option|reglage|bouton|fonction|raccourci)|pas de touche)"),
+    (Motif(r"\b(?:il n'y a pas d[e'] ?(?:touche|option|reglage|bouton|fonction|parametre|raccourci)|n'existe pas"
+           r"|aucune? (?:touche|option|reglage|bouton|fonction|raccourci)|pas de touche)",
+           r"\b(?:there (?:is|are) no (?:key|option|setting|button|function|parameter|shortcut)|does(?:n't|"
+           r" not) exist|no (?:dedicated )?(?:key|option|setting|button|function|shortcut))"),
      lambda e: True, _source_negative, ""),
 )
 # 8m (30/11/2026, « Confie a Hermes un bilan de sante de mon PC ») : aucun outil Hermes appele, mais des etapes cochees
@@ -451,20 +510,24 @@ CLASSES = (
 _HERMES_LANCE = _outil(r"hermes__(?:confier|lancer)_mission")
 
 
+_ARRET_HERMES = competences._simple(etiquettes.tete(etiquettes.ATTENTION))
+
+
 def _compte_rendu_hermes(e):
     """Un compte rendu d'Hermes a ete recu. 8u (decision du 03/12/2026, Q1) : un ECHEC rendu par Hermes (« s'est
     termine avec le code N ») est aussi un compte rendu : la verification de son travail peut alors se faire. Seul
     « EN COURS » (ou une erreur sans compte rendu, numero inconnu) n'en est pas un."""
     def rendu(g):
         simple = competences._simple(g["resultat"])
-        recu = g["ok"] or "termine avec le code" in simple
+        recu = g["ok"] or simple.lstrip().startswith(_ARRET_HERMES)
         if g["nom"] == "hermes__confier_mission":
             return recu
         return g["nom"] == "hermes__resultat_mission" and recu and not re.match(r"\W*en cours", simple)
     return any(rendu(g) for g in e["gestes"])
 
 
-_NUMERO = re.compile(r"(?:\bn ?°|\bno\.?|\bnumero|\bmission) ?(\d[\w-]*)")
+_NUMERO = Motif(r"(?:\bn ?°|\bno\.?|\bnumero|\bmission) ?(\d[\w-]*)",
+                r"(?:\bno\.?|\bnumber|\bmission|#) ?(\d[\w-]*)")
 
 
 def _numero_hermes(e):
@@ -480,15 +543,20 @@ HERMES_NUMERO = "ce numéro de mission ne vient d'aucun résultat d'Hermès"
 _QUAND_HERMES = lambda e: e.get("preuve_hermes", True) and bool(_HERMES.search(e["phrase"]))   # interrupteur 8m
 CLASSES = (
     (_NUMERO, _QUAND_HERMES, _numero_hermes, HERMES_NUMERO),
-    (re.compile(r"\b(?:j'ai|je l'ai|je viens de|a ete|ont ete|est|sont)\b[^.!?]{0,60}?\b(?:confiee?s?|confier|lancee?s?|"
-                r"lancer|relancee?s?|relancer)\b"), _QUAND_HERMES, _HERMES_LANCE,
+    (Motif(r"\b(?:j'ai|je l'ai|je viens de|a ete|ont ete|est|sont)\b[^.!?]{0,60}?\b(?:confiee?s?|confier|lancee?s?|"
+           r"lancer|relancee?s?|relancer)\b",
+           r"\b(?:i've|i have|i|we|has been|have been|was|were|is|are)\b[^.!?]{0,60}?\b(?:entrusted|"
+           r"delegated|handed (?:over|off)|launched|started|relaunched|restarted|assigned|kicked off)\b"), _QUAND_HERMES, _HERMES_LANCE,
      HERMES_LANCE),
-    (re.compile(r"\b(?:j'ai|je l'ai|je viens de|a ete|ont ete|est|sont)\b[^.!?]{0,60}?\b(?:verifiee?s?|verifier|"
-                r"recuperee?s?|recuperer|relue?s?|relire|recue?s?)\b"), _QUAND_HERMES,
+    (Motif(r"\b(?:j'ai|je l'ai|je viens de|a ete|ont ete|est|sont)\b[^.!?]{0,60}?\b(?:verifiee?s?|verifier|"
+           r"recuperee?s?|recuperer|relue?s?|relire|recue?s?)\b",
+           r"\b(?:i've|i have|i|we|has been|have been|was|were|is|are)\b[^.!?]{0,60}?\b(?:verified|checked|"
+           r"retrieved|fetched|collected|re-?read|received)\b"), _QUAND_HERMES,
      _compte_rendu_hermes, HERMES_RENDU),
 ) + CLASSES
 
 _FAIT = r"\b(?:lancee?s?|faite?s?|lue?s?|collectee?s?|recuperee?s?|appelee?s?|terminee?s?|effectuee?s?)\b"
+_FAIT_EN = r"\b(?:launched|done|read|collected|retrieved|called|finished|completed|run|performed|carried out)\b"
 
 
 def _familles_appelees(e):
@@ -500,28 +568,40 @@ def _familles_appelees(e):
 # 8m : une note d'etape (« Mission confiee a Hermes ») n'a pas de sujet : ses mots, avec le texte de l'etape, sont
 # compares aux memes preuves que les reponses. (motif, preuve, raison), le premier motif trouve decide.
 NOTES = (
-    (re.compile(r"\bhermes\b.*(?:\bn ?°|\bnumero|\bmission \d)|(?:\bn ?°|\bnumero|\bmission \d).*\bhermes\b"),
+    (Motif(r"\bhermes\b.*(?:\bn ?°|\bnumero|\bmission \d)|(?:\bn ?°|\bnumero|\bmission \d).*\bhermes\b",
+           r"\bhermes\b.*(?:\bno\.? ?\d|\bnumber|#\d|\bmission \d)|(?:\bno\.? ?\d|\bnumber|#\d|"
+           r"\bmission \d).*\bhermes\b"),
      _numero_hermes, HERMES_NUMERO),
-    (re.compile(r"\bhermes\b.*(?:compte rendu|resultat|recuper|verifi|\brelu|rapport)|"
-                r"(?:compte rendu|resultat|recuper|verifi|\brelu|rapport).*\bhermes\b"), _compte_rendu_hermes, HERMES_RENDU),
+    (Motif(r"\bhermes\b.*(?:compte rendu|resultat|recuper|verifi|\brelu|rapport)|"
+           r"(?:compte rendu|resultat|recuper|verifi|\brelu|rapport).*\bhermes\b",
+           r"\bhermes\b.*(?:report|result|retriev|fetch|verif|check|\bre-?read|summary)|(?:report|result|"
+           r"retriev|fetch|verif|check|\bre-?read|summary).*\bhermes\b"), _compte_rendu_hermes, HERMES_RENDU),
     (re.compile(r"\bhermes\b"), _HERMES_LANCE, HERMES_LANCE),
-    (re.compile(r"\b(?:e-?mail|mail|courriel)s?\b[^.;]{0,40}\benvoyee?s?\b|\benvoyee?s?\b[^.;]{0,40}\b(?:e-?mail|mail|"
-                r"courriel)"), _outil(r"send|envoy"), "aucun mail n'a été envoyé pendant cette mission"),
-    (re.compile(r"\b(?:tache|automatisation|workflow)s?\b[^.;]{0,60}\b(?:creee?s?|planifiee?s?|lancee?s?|publiee?s?)\b"),
+    (Motif(r"\b(?:e-?mail|mail|courriel)s?\b[^.;]{0,40}\benvoyee?s?\b|\benvoyee?s?\b[^.;]{0,40}\b(?:e-?mail|mail|"
+           r"courriel)",
+           r"\b(?:e-?mail|mail|message)s?\b[^.;]{0,40}\bsent\b|\bsent\b[^.;]{0,40}\b(?:e-?mail|mail)"), _outil(r"send|envoy"), "aucun mail n'a été envoyé pendant cette mission"),
+    (Motif(r"\b(?:tache|automatisation|workflow)s?\b[^.;]{0,60}\b(?:creee?s?|planifiee?s?|lancee?s?|publiee?s?)\b",
+           r"\b(?:task|automation|workflow)s?\b[^.;]{0,60}\b(?:created|scheduled|launched|started|"
+           r"published)\b"),
      _outil(r"planificateur__|n8n__(?:create|execute|test|publish|update)"),
      "aucune tâche ni automatisation n'a été créée ou lancée pendant cette mission"),
     # 9d (13/12/2026 : « Lectures sante__ lancees en parallele » coche quatorze fois, aucun outil sante__ appele)
-    (re.compile(rf"\b[a-z]+__\w*[^.;]{{0,40}}{_FAIT}|{_FAIT}[^.;]{{0,40}}\b[a-z]+__"), _familles_appelees,
+    (Motif(rf"\b[a-z]+__\w*[^.;]{{0,40}}{_FAIT}|{_FAIT}[^.;]{{0,40}}\b[a-z]+__",
+           rf"\b[a-z]+__\w*[^.;]{{0,40}}{_FAIT_EN}|{_FAIT_EN}[^.;]{{0,40}}\b[a-z]+__"), _familles_appelees,
      "aucun outil de la famille citée n'a réussi pendant cette mission (il n'a jamais été appelé)"),
-    (re.compile(r"\b(?:creee?s?|enregistree?s?)\b"),
+    (Motif(r"\b(?:creee?s?|enregistree?s?)\b",
+           r"\b(?:created|saved)\b"),
      lambda e: e["artefact"] or _fichier(e) or _outil(r"create|creer|write|forger|ameliorer|planifier|edit|modifier")(e),
      "rien n'a été créé ni enregistré pendant cette mission"),
 )
-_NOTE_NEGATIVE = re.compile(r"\bnon\b|\bpas\b|\bechec|\bimpossible|\bjamais\b|\baucune?\b")
+_NOTE_NEGATIVE = Motif(r"\bnon\b|\bpas\b|\bechec|\bimpossible|\bjamais\b|\baucune?\b",
+                       r"\bnot\b|n't\b|\bno\b|\bfail|\bimpossible\b|\bunable\b|\bnever\b|\bnone\b")
 # 8s (grande epreuve du 02/12 : « Conseiller cloud : avis sur … fonctions Hermes » refusee faute de compte rendu
 # d'Hermes) : dans le TEXTE d'une etape, les regles Hermes ne valent que si Hermes est l'objet de l'etape
-_OBJET_HERMES = re.compile(r"^\W*(?:etape \d+\W*)?(?:(?:lancer|confier|verifier|recuperer|relancer|controler|"
-                           r"analyser|attendre)\b[^:;]{0,40}\bhermes\b|hermes\b)")
+_OBJET_HERMES = Motif(r"^\W*(?:etape \d+\W*)?(?:(?:lancer|confier|verifier|recuperer|relancer|controler|"
+                      r"analyser|attendre)\b[^:;]{0,40}\bhermes\b|hermes\b)",
+                      r"^\W*(?:step \d+\W*)?(?:(?:launch|entrust|delegate|verify|check|retrieve|fetch|relaunch|restart|"
+                      r"control|analy[sz]e|wait)\b[^:;]{0,40}\bhermes\b|hermes\b)")
 
 
 def note_sans_preuve(texte, etat, etape=False):
@@ -542,12 +622,18 @@ def note_sans_preuve(texte, etat, etape=False):
 # 8m : une reponse finale qui annonce un geste A VENIR (« je recupere maintenant le compte rendu et je te donne le bilan
 # dans ma reponse suivante ») sans l'avoir fait. Jamais une proposition (« si tu veux », « dis-moi ») ni une reponse qui
 # finit par une question : l'utilisateur doit alors repondre.
-_PROMESSE = re.compile(r"\bje (?:m'en occupe|m'y mets|vais|recupere|lance|relance|te donne|te redonne|t'envoie|"
-                       r"te transmets|reviens|prepare|commence|passe a)\b|\bdans ma (?:prochaine )?reponse(?: suivante)?\b"
-                       r"|\bje te (?:le |la |les )?(?:donne|transmet|envoie)rai\b")
-_PROPOSITION = re.compile(r"\bsi tu (?:veux|le souhaites|es d'accord|preferes|le veux)|\bdis-moi\b|\bveux-tu\b|"
-                          r"\btu veux que\b|\bsouhaites-tu\b|\bje te propose\b|\bproposition\b|\bje peux\b|\bsi besoin\b|"
-                          r"\bquand tu (?:veux|voudras)\b|\bsur ton accord\b|\bavec ton accord\b")
+_PROMESSE = Motif(r"\bje (?:m'en occupe|m'y mets|vais|recupere|lance|relance|te donne|te redonne|t'envoie|"
+                  r"te transmets|reviens|prepare|commence|passe a)\b|\bdans ma (?:prochaine )?reponse(?: suivante)?\b"
+                  r"|\bje te (?:le |la |les )?(?:donne|transmet|envoie)rai\b",
+                  r"\bi(?:'ll| will| am going to|'m going to|'m about to)\b|\bi'm (?:on it|getting|fetching|"
+                  r"launching|preparing|starting|working on)\b|\b(?:in|with) my next (?:reply|answer|message)\b")
+_PROPOSITION = Motif(r"\bsi tu (?:veux|le souhaites|es d'accord|preferes|le veux)|\bdis-moi\b|\bveux-tu\b|"
+                     r"\btu veux que\b|\bsouhaites-tu\b|\bje te propose\b|\bproposition\b|\bje peux\b|\bsi besoin\b|"
+                     r"\bquand tu (?:veux|voudras)\b|\bsur ton accord\b|\bavec ton accord\b",
+                     r"\bif you (?:want|wish|like|agree|prefer|'d like)|\blet me know\b|\bwould you like\b|"
+                     r"\bdo you want\b|\bshall i\b|\bshould i\b|\bi can\b|\bi could\b|\bi suggest\b|\bi propose\b|"
+                     r"\bproposal\b|\bif needed\b|\bif necessary\b|\bwhenever you (?:want|like)\b|"
+                     r"\bwith your (?:approval|agreement|permission|go-ahead)\b")
 
 
 def promesses(reponse):
@@ -567,7 +653,8 @@ def promesses(reponse):
 _PHRASE = re.compile(r"(?:[^.!?\n]|[.!?](?=[^\s.!?]))+[.!?]*")   # « essai8a.zip » ne coupe pas la phrase
 _PHRASES_NEGATIVES = (_recherche_complete, _source_negative,   # negatives par nature : la negation ne les ecarte pas
                       _formulaire_regarde, _geste_refuse)
-_CONDITION = re.compile(r"\bs(?:i\b|'il|'ils|'elle)")   # 9O : « si le dossier a ete renomme » n'annonce rien
+_CONDITION = Motif(r"\bs(?:i\b|'il|'ils|'elle)",
+                   r"\b(?:if|unless|whether)\b")   # 9O : « si le dossier a ete renomme » n'annonce rien
 
 
 def verifier(reponse, etat):
@@ -603,11 +690,19 @@ def verifier(reponse, etat):
 # Un constat negatif contredit par un outil (reparation 8b, PRIORITAIRE, 29/11/2026) : « je n'ai pas trouve essai8a.zip »
 # juste apres un list_directory qui le listait. Le nom cite (fichier avec extension, ou texte entre guillemets) est
 # cherche dans les resultats reussis de la mission.
-_NEGATIF = re.compile(r"n'existe(?:nt)? (?:pas|plus)|pas (?:ete )?trouve|introuvable|aucun (?:fichier|dossier|resultat)|"
-                      r"ne (?:le |la |les )?trouve pas|ne figure pas|n'apparai[st]s? pas|ne se trouve pas|n'y (?:est|sont) pas|"
-                      r"pas de (?:fichier|dossier)|absente?s? de")
+_NEGATIF = Motif(r"n'existe(?:nt)? (?:pas|plus)|pas (?:ete )?trouve|introuvable|aucun (?:fichier|dossier|resultat)|"
+                 r"ne (?:le |la |les )?trouve pas|ne figure pas|n'apparai[st]s? pas|ne se trouve pas|n'y (?:est|sont) pas|"
+                 r"pas de (?:fichier|dossier)|absente?s? de",
+                 r"does(?:n't| not) exist|no longer exists?|(?:was|were)(?: not|n't) found|not found|could(?: not|"
+                 r"n't) find|did(?: not|n't) find|can(?:'t|not) find|no (?:such )?(?:file|folder|result)s?\b|(?:is|"
+                 r"are)(?: not|n't) (?:there|present|listed)|does(?:n't| not) appear|missing from|absent from")
 _NOM_FICHIER = re.compile(r"[\w()-][\w.()-]{0,80}\.[A-Za-z0-9]{2,5}\b")   # sans espace (sinon : entre guillemets)
 _ENTRE_GUILLEMETS = re.compile(r"[«\"]\s?([^»\"]{4,80}?)\s?[»\"]")
+# en anglais, les liaisons anglaises seules (« or » est un mot francais : « or, le fichier... »)
+_LIAISONS = Motif(r"[,;:]| mais | et | car | alors que | or ", r"[,;:]| but | and | because | whereas | while ",
+                  seul=True)
+_LIEU = Motif(r"\bdans (?:le dossier |ton dossier |le repertoire |tes )?([\w\\: .-]{3,60}?)(?:[,.;!?)]|$| ni | et | ou )",
+              r"\bin (?:the folder |your folder |the directory |your )?([\w\\: .-]{3,60}?)(?:[,.;!?)]|$| nor | and | or )")
 
 
 def _constat_negatif(phrase, simple, etat):
@@ -616,15 +711,16 @@ def _constat_negatif(phrase, simple, etat):
         return None
     # seulement la partie de phrase qui porte la negation (« decrit comme « produits locaux », mais je n'ai pas trouve
     # de producteurs bio » : la citation n'est pas ce qui manque)
-    morceaux = re.split(r"[,;:]| mais | et | car | alors que | or ", phrase)
+    morceaux = _LIAISONS.split(phrase)
     phrase = " ".join(m for m in morceaux if _NEGATIF.search(competences._simple(m)))
     noms = {n.strip() for n in _NOM_FICHIER.findall(phrase)} | {n.strip() for n in _ENTRE_GUILLEMETS.findall(phrase)}
     noms = {n.split("\\")[-1].split("/")[-1] for n in noms if len(n.strip()) >= 4}
     # « pas dans Telechargements » : seul un resultat qui parle de ce dossier-la contredit la phrase
     vagues = {"ce", "cet", "cette", "le", "la", "les", "ton", "ta", "tes", "mon", "ma", "mes", "dossier", "repertoire",
               "liste", "resultat", "ici"}   # « dans ce dossier » : le dossier de la mission, aucun autre
-    lieux = [l.strip(" .,").split("\\")[-1] for l in re.findall(
-        r"\bdans (?:le dossier |ton dossier |le repertoire |tes )?([\w\\: .-]{3,60}?)(?:[,.;!?)]|$| ni | et | ou )", simple)]
+    if motifs.anglais():
+        vagues |= {"this", "that", "the", "your", "my", "folder", "directory", "list", "result", "here"}
+    lieux = [l.strip(" .,").split("\\")[-1] for l in _LIEU.findall(simple)]
     for nom in sorted(noms, key=len, reverse=True):
         cible = nom.lower()
         for g in etat["gestes"]:

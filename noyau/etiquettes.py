@@ -22,6 +22,10 @@ ECHEC = "ECHEC"
 INTERNET_COUPE = "INTERNET COUPE"
 TEMPS_ECOULE = "TEMPS ECOULE"
 ATTENTION = "ATTENTION"
+# messages de nos serveurs relus par etats.juger (sans accents, comme ils l'ont toujours ete)
+MAJ_ECHOUEE = "Pas de mise a jour effectuee"
+WINGET_COUPE = "winget n'a pas termine en"
+AUCUNE_TACHE = "Aucune tache active"
 # le terminal : « Code de sortie : 0 », « ERREUR (code de sortie 1) : », « ERREUR : delai depasse (60 s) : »
 SORTIE = "Code de sortie"
 CODE_DE_SORTIE = "code de sortie"

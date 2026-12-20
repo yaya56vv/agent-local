@@ -185,7 +185,6 @@
  "outil.planificateur.lister_taches": "Liste les taches programmees, avec leur rythme et leur prochaine execution.",
  "outil.planificateur.supprimer_tache": "Remove a scheduled task (by its number, given by lister_taches).",
  "mcp_planificateur.aucune_tache_programmee": "No scheduled task.",
- "mcp_planificateur.aucune_tache_active_numero": "No active task numbered {id_tache}.",
  "outil.programmes.lister_programmes": "List the installed programs you can launch (optional filter, e.g. \"office\", \"docker\").",
  "outil.programmes.programmes_ouverts": "Show the open programs (visible windows). With a filter (e.g. \"docker\", \"ollama\"), also search among the background processes to see if a service is already running.",
  "outil.programmes.lancer_programme": "Launches a program by name (e.g. \"Docker Desktop\", \"LibreOffice Writer\", \"Ollama\"). For n8n: launching \"Docker Desktop\" is sufficient, n8n containers will restart on their own (1 to 2 minutes). WARNING Ollama: it uses the graphics card or runs your own model; inform the user when launching it.",
@@ -740,7 +739,6 @@
  "mcp_logiciels.installation_reussie": "Installation successful.",
  "mcp_logiciels.echec_de_l_installation_code": "installing (code {code}).",
  "mcp_logiciels.mise_a_jour_reussie": "Update successful.",
- "mcp_logiciels.pas_de_mise_a_jour": "No update performed (code {code}).",
  "mcp_logiciels.desinstallation_reussie": "Uninstall successful.",
  "mcp_logiciels.echec_de_la_desinstallation_code": "uninstalling (code {code}).",
  "outil.materiel.peripheriques_en_erreur": "List the devices that Windows reports as faulty (those marked with a yellow triangle in the Device Manager), along with the error code explained in French.",
@@ -931,7 +929,6 @@
  "mcp_sante.erreur_du_disque": "disk error",
  "telegram_pont.je_l_abandonne": "Alright, I abandon it.",
  "mcp_recherche.adresse_complete": "a complete address starting with http:// or https:// is required",
- "mcp_logiciels.winget_n_a_pas_termine": "winget did not complete within {delai} seconds.",
  "mcp_sante.autoruns_n_a_pas_produit": "Autoruns did not produce any result ({e}). Do not make up any result.",
  "installeur.titre": "Agent Local - installation",
  "installeur.entree_fermer": "Press Enter to close",
@@ -982,7 +979,7 @@
  "admin.repartiteur.fenetre_titre": "Agent Local - administrator confirmation",
  "agent.suppression_envoyee_a_la_corbeille": "Deletion sent to the Windows Recycle Bin (recoverable).",
  "assistant.taches_courantes_fichiers_recherche_vision": "everyday tasks, files, search, vision, fast",
- "mcp_hermes.temps_ecoule_hermes_n_a": "TIME ELAPSED: Hermes did not finish in {v1} minutes, the mission was stopped. Use what it has already found below, mark the rest NOT VERIFIED, and finish your report without relaunching Hermes.\n",
+ "mcp_hermes.temps_ecoule_hermes_n_a": "Hermes did not finish in {v1} minutes, the mission was stopped. Use what it has already found below, mark the rest NOT VERIFIED, and finish your report without relaunching Hermes.\n",
  "mcp_materiel.le_peripherique_ne_peut_pas": "the device cannot start (often an unsuitable driver or faulty hardware)",
  "outil.pdf.lire_pdf": "Extract the text from a PDF. 'pages' = e.g. '1-3,5' (empty = all). A scanned PDF (image) does not contain text: in this case, convert the page into an image and use 'regarder'.",
  "mcp_pdf.pdf_assemble_pages_fichiers": "PDF merged: {sortie} ({total} pages, {v1} files).",
@@ -1124,5 +1121,6 @@
  "as.propositions_case": "Allow improvement proposals",
  "consigne.prudence.prudent": "CAUTION LEVEL: Prudent (chosen by {prenom}). You read freely. Almost everything that changes something waits for their approval: writing or changing a file, clicking or filling in a page or a program, starting a program, sending anything. Say in one sentence what you are about to do, then call the tool: the program asks for the approval. In a mission without them (scheduled task, n8n), only reading works: do what you can by reading, then say clearly what is left to do.",
  "consigne.prudence.equilibre": "CAUTION LEVEL: Balanced (chosen by {prenom}). You read freely and you write freely in {sortie}, where the safety net copies each file before changing it; elsewhere, writing waits for their approval. In the browser, you click and fill in freely, except sending, paying or entering a password. Clicking in a program, starting a program, a command that changes something, an installation or a sending wait for their approval: call the tool, the program asks them. In a mission without them (scheduled task, n8n), only reading works: do what you can by reading, then say clearly what is left to do.",
- "consigne.prudence.autonome": "CAUTION LEVEL: Autonomous (chosen by {prenom}). You read freely; you write freely in their personal folders (except Downloads), where the safety net copies each file before changing it; you click in programs and start programs without asking. A command that changes something, an installation, a deletion, a sending and anything after outside content always wait for their approval: call the tool, the program asks them. In a mission without them, what keeps its approval is sent to them and the mission goes on: do everything that does not depend on it, then say what is still waiting."
+ "consigne.prudence.autonome": "CAUTION LEVEL: Autonomous (chosen by {prenom}). You read freely; you write freely in their personal folders (except Downloads), where the safety net copies each file before changing it; you click in programs and start programs without asking. A command that changes something, an installation, a deletion, a sending and anything after outside content always wait for their approval: call the tool, the program asks them. In a mission without them, what keeps its approval is sent to them and the mission goes on: do everything that does not depend on it, then say what is still waiting.",
+ "mcp_logiciels.winget_arrete": "stopped, along with its programs."
 }

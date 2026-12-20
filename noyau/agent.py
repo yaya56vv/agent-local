@@ -127,17 +127,22 @@ def _noms_propres(texte):
 
 
 # Etape du plan qui annonce une ecriture (texte simplifie, sans accents)
-_ETAPE_ECRITURE = re.compile(r"\b(ajout|cre[eé]|enregistr|copi|modifi|ecri|deplac|rang|convert|transform|remplac|"
-                             r"corrig|renomm|sauvegard|recalcul|mettre a jour|met a jour|inser|remplir|rempli)")
+_ETAPE_ECRITURE = Motif(r"\b(ajout|cre[eé]|enregistr|copi|modifi|ecri|deplac|rang|convert|transform|remplac|"
+                        r"corrig|renomm|sauvegard|recalcul|mettre a jour|met a jour|inser|remplir|rempli)",
+                        r"\b(add|creat|sav|copy|copi|modif|writ|mov|convert|transform|replac|correct|fix|renam|recalcul|"
+                        r"updat|insert|fill)")
 # Etape du plan qui EST la reponse (seance 8 du 28/11/2026 : « Presenter la liste du tri et attendre ton accord » cochee
 # avant que la reponse soit ecrite) : elle se coche avec la reponse finale, jamais avant. Premier mot de l'etape.
 # Etape qui VERIFIE (8d, essai Lentilles : « Verifier le resultat — total verifie : 107 kg » coche sans aucune lecture) :
 # elle ne se coche qu'apres une lecture reussie faite apres la derniere ecriture. Premier mot de l'etape.
-_ETAPE_VERIFICATION = re.compile(r"^\W*(verifi|control|reli|relis|confirm|teste|tester)")
+_ETAPE_VERIFICATION = Motif(r"^\W*(verifi|control|reli|relis|confirm|teste|tester)",
+                            r"^\W*(verif|check|control|re-?read|confirm|test)")
 # 8s (grande epreuve du 02/12 : « écriture refusée », « Hermès bloqué » coches en vert) : une note qui dit l'echec rend
 # l'etape « echouee », meme sans echec=true
-_NOTE_ECHEC = re.compile(r"\b(refus\w*|impossible|bloque\w*|echec|echoue\w*|pas pu|non faite?s?|n'a pas ete faite?|"
-                         r"verrouille\w*)\b")
+_NOTE_ECHEC = Motif(r"\b(refus\w*|impossible|bloque\w*|echec|echoue\w*|pas pu|non faite?s?|n'a pas ete faite?|"
+                    r"verrouille\w*)\b",
+                    r"\b(refus\w*|impossible|block\w*|fail\w*|could not|couldn't|unable|not done|wasn't done|"
+                    r"was not done|locked)\b")
 # Ce qui modifie sans ecrire de fichier : arreter, lancer ou basculer un programme, attendre (8d)
 _PROCESSUS = re.compile(r"(?i)^\s*(stop-process|spps|kill|taskkill|start-process|saps|start|invoke-item|ii|get-process)\b")
 
@@ -150,8 +155,10 @@ def _sans_ecriture(cle, arguments):
     return bool(commande) and all(_PROCESSUS.match(c) for c in re.split(r"[;|\n]", commande) if c.strip())
 
 
-_ETAPE_REPONSE = re.compile(r"^\W*(present|repond|reponse|resum|rend|donn|propos|montr|expliqu|affich|annonc|indiqu|"
-                            r"communiqu|synthetis|conclu|fais le point|faire le point)")
+_ETAPE_REPONSE = Motif(r"^\W*(present|repond|reponse|resum|rend|donn|propos|montr|expliqu|affich|annonc|indiqu|"
+                       r"communiqu|synthetis|conclu|fais le point|faire le point)",
+                       r"^\W*(present|answer|repl|respond|summar|give|propos|show|explain|display|announce|report|tell|"
+                       r"communicat|synthes|conclu|wrap up)")
 _PIECE_JOINTE = re.compile(r"\[" + re.escape(etiquettes.tete(etiquettes.PIECE_JOINTE)).replace("è", "[eè]")
                            + r"([^\]\n]+)\]")
 _LECTURES_D_AVANCE = {".pdf": ("pdf__lire_pdf", "pdf__infos_pdf"), ".docx": ("bureautique__lire_word",),
@@ -1029,12 +1036,16 @@ VERIFICATION_PROMESSE = (
     "appelant son outil (par exemple hermes__confier_mission pour confier une mission a Hermes, puis rends son compte "
     "rendu), ou, si tu ne peux pas, redonne ta reponse finale en disant clairement a l'utilisateur ce qui n'a pas ete fait.")
 PROMESSE_NON_FAITE = "(Agent Local : ce geste n'a pas été fait.)"
-_RE_CARNET = re.compile(   # sur le texte sans accents
-    r"carnet (est |a ete |est bien )?(mis )?a jour|souvenirs? (\S+ ){0,3}?(reecrit|mis a jour|modifie|retire|supprime|"
+_RE_CARNET = Motif(r"carnet (est |a ete |est bien )?(mis )?a jour|souvenirs? (\S+ ){0,3}?(reecrit|mis a jour|modifie|retire|supprime|"
     r"efface|ajoute|note|remplace|corrige)|(j'ai|je l'ai) (bien )?(note|retenu|retire|efface|supprime|remplace|"
     r"corrige|mis a jour)\b[^.\n]{0,60}(carnet|souvenir)"
     # seance 8 du 28/11/2026 : « J'ai aussi noté que tu utilises Chrome », « je garde en mémoire le marché d'Auray »
-    r"|(j'ai|je l'ai) (aussi |egalement |bien )?note que|je (le |la |les )?garde en memoire")
+    r"|(j'ai|je l'ai) (aussi |egalement |bien )?note que|je (le |la |les )?garde en memoire",
+                   r"notebook (?:is |has been |was )?(?:now )?updated|memor(?:y|ies) (?:\S+ ){0,3}?(?:rewritten|"
+                   r"updated|modified|removed|deleted|erased|added|noted|replaced|corrected)|(?:i've|i have|"
+                   r"i) (?:also |properly )?(?:noted|remembered|removed|erased|deleted|replaced|corrected|"
+                   r"updated)\b[^.\n]{0,60}(?:notebook|memor)|(?:i've|i have|i) (?:also |properly )?noted that|"
+                   r"i(?:'ll| will) (?:keep|bear) (?:it |that |this )?in mind|i(?:'ll| will) remember")
 
 # Relecture de fin de mission (27/11/2026) : tres selective, le modele PROPOSE en JSON et le code
 # (apprentissage.py) verifie et ecrit. Accolades doublees : texte passe a str.format.
@@ -1062,12 +1073,18 @@ RELECTURE_APPRENTISSAGE = (
 # un chemin s'arrete a une virgule ou une parenthese suivies d'une espace, et a un point suivi d'une espace (8d : « dans
 # tout ton profil (ton dossier utilisateur, dont tes dossiers personnels). Le fichier essai8a.zip » etait pris pour un fichier)
 _RE_CHEMIN_ANNONCE = re.compile(r"[A-Za-z]:\\(?:[^\n*?\"<>|`,)]|,(?!\s)|\)(?![\s,])|\.(?!\s))+?\.[A-Za-z0-9]{2,5}\b")
-_RE_ANNONCE = re.compile(r"\b(est|sont|ete|été|j'ai|bien)\s+(bien\s+)?(enregistr|sauvegard)|"
-                         r"\b(est|sont)\s+(bien\s+)?dans\s+(ton|tes|le)\s+(dossier|bilans|documents)", re.IGNORECASE)
+_RE_ANNONCE = Motif(r"\b(est|sont|ete|été|j'ai|bien)\s+(bien\s+)?(enregistr|sauvegard)|"
+                    r"\b(est|sont)\s+(bien\s+)?dans\s+(ton|tes|le)\s+(dossier|bilans|documents)",
+                    r"\b(?:is|are|been|i've|i have|i|successfully|properly)\s+(?:successfully\s+|"
+                    r"properly\s+)?(?:saved|stored)|\b(?:is|are)\s+(?:now\s+)?in\s+(?:your|the)\s+(?:folder|documents|"
+                    r"reports)", re.IGNORECASE)
 # 27/11/2026 (decision de l'utilisateur) : une reponse qui dit qu'un fichier N'existe PAS, ou que rien n'est enregistre,
 # declenchait la verification a tort. Un chemin cite avec une de ces marques d'absence, ou une annonce niee, ne compte plus.
-_RE_ABSENCE = re.compile(r"n['’]existe (pas|plus)|introuvable|inexistant|absent|pas (été )?trouv|aucun fichier|"
-                         r"n['’](a|ont) pas été (cré|enregistr|écrit)", re.IGNORECASE)
+_RE_ABSENCE = Motif(r"n['’]existe (pas|plus)|introuvable|inexistant|absent|pas (été )?trouv|aucun fichier|"
+                    r"n['’](a|ont) pas été (cré|enregistr|écrit)",
+                    r"does(?:n['’]t| not) exist|no longer exists|not found|could(?:n['’]t| not) find|missing|"
+                    r"nonexistent|absent|no file|(?:was|were|has|have)(?:n['’]t| not)(?: been)? (?:created|saved|"
+                    r"written)", re.IGNORECASE)
 # Prevoir puis verifier (decision du 27/11/2026) : apres une action qui modifie,
 # le PROGRAMME controle sur le disque que le resultat attendu est la (instantane, aucun travail du modele). Les outils
 # absents (navigateur, mails, n8n, Hermes, logiciels, PowerShell libre) ne sont pas controles : on ne sait pas d'avance
@@ -1231,7 +1248,8 @@ ATTENTE_PROGRAMME = 3   # secondes au plus, pour vérifier le programme demandé
 # Question unique : outils qui ne font que chercher ou lire (sans readOnlyHint de leur serveur) ; ne sert qu'a la question
 _NOM_DE_LECTURE = re.compile(r"^(re)?chercher|^lire|^lister|^liste|^infos?_|^etat|^details|^get_|^read|^list|^search|"
                              r"^find|^query|snapshot|^screenshot|^controlstatus", re.IGNORECASE)
-_RE_NEGATION = re.compile(r"\bne\b|\bn['’]|\bpas\b|\brien\b|\baucune?\b|\bjamais\b", re.IGNORECASE)
+_RE_NEGATION = Motif(r"\bne\b|\bn['’]|\bpas\b|\brien\b|\baucune?\b|\bjamais\b",
+                     r"\bnot\b|n['’]t\b|\bnever\b|\bno\b|\bnothing\b|\bnone\b", re.IGNORECASE)
 # Le sas pour les contenus etrangers (decision du 28/11/2026, garde-fou 12).
 # 1. Marquage : le resultat d'un outil exterieur est entoure d'une marque tiree au hasard a chaque mission. Elle est
 #    ajoutee a l'ENVOI (_alleger), jamais dans le texte enregistre : le carnet garde le texte d'origine et, a part, la
@@ -1645,19 +1663,24 @@ def _gestes_inventes(texte, vus, deja=""):
     return list(dict.fromkeys(r for r in _RACCOURCI_TEXTE.findall(texte) if _raccourci(r) not in connus))
 
 
-_RE_PAS_UNE_REPONSE = re.compile(   # texte sans accents (competences._simple)
-    r"\boutils?\b.{0,60}\b(manqu|indisponib|absent|pas acces|plus acces|ne (les )?vois|n'ai pas|n'ai plus)"
+_RE_PAS_UNE_REPONSE = Motif(r"\boutils?\b.{0,60}\b(manqu|indisponib|absent|pas acces|plus acces|ne (les )?vois|n'ai pas|n'ai plus)"
     r"|\b(besoin|manque|prive|pas acces|plus acces|ne dispose (pas|plus)|n'ai (pas|plus))\b.{0,30}\boutils?\b"
-    r"|\bj'ai relu\b|\bma relecture\b|\bla relecture\b|\bcette relecture\b")
+    r"|\bj'ai relu\b|\bma relecture\b|\bla relecture\b|\bcette relecture\b",
+                            r"\btools?\b.{0,60}\b(?:missing|unavailable|no access|not available|can't see|cannot see|"
+                            r"don't have|no longer have)|\b(?:need|lack|missing|no access|don't have|do not have|"
+                            r"no longer have)\b.{0,30}\btools?\b|\bi re-?read\b|\bmy (?:review|re-?reading|proofreading)\b|"
+                            r"\bthe review\b|\bthis review\b")
 
 
 # Une reponse corrigee par le programme (detecteur de faux succes, donnees sans source) ou qui avoue une erreur
 # (reparation 8d) : jamais une mission reussie. Sur le texte sans accents.
-_CORRIGEE = re.compile(r"je n'ai pas pu verifier que|ce n'est pas fait :|cette phrase etait fausse|\(non verifie|"
-                       r"\(agent local : mission inachevee|\(a verifier : je n'ai pas pu confirmer ce point|"
-                       r"\(agent local : ce geste n'a pas ete fait|\(agent local : la relecture du cloud a releve|"
-                       r"je me suis trompe|je m'etais trompe|j'ai fait une erreur|erreur de ma part|"
-                       r"je n'ai pas (?:reellement|vraiment) (?:ecrit|fait|modifie|ajoute|enregistre)")
+_CORRIGEE = Motif(r"je n'ai pas pu verifier que|ce n'est pas fait :|cette phrase etait fausse|\(non verifie|"
+                  r"\(agent local : mission inachevee|\(a verifier : je n'ai pas pu confirmer ce point|"
+                  r"\(agent local : ce geste n'a pas ete fait|\(agent local : la relecture du cloud a releve|"
+                  r"je me suis trompe|je m'etais trompe|j'ai fait une erreur|erreur de ma part|"
+                  r"je n'ai pas (?:reellement|vraiment) (?:ecrit|fait|modifie|ajoute|enregistre)",
+                  r"\bi (?:was wrong|made a mistake|got it wrong)|\bmy mistake\b|\bi(?: did not|didn't) (?:actually|"
+                  r"really) (?:write|do|modify|add|save)")
 
 
 def _raison_rejet(texte, avant):
@@ -1678,11 +1701,13 @@ def _raison_rejet(texte, avant):
 
 # 8l, point 6 (30/11 au soir : « verifie qu'elles sont bien dans le dossier », conseil donne a l'utilisateur, pris pour une
 # annonce d'enregistrement) : une consigne a l'utilisateur, une condition, une question ou une proposition n'annonce rien
-_RE_CONSIGNE = re.compile(r"\b(v[ée]rifie[rz]?|assure[- ]toi|assurez[- ]vous|contr[ôo]le[rz]?|regarde[rz]?|"
-                          r"veille[rz]? [aà] ce|pense[rz]? [aà] v[ée]rifier)\s+(qu['’]|que\b|si\b)|\bsi\b",
-                          re.IGNORECASE)
-_RE_PROPOSITION = re.compile(r"veux-tu|voulez-vous|souhaites-tu|souhaitez-vous|aimerais-tu|dois-je|je peux|"
-                             r"je te propose|si tu (le )?veux", re.IGNORECASE)
+_RE_CONSIGNE = Motif(r"\b(v[ée]rifie[rz]?|assure[- ]toi|assurez[- ]vous|contr[ôo]le[rz]?|regarde[rz]?|"
+                     r"veille[rz]? [aà] ce|pense[rz]? [aà] v[ée]rifier)\s+(qu['’]|que\b|si\b)|\bsi\b",
+                     r"\b(?:check|make sure|ensure|verify|see|look)\s+(?:that\b|whether\b|if\b)|\bif\b", re.IGNORECASE)
+_RE_PROPOSITION = Motif(r"veux-tu|voulez-vous|souhaites-tu|souhaitez-vous|aimerais-tu|dois-je|je peux|"
+                        r"je te propose|si tu (le )?veux",
+                        r"do you want|would you like|shall i|should i|\bi can\b|\bi could\b|i suggest|if you (?:want|like|"
+                        r"wish)", re.IGNORECASE)
 
 
 def _pas_une_annonce(reponse, m):

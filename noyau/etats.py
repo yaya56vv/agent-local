@@ -38,15 +38,15 @@ _ECHECS = (
     (re.compile(r"hermes__"), re.compile("|".join(map(re.escape, (
         etiquettes.ECHEC, etiquettes.INTERNET_COUPE, etiquettes.TEMPS_ECOULE, etiquettes.tete(etiquettes.ATTENTION))))),
      "Hermès : échec"),
-    (re.compile(r"logiciels__"), re.compile(re.escape(etiquettes.ECHEC) + "|Pas de mise a jour effectuee"),
+    (re.compile(r"logiciels__"), re.compile(re.escape(etiquettes.ECHEC) + "|" + re.escape(etiquettes.MAJ_ECHOUEE)),
      "winget : échec"),
-    (re.compile(r"planificateur__"), re.compile(r"Aucune tache active"), "planificateur"),
+    (re.compile(r"planificateur__"), re.compile(re.escape(etiquettes.AUCUNE_TACHE)), "planificateur"),
     (re.compile(r"windows__"), re.compile(r"(Failed|Error|Invalid)\b"), "Windows-MCP"),
     (re.compile(r"windows__App$"), re.compile(r".+ not found in start menu\.$"), "programme introuvable"),
     (re.compile(r"windows__App$"), re.compile(r"No "), "Windows-MCP : la fenêtre n'est pas passée devant"),
     (re.compile(r"navigateur__"), re.compile(r"(### Error|Error:)"), "navigateur"),
 )
-_WINGET_COUPE = re.compile(r"winget n'a pas termine en")
+_WINGET_COUPE = re.compile(re.escape(etiquettes.WINGET_COUPE))
 
 
 def code_de_sortie(texte):

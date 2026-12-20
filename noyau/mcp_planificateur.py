@@ -48,7 +48,7 @@ def lancer_tache(id_tache: int) -> str:
 @serveur.tool(description=tr("outil.planificateur.supprimer_tache"))
 def supprimer_tache(id_tache: int) -> str:
     titre = planificateur.supprimer(id_tache)
-    return f"Tache {id_tache} '{titre}' retiree." if titre else tr("mcp_planificateur.aucune_tache_active_numero", id_tache=id_tache)
+    return f"Tache {id_tache} '{titre}' retiree." if titre else f"{etiquettes.AUCUNE_TACHE} numero {id_tache}."
 
 
 if __name__ == "__main__":

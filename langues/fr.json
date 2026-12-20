@@ -216,7 +216,7 @@
  "mcp_hermes.erreur_hermes_est_introuvable_2": "Hermes est introuvable ({HERMES}).",
  "mcp_hermes.erreur_aucune_mission_numero_dans": "aucune mission numéro {numero} dans cette session (les missions sont oubliées quand Agent Local redémarre).",
  "mcp_hermes.en_cours_depuis_min_limite": "depuis {minutes} min (limite {v1} min). Dernieres lignes d'Hermes :\n{fin}",
- "mcp_hermes.temps_ecoule_hermes_n_a": "TEMPS ÉCOULÉ : Hermes n'a pas fini en {v1} minutes, la mission a été arrêtée. Utilise ce qu'il a déjà trouvé ci-dessous, marque le reste NON VERIFIE, et termine ton rapport sans relancer Hermes.\n",
+ "mcp_hermes.temps_ecoule_hermes_n_a": "Hermes n'a pas fini en {v1} minutes, la mission a été arrêtée. Utilise ce qu'il a déjà trouvé ci-dessous, marque le reste NON VERIFIE, et termine ton rapport sans relancer Hermes.\n",
  "mcp_hermes.lecture_du_travail_partiel_impossible": "(lecture du travail partiel impossible : {e})",
  "mcp_hermes.internet_coupe_hermes_ne_peut": "Hermes ne peut pas travailler (son modèle est distant). ",
  "mcp_hermes.echec_hermes_n_a_pas": "Hermes n'a pas fini en {v1} minutes, la mission a ete arretee. Ce qu'il a peut-etre deja fait n'est pas annule.\n",
@@ -238,11 +238,9 @@
  "outil.logiciels.desinstaller_logiciel": "Desinstalle un logiciel par son identifiant winget exact.",
  "mcp_logiciels.erreur_identifiant_winget_invalide_utilise": "identifiant winget invalide. Utilise l'identifiant exact donne par chercher_logiciel (ex. 7zip.7zip).",
  "mcp_logiciels.aucun_logiciel_trouve_pour_essaie": "Aucun logiciel trouvé pour '{nom}'. Essaie un autre nom.",
- "mcp_logiciels.winget_n_a_pas_termine": "winget n'a pas terminé en {delai} secondes (arrêté, avec ses programmes).",
  "mcp_logiciels.installation_reussie": "Installation reussie.",
  "mcp_logiciels.echec_de_l_installation_code": "de l'installation (code {code}).",
  "mcp_logiciels.mise_a_jour_reussie": "Mise à jour réussie.",
- "mcp_logiciels.pas_de_mise_a_jour": "Pas de mise à jour effectuée (code {code}).",
  "mcp_logiciels.desinstallation_reussie": "Desinstallation reussie.",
  "mcp_logiciels.echec_de_la_desinstallation_code": "de la desinstallation (code {code}).",
  "outil.materiel.peripheriques_en_erreur": "Liste les périphériques que Windows signale en erreur (ceux marqués d'un triangle jaune dans le Gestionnaire de périphériques), avec le code d'erreur expliqué en français.",
@@ -318,7 +316,6 @@
  "outil.planificateur.supprimer_tache": "Retire une tâche programmée (par son numéro, donné par lister_taches).",
  "mcp_planificateur.tache_programmee_premiere_execution": "Tâche {id_t} '{titre}' programmée. Première exécution : {v1} {prochaine:%d/%m a %H:%M}.",
  "mcp_planificateur.aucune_tache_programmee": "Aucune tâche programmée.",
- "mcp_planificateur.aucune_tache_active_numero": "Aucune tâche active numéro {id_tache}.",
  "outil.programmes.lister_programmes": "Liste les programmes installes que tu peux lancer (filtre optionnel, ex. \"office\", \"docker\").",
  "outil.programmes.programmes_ouverts": "Montre les programmes ouverts (fenêtres visibles). Avec un filtre (ex. \"docker\", \"ollama\"), cherche aussi parmi les processus d'arrière-plan pour savoir si un service tourne déjà.",
  "outil.programmes.lancer_programme": "Ouvre un programme par son nom (ex. \"Docker Desktop\", \"LibreOffice Writer\", \"Ollama\"). Pour n8n : lancer \"Docker Desktop\" suffit, les conteneurs n8n redémarrent ensuite seuls (1 à 2 minutes). ATTENTION Ollama : il utilise la carte graphique ou tourne ton propre modèle ; dis-le à l'utilisateur en le lançant.",
@@ -1186,5 +1183,6 @@
  "as.propositions_case": "Autoriser les propositions d'amélioration",
  "consigne.prudence.prudent": "NIVEAU DE PRUDENCE : Prudent (choisi par {prenom}). Tu lis librement. Presque tout ce qui modifie attend son accord : ecrire ou modifier un fichier, cliquer ou remplir dans une page ou un logiciel, lancer un programme, envoyer quoi que ce soit. Annonce en une phrase ce que tu vas faire, puis appelle l'outil : le programme lui demande l'accord. Dans une mission sans lui (tache planifiee, n8n), seules les lectures marchent : fais ce que tu peux en lisant, puis dis clairement ce qui reste a faire.",
  "consigne.prudence.equilibre": "NIVEAU DE PRUDENCE : Equilibre (choisi par {prenom}). Tu lis librement et tu ecris librement dans {sortie}, ou le filet de securite copie chaque fichier avant de le modifier ; ailleurs, l'ecriture attend son accord. Dans le navigateur, tu cliques et remplis librement, sauf envoyer, payer ou entrer un mot de passe. Cliquer dans un logiciel, lancer un programme, une commande qui modifie, une installation ou un envoi attendent son accord : appelle l'outil, le programme le lui demande. Dans une mission sans lui (tache planifiee, n8n), seules les lectures marchent : fais ce que tu peux en lisant, puis dis clairement ce qui reste a faire.",
- "consigne.prudence.autonome": "NIVEAU DE PRUDENCE : Autonome (choisi par {prenom}). Tu lis librement ; tu ecris librement dans ses dossiers personnels (hors Telechargements), ou le filet de securite copie chaque fichier avant de le modifier ; tu cliques dans les logiciels et tu lances les programmes sans demander. Une commande qui modifie, une installation, une suppression, un envoi et tout ce qui suit un contenu exterieur attendent toujours son accord : appelle l'outil, le programme le lui demande. Dans une mission sans lui, ce qui garde son accord lui est envoye et la mission continue : fais tout ce qui n'en depend pas, puis dis ce qui attend encore."
+ "consigne.prudence.autonome": "NIVEAU DE PRUDENCE : Autonome (choisi par {prenom}). Tu lis librement ; tu ecris librement dans ses dossiers personnels (hors Telechargements), ou le filet de securite copie chaque fichier avant de le modifier ; tu cliques dans les logiciels et tu lances les programmes sans demander. Une commande qui modifie, une installation, une suppression, un envoi et tout ce qui suit un contenu exterieur attendent toujours son accord : appelle l'outil, le programme le lui demande. Dans une mission sans lui, ce qui garde son accord lui est envoye et la mission continue : fais tout ce qui n'en depend pas, puis dis ce qui attend encore.",
+ "mcp_logiciels.winget_arrete": "arrêté, avec ses programmes."
 }

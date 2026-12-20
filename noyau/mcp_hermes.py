@@ -356,7 +356,8 @@ def resultat_mission(numero: str, attendre_secondes: int = 0) -> str:
         fin = compte_rendu[-1500:] if compte_rendu else tr("mcp_hermes.rien_encore")
         return (etiquettes.tete(etiquettes.EN_COURS, sep=" ") + tr("mcp_hermes.en_cours_depuis_min_limite", minutes=minutes, v1=m.get('duree', DUREE_MAX) // 60, fin=fin))
     if m.get("arretee"):
-        entete = (tr("mcp_hermes.temps_ecoule_hermes_n_a", v1=m.get('duree', DUREE_MAX) // 60))
+        entete = etiquettes.tete(etiquettes.TEMPS_ECOULE) + tr("mcp_hermes.temps_ecoule_hermes_n_a",
+                                                              v1=m.get('duree', DUREE_MAX) // 60)
     elif p.returncode != 0 and (_coupure_dans(compte_rendu) or not internet_ok()):
         entete = (etiquettes.tete(etiquettes.ECHEC, sep=" ") + tr("mcp_hermes.echec_d_hermes_connexion_perdue")) + RELAIS + "\n"
     elif p.returncode != 0:

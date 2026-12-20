@@ -21,6 +21,7 @@ import re
 
 import competences
 import etiquettes
+from motifs import Motif
 
 FICHIER = "etapes.json"
 REFUS_MAX = 3   # puis le modele reprend la main (L'utilisateur)
@@ -33,7 +34,8 @@ def _motif(m, texte):
 
 # « ecris bonjour sans enregistrer » ne demande pas d'enregistrer (reparation 8b, 29/11/2026) : une condition « si »
 # ne compte que pour un mot qui n'est pas nie
-_NIE_AVANT = re.compile(r"(?:\bsans|\bne pas|\bn'|\bne)\s+(?:\w+\s+){0,1}$")
+_NIE_AVANT = Motif(r"(?:\bsans|\bne pas|\bn'|\bne)\s+(?:\w+\s+){0,1}$",
+                   r"(?:\bwithout|\bdo not|\bdon't|\bdont|\bnot|\bno|\bnever)\s+(?:\w+\s+){0,1}$")
 _NIE_APRES = re.compile(r"^\w*\s+(?:\w+\s+)?pas\b")
 
 
