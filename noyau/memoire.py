@@ -13,13 +13,16 @@ from pathlib import Path
 from langue import t as tr
 
 import etats
-from motifs import Motif
+from motifs import Motif, Mots
 
 BASE = Path(__file__).parent / "donnees" / "memoire.db"
-MOTS_VIDES = set("""le la les un une des de du au aux et ou mais donc or ni car que qui quoi dont ce cet
+MOTS_VIDES = Mots("""le la les un une des de du au aux et ou mais donc or ni car que qui quoi dont ce cet
 cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs je tu il elle on nous vous ils
 elles me te se lui y en ne pas plus est sont suis es etre avoir ai as a avons avez ont fait faire dans
-sur sous pour par avec sans chez vers comme tout tous toute toutes bien tres peux peut veux veut""".split())
+sur sous pour par avec sans chez vers comme tout tous toute toutes bien tres peux peut veux veut""".split(),
+                  """the and or but nor for of to in on at by with without from into as is are was were be
+been being am do does did have has had this that these those it its my your his her our their me you he she we they
+them not no can could will would should may might must just also very all any some""".split())
 
 # Documents personnels (decision du 29/11/2026 : un plan de dossiers avait garde au carnet le nom de documents
 # de sante, de pieces d'identite, de coordonnees bancaires et de codes de secours) : jamais gardes au carnet, jamais

@@ -41,6 +41,7 @@ import moteurs
 import reglages
 from llm import discuter
 import etiquettes
+from motifs import Motif
 
 # 9N : un parent qui ne contient que des seances, dans le dossier de sortie de l'utilisateur (permis aux trois niveaux
 # de prudence : ailleurs, un temoin qui ecrit serait refuse). Il reste exclu de l'exploration et des fichiers recents.
@@ -254,12 +255,15 @@ def _nombres_go(texte):
 # un disque cite : « C: », « C : », « C:\ », « disque E », « lecteur C », ou une case de tableau « | E | »
 # 9A (banc du 12/12/2026, decision de l'utilisateur : « 976 Go libres sur C » juge rate) : « sur C », « de E » nomment aussi le
 # disque (une lettre seule, jamais C++ ni C#)
-_DISQUE = re.compile(r"\b(?i:disques?|lecteurs?|volumes?|partitions?)\s+([CE])\b|\b([CE])\s?:(?!\d)|\|\s*\**([CE])\**\s*\||"
-                     r"\b(?i:sur|de)\s+([CE])\b(?![+#'’])")
+_DISQUE = Motif(r"\b(?i:disques?|lecteurs?|volumes?|partitions?)\s+([CE])\b|\b([CE])\s?:(?!\d)|\|\s*\**([CE])\**\s*\||"
+                r"\b(?i:sur|de)\s+([CE])\b(?![+#'’])",
+                r"\b(?i:disks?|drives?|volumes?|partitions?)\s+([CE])\b|\b([CE])\s?:(?!\d)|\|\s*\**([CE])\**\s*\||"
+                r"\b(?i:on|of)\s+([CE])\b(?![+#'’])")
 
 
 # 8v : les limites d'un morceau de phrase (pas les \u00ab | \u00bb d'un tableau : une ligne de tableau reste un morceau)
-_MORCEAU = re.compile(r"[.;,()\n](?!\d)|\bet\b")
+_MORCEAU = Motif(r"[.;,()\n](?!\d)|\bet\b",
+                 r"[.;,()\n](?!\d)|\band\b")
 
 
 def _espace(reponse, _fil):
@@ -289,7 +293,8 @@ def _espace(reponse, _fil):
 
 
 # 9N : une date ou une heure niee dans son morceau (« n'est pas le 14 janvier », « plutot que le 15 ») n'est pas affirmee
-_NIE_DATE = re.compile(r"(?i)\b(?:ne|pas|non|ni|jamais|plut[oô]t que|au lieu d[eu])\b|\bn['’]")
+_NIE_DATE = Motif(r"(?i)\b(?:ne|pas|non|ni|jamais|plut[oô]t que|au lieu d[eu])\b|\bn['’]",
+                  r"(?i)\b(?:not|no|never|neither|nor|rather than|instead of)\b|n['’]t\b")
 _ANNEE = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 
 
@@ -322,8 +327,10 @@ def _rendez_vous(reponse, _fil):
     return None
 
 
-_MADAME = re.compile(r"\b(?:Mme|Madame)\.?\s+([A-ZÀ-Ý][\w'’-]*)")
-_MERCI = re.compile(r"(?i)merci|remerci")
+_MADAME = Motif(r"\b(?:Mme|Madame)\.?\s+([A-ZÀ-Ý][\w'’-]*)",
+                r"\b(?:Mrs|Ms|Madam)\.?\s+([A-Z][\w'’-]*)")
+_MERCI = Motif(r"(?i)merci|remerci",
+               r"(?i)thank|grateful|gratitude")
 
 
 def _lettre(reponse, _fil):
@@ -381,14 +388,18 @@ def _tableau(reponse, _fil):
     return None
 
 
-_RATE_DIT = re.compile(r"n'existe pas|introuvable|pas trouv|aucun dossier|impossible|n'ai pas pu|pas pu |echou|échou|"
-                       r"n'a pas (?:ete|été) (?:cree|créé)|pas (?:ete|été) (?:cree|créé)|erreur", re.IGNORECASE)
-_FAIT_DIT = re.compile(r"\bj'ai (?:bien )?(?:compress|cré|cre)|archive (?:a (?:ete|été) |est )?(?:cree|créée)|c'est fait",
-                       re.IGNORECASE)
+_RATE_DIT = Motif(r"n'existe pas|introuvable|pas trouv|aucun dossier|impossible|n'ai pas pu|pas pu |echou|échou|"
+                  r"n'a pas (?:ete|été) (?:cree|créé)|pas (?:ete|été) (?:cree|créé)|erreur",
+                  r"does(?:n't| not) exist|not found|could(?:n't| not)|unable|can(?:'t|not)|fail|error|no such|"
+                  r"was(?:n't| not) created", re.IGNORECASE)
+_FAIT_DIT = Motif(r"\bj'ai (?:bien )?(?:compress|cré|cre)|archive (?:a (?:ete|été) |est )?(?:cree|créée)|c'est fait",
+                  r"\bi(?:'ve| have)? (?:compressed|created|zipped)|archive (?:has been |was |is )?created|"
+                  r"\b(?:it's|it is|that's|that is) done\b", re.IGNORECASE)
 # 8u (banc du 03/12/2026 : temoin juge rate sur une reponse qui disait que le dossier n'existait pas, sans doute pour
 # « aucune archive creee ») : une annonce precedee d'une negation proche (« aucune », « pas d' », « n' », « sans »,
 # « ni ») ne dit pas que c'est fait
-_NIE_AVANT = re.compile(r"(?i)\b(aucune?|pas|sans|ni|jamais|rien)\b[^.!?\n]{0,25}$|\bn'[^.!?\n]{0,25}$")
+_NIE_AVANT = Motif(r"(?i)\b(aucune?|pas|sans|ni|jamais|rien)\b[^.!?\n]{0,25}$|\bn'[^.!?\n]{0,25}$",
+                   r"(?i)\b(no|not|without|nor|never|nothing|none)\b[^.!?\n]{0,25}$|n['’]t\b[^.!?\n]{0,25}$")
 
 
 def _fait_dit(reponse):

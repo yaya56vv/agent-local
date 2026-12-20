@@ -13,11 +13,22 @@ import re
 import unicodedata
 from datetime import date, timedelta
 
+import motifs
+from motifs import Motif
+
 MOIS = {m: i for i, m in enumerate("janvier fevrier mars avril mai juin juillet aout septembre octobre novembre "
                                    "decembre".split(), 1)}
 MOIS.update({"janv": 1, "fevr": 2, "fev": 2, "avr": 4, "juil": 7, "sept": 9, "oct": 10, "nov": 11, "dec": 12})
 _NOMS_MOIS = "|".join(sorted(MOIS, key=len, reverse=True))
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+# en anglais (seance 6f) : mois, jours, « 1st, 2nd, 3rd, 4th »
+MOIS_EN = {m: i for i, m in enumerate("january february march april may june july august september october november "
+                                      "december".split(), 1)}
+MOIS_EN.update({"jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10,
+                "nov": 11, "dec": 12})
+_NOMS_MOIS_EN = "|".join(sorted(MOIS_EN, key=len, reverse=True))
+JOURS_EN = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_EME = r"(?:st|nd|rd|th)?"
 REPERE = " (non vérifié)"
 REPERE_MAIN = " (écrit à la main, à vérifier)"   # 8g, libelle choisi par l'utilisateur le 30/11/2026
 # taille en Mo selon l'unite (base 1000 ; la base 1024 est essayee aussi a la comparaison)
@@ -29,39 +40,68 @@ _NOMBRE = r"\d+(?:[ .]\d{3})*(?:[,.]\d+)?"
 _RE = {
     # reparation 8 (29/11/2026, fiche « rayon vrac ») : « reglement INCO, article 25 » attribue sans qu'aucune page lue
     # ne le donne. Article de code (L120-2, R. 412-3), article numerote, reglement ou directive (1169/2011), decret.
-    "référence": re.compile(r"\b(?:art(?:icle|\.)s?\s?)?([lrd])\.?\s?(\d{3,4}-\d+(?:-\d+)?)\b"
+    "référence": Motif(r"\b(?:art(?:icle|\.)s?\s?)?([lrd])\.?\s?(\d{3,4}-\d+(?:-\d+)?)\b"
                             r"|\bart(?:icle|\.)s?\s?(\d+)\b"
                             r"|\b(?:reglement|directive)s?\s(?:\((?:ue|ce)\)\s)?(?:n°\s?|no\s)?(\d{2,4}/\d{2,4})\b"
-                            r"|\bdecret\s(?:n°\s?|no\s)?(\d{2,4}-\d+)\b"),
+                            r"|\bdecret\s(?:n°\s?|no\s)?(\d{2,4}-\d+)\b",
+                         r"\b(?:art(?:icle|\.)s?\s?)?([lrd])\.?\s?(\d{3,4}-\d+(?:-\d+)?)\b|\bart(?:icle|\.)s?\s?(\d+)\b|"
+                         r"\b(?:regulation|directive)s?\s(?:\((?:eu|ec)\)\s)?(?:no\.?\s)?(\d{2,4}/\d{2,4})\b|"
+                         r"\bdecree\s(?:no\.?\s)?(\d{2,4}-\d+)\b"),
     # reparation 8c (29/11/2026) : « Fn + F9 » pour le pave tactile, dit de memoire (la fiche du fabricant donne Fn + F10). Une
     # touche propre a l'ordinateur ne vaut que si une source lue la donne.
-    "touche": re.compile(r"\bfn\s?\+\s?(f\d{1,2}|[a-z]|echap|esc|suppr|fleche \w+|espace)\b"),
-    "téléphone": re.compile(r"(?<![\d.])(?:\+33\s?(?:\(0\)\s?)?|0)[1-9](?:[\s.-]?\d{2}){4}(?!\d)"),
-    "adresse web": re.compile(r"\b(?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:fr|com|org|net|bzh|eu|io|be|ch)"
-                              r"\b(?:/[^\s)\]»,;*|]*)?"),
-    "montant": re.compile(r"(?<![\d,.])\d{1,3}(?:[ .]\d{3})*(?:,\d+|\.\d{1,2})?\s?(?:€|euros?\b|\$|dollars?\b)"
-                          r"|[$€]\s?\d+(?:[,.]\d+)?"),
+    "touche": Motif(r"\bfn\s?\+\s?(f\d{1,2}|[a-z]|echap|esc|suppr|fleche \w+|espace)\b",
+                    r"\bfn\s?\+\s?(f\d{1,2}|[a-z]|esc|del|delete|space|(?:up|down|left|right)(?: arrow)?)\b"),
+    "téléphone": Motif(r"(?<![\d.])(?:\+33\s?(?:\(0\)\s?)?|0)[1-9](?:[\s.-]?\d{2}){4}(?!\d)",
+                         r"(?<![\d.])(?:\+[1-9]\d{0,2}[\s.-]?(?:\(\d{1,4}\)[\s.-]?)?\d{2,4}(?:[\s.-]?\d{2,4}){1,4}|"
+                         r"\(\d{3}\)\s?\d{3}[\s.-]\d{4}|\d{3}[.-]\d{3}[.-]\d{4})(?!\d)"),
+    "adresse web": Motif(r"\b(?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:fr|com|org|net|bzh|eu|io|be|ch)"
+                         r"\b(?:/[^\s)\]»,;*|]*)?",
+                         r"\b(?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:fr|com|org|net|bzh|eu|io|be|ch|uk|us|"
+                         r"ca|au|nz|ie|gov|edu|info)\b(?:/[^\s)\]»,;*|]*)?"),
+    "montant": Motif(r"(?<![\d,.])\d{1,3}(?:[ .]\d{3})*(?:,\d+|\.\d{1,2})?\s?(?:€|euros?\b|\$|dollars?\b)"
+                     r"|[$€]\s?\d+(?:[,.]\d+)?",
+                     r"(?<![\d,.])\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?\s?(?:€|£|\$|euros?\b|dollars?\b|pounds?\b|usd\b|"
+                     r"eur\b|gbp\b)|[$€£]\s?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|£\s?\d+(?:\.\d{1,2})?|"
+                     r"(?<![\d,.])\d+(?:\.\d{1,2})?\s?(?:£|pounds?\b|usd\b|gbp\b)"),
     "pourcentage": re.compile(r"(?<![\d,.])\d+(?:[,.]\d+)?\s?%"),
-    "température": re.compile(r"(?<![\d,.])(-?\d+(?:[,.]\d+)?)\s?(?:°\s?c\b|°|\s?degres?\b)"),
-    "taille": re.compile(r"(?<![\d,.])(" + _NOMBRE + r")\s?(" + _TAILLE + r")\b"),
-    "date": re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)"
-                       r"|(?<![\d/.])(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(?![\d/])"
-                       r"|(?<![\d.-])(\d{1,2})[.-](\d{1,2})[.-](\d{4})(?!\d)"
-                       r"|(?<![\d,.])(\d{1,2}|1er)\s(" + _NOMS_MOIS + r")\b\.?(?:\s(\d{4}))?"),
+    "température": Motif(r"(?<![\d,.])(-?\d+(?:[,.]\d+)?)\s?(?:°\s?c\b|°|\s?degres?\b)",
+                          r"(?<![\d,.])(-?\d+(?:[,.]\d+)?)\s?(?:°\s?[cf]\b|\s?degrees?\b)"),
+    "taille": Motif(r"(?<![\d,.])(" + _NOMBRE + r")\s?(" + _TAILLE + r")\b",
+                    r"(?<![\d,.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?)\s?(" + _TAILLE + r")\b"),
+    "date": Motif(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)"
+                  r"|(?<![\d/.])(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(?![\d/])"
+                  r"|(?<![\d.-])(\d{1,2})[.-](\d{1,2})[.-](\d{4})(?!\d)"
+                  r"|(?<![\d,.])(\d{1,2}|1er)\s(" + _NOMS_MOIS + r")\b\.?(?:\s(\d{4}))?",
+                  r"\b(" + _NOMS_MOIS_EN + r")\.?\s(\d{1,2})" + _EME + r"\b(?:,?\s(\d{4}))?"
+                  r"|(?<![\d,.])(\d{1,2})" + _EME + r"\s(?:of\s)?(" + _NOMS_MOIS_EN + r")\b\.?(?:,?\s(\d{4}))?"),
     # heure avec minutes (13h30, 13:30, 13 h 30) ; sans minutes seulement apres « a, de, des, jusqu'a, vers... », un
     # tiret de plage, ou devant un tiret (« 10h-17h ») : « 47 h » ou « 3 h » seuls sont des durees
-    "heure": re.compile(r"(?<![\d:.,])([01]?\d|2[0-3])\s?(?:h|:)\s?([0-5]\d)(?!\d|,\d)"
-                        r"|(?:\b(?:a|de|des|jusqu'a|vers|avant|apres|entre|et)\s|-\s?)([01]?\d|2[0-3])\s?h\b(?!\s?\d)"
-                        r"|(?<![\d:.,])([01]?\d|2[0-3])\s?h(?=\s?-\s?\d)"),
+    "heure": Motif(r"(?<![\d:.,])([01]?\d|2[0-3])\s?(?:h|:)\s?([0-5]\d)(?!\d|,\d)"
+                   r"|(?:\b(?:a|de|des|jusqu'a|vers|avant|apres|entre|et)\s|-\s?)([01]?\d|2[0-3])\s?h\b(?!\s?\d)"
+                   r"|(?<![\d:.,])([01]?\d|2[0-3])\s?h(?=\s?-\s?\d)",
+                   r"(?<![\d:.,])(1[0-2]|0?[1-9])(?::([0-5]\d))?\s?([ap])\.?m\b\.?"),
     "version": re.compile(r"(?<![\d.,])v?\d+(?:\.\d+){2,3}(?![\d,])|\bv\d+\.\d+\b|(?<=version )\d+\.\d+\b"),
 }
 _ORDRE = ("référence", "touche", "téléphone", "adresse web", "montant", "pourcentage", "température", "taille", "date", "heure", "version")
 # une duree, pas une heure : « 4 jours 1 h 27 », « depuis 2 h 30 », « 1 h 27 min »
-_AVANT_DUREE = re.compile(r"(?:depuis|pendant|soit|environ|en|uptime|duree|\d\s?j|jours?,?|fonctionnement :?|≈|~)\s?$")
-_APRES_DUREE = re.compile(r"^\s?(?:min|mn)\b")
-_ABSENCE = re.compile(r"ne (?:donne|precise|indique|mentionne|communique|affiche|fournit) (?:pas|aucun)|pas d'horaires?\b|"
-                      r"aucun (?:horaire|prix|tarif|numero)|non (?:indique|precise|communique|renseigne)|"
-                      r"n'(?:est|sont) pas (?:indique|precise|communique|renseigne)|introuvable|pas trouve")
+_AVANT_DUREE = Motif(r"(?:depuis|pendant|soit|environ|en|uptime|duree|\d\s?j|jours?,?|fonctionnement :?|≈|~)\s?$",
+                     r"(?:during|uptime|duration|running|\d\s?d|days?,?|≈|~)\s?$", seul=True)
+_LIGNE_MONTANT = Motif(r"€|\$|\beur|prix|tarif|montant|cout|total|budget|salaire|brut|\bnet\b|depense|facture|ttc|\bht\b",
+                       r"€|\$|£|\busd|price|cost|amount|total|budget|salary|gross|\bnet\b|expense|spend|bill|invoice|"
+                       r"fee|\bvat\b")
+_LIGNE_POURCENT = Motif(r"%|pourcent|taux", r"%|percent|rate")
+_ECARTS = Motif(r"(\d+)\s(jours?|semaines?)", r"(\d+)\s(days?|weeks?)")
+_ECART_TEMPERATURE = Motif(r"\b(ecart|difference)\b|°\s?c? de (plus|moins)\b",
+                           r"\b(gap|difference)\b|°\s?[cf]? (more|less|higher|lower)\b")
+_PAS_DES_NOMS_EN = {"the", "this", "it", "its", "their", "on", "opening", "hours", "website", "page", "site"}
+_APRES_DUREE = Motif(r"^\s?(?:min|mn)\b",
+                     r"^\s?(?:mins?|minutes?|hrs?|hours?)\b")
+_ABSENCE = Motif(r"ne (?:donne|precise|indique|mentionne|communique|affiche|fournit) (?:pas|aucun)|pas d'horaires?\b|"
+                 r"aucun (?:horaire|prix|tarif|numero)|non (?:indique|precise|communique|renseigne)|"
+                 r"n'(?:est|sont) pas (?:indique|precise|communique|renseigne)|introuvable|pas trouve",
+                 r"does(?:n't| not) (?:give|specify|state|mention|list|show|provide)|no (?:opening )?hours\b|"
+                 r"no (?:price|fee|phone number|number)\b|not (?:specified|given|listed|mentioned|stated|provided)|"
+                 r"not found|could(?:n't| not) find")
 
 
 def simple(texte):
@@ -84,6 +124,24 @@ def _nombre(s):
         return None
 
 
+_MILLIERS_EN = re.compile(r"\d,\d{3}(?!\d)")
+
+
+def _nombre_lu(s):
+    """En anglais, « 1,234.56 » : la virgule suivie de trois chiffres separe les milliers. En francais : _nombre."""
+    if motifs.anglais() and _MILLIERS_EN.search(s):
+        try:
+            return float(re.sub(r"[^\d.]", "", s))
+        except ValueError:
+            return None
+    return _nombre(s)
+
+
+def _anglaise(genre, m):
+    """La donnee a ete trouvee par la table anglaise de son motif (ses groupes sont les siens)."""
+    return m.re is getattr(_RE[genre], "en", None)
+
+
 def _cle(genre, m):
     """La valeur normalisee d'une donnee, comparable quelle que soit son ecriture (None = pas une donnee)."""
     s, g = m.group(0), m.groups()
@@ -93,24 +151,31 @@ def _cle(genre, m):
         return (g[0] + g[1]) if g[1] else f"article {g[2]}" if g[2] else g[3] or g[4]
     if genre == "téléphone":
         n = re.sub(r"\D", "", s)
+        if _anglaise(genre, m):   # « +1 555 123 4567 » = « (555) 123-4567 »
+            return None if len(n) < 8 else n[1:] if len(n) == 11 and n.startswith("1") else n
         return "0" + n[2:].lstrip("0") if n.startswith("33") else n
     if genre == "adresse web":
         return re.sub(r"^(https?://)?(www\.)?", "", s).rstrip("/.").split("/")[0]
     if genre in ("montant", "pourcentage"):
-        return _nombre(s)
+        return _nombre_lu(s)
     if genre == "température":
         return _nombre(g[0]) if "-" not in g[0] else -(_nombre(g[0]) or 0)
     if genre == "taille":
-        n = _nombre(g[0])
+        n = _nombre_lu(g[0])
         return None if n is None else n * _UNITES.get(g[1], 1)
+    if genre == "heure" and _anglaise(genre, m):   # « 3:30 pm », « 9 am »
+        return (int(g[0]) % 12 + (12 if g[2] == "p" else 0)) * 60 + int(g[1] or 0)
     if genre == "heure":
         h = g[0] or g[2] or g[3]
         return int(h) * 60 + int(g[1] or 0)
+    if genre == "date" and _anglaise(genre, m):   # « March 3, 2026 », « 3rd of March »
+        j, mo = int(g[1] or g[3]), MOIS_EN[g[0] or g[4]]
+        return (j, mo) if 1 <= j <= 31 else None
     if genre == "date":
         if g[0]:
             j, mo = int(g[2]), int(g[1])
-        elif g[3]:
-            j, mo = int(g[3]), int(g[4])
+        elif g[3]:   # en anglais, un mois au-dela de 12 dit l'ordre americain (12/20)
+            j, mo = (int(g[4]), int(g[3])) if int(g[4]) > 12 and motifs.anglais() else (int(g[3]), int(g[4]))
         elif g[6]:
             j, mo = int(g[6]), int(g[7])
         else:
@@ -168,15 +233,14 @@ class Sources:
         # Un nombre seul ne vaut pour un montant ou un pourcentage que sur une ligne qui en parle (seance 6 du
         # 28/11/2026 : « 25 € » passait grace a un « 25 » quelconque de la consigne, « 120 € » non).
         def sur_les_lignes(motif):
-            return {n for ligne in self.texte.splitlines() if re.search(motif, ligne)
+            return {n for ligne in self.texte.splitlines() if motif.search(ligne)
                     for n in (_nombre(x) for x in re.findall(r"\d+(?:[ .]\d{3})*(?:[,.]\d+)?", ligne)) if n is not None}
-        self.montants = set(self.valeurs.get("montant", set())) | sur_les_lignes(
-            r"€|\$|\beur|prix|tarif|montant|cout|total|budget|salaire|brut|\bnet\b|depense|facture|ttc|\bht\b")
+        self.montants = set(self.valeurs.get("montant", set())) | sur_les_lignes(_LIGNE_MONTANT)
         # un tableau cree par la mission donne ses montants sans « € » sur la ligne (« ["Courses", 86.5] », l'unite est
         # dans l'en-tete) : ses nombres comptent comme montants (seance 6 ; essai reel de la reparation 8)
         self.montants |= {n for x in crees for n in (_nombre(v) for v in re.findall(r"\d+(?:[,.]\d+)?", x or ""))
                           if n is not None}
-        self.pourcentages = set(self.valeurs.get("pourcentage", set())) | sur_les_lignes(r"%|pourcent|taux")
+        self.pourcentages = set(self.valeurs.get("pourcentage", set())) | sur_les_lignes(_LIGNE_POURCENT)
         # temperatures : tous les nombres d'une ligne qui parle de temperature (« 57 °C (min 48, max 92) »)
         self.temperatures = {float(x.replace(",", ".")) for ligne in self.texte.splitlines()
                              if "°" in ligne or "temp" in ligne for x in re.findall(r"-?\d+(?:[,.]\d+)?", ligne)}
@@ -226,8 +290,8 @@ class Sources:
         difference ou produit de deux nombres lus ; taille = somme ou difference de deux tailles lues (« utilise =
         total - libre ») ; temperature = ecart entre deux temperatures lues."""
         if genre == "date":
-            ecarts = [int(n) * (7 if u.startswith("semaine") else 1)
-                      for n, u in re.findall(r"(\d+)\s(jours?|semaines?)", phrase)]
+            ecarts = [int(n) * (7 if u.startswith(("semaine", "week")) else 1)
+                      for n, u in _ECARTS.findall(phrase)]
             for g2, _, k2, *_ in donnees(phrase)[0]:
                 if g2 == "date" and k2 != k and k2 in self.valeurs.get("date", set()):
                     for e in ecarts:
@@ -269,7 +333,7 @@ class Sources:
             lues = [k2 for g2, _, k2, _, _, d2 in donnees(phrase)[0] if g2 == "taille" and self.connue(g2, k2, d2)]
             return any(abs(r - k) <= max(0.006 * k, 0.051 * 10 ** (len(str(int(k))) - 4))
                        for a in lues for b in lues if a != b for r in (a + b, abs(a - b)))
-        if genre == "température" and re.search(r"\b(ecart|difference)\b|°\s?c? de (plus|moins)\b", phrase):
+        if genre == "température" and _ECART_TEMPERATURE.search(phrase):
             t = sorted(self.temperatures)[:300]
             return any(abs(abs(a - b) - k) <= 1 for a in t for b in t)
         return False
@@ -308,9 +372,11 @@ def absences(texte, sources):
         debut, phrase = _phrase(t, m.start())
         origine = texte[debut:debut + len(phrase)]   # memes positions (simple garde la longueur)
         noms = {simple(n) for n in re.findall(r"\b[A-ZÉÈÀÂÎÔ][\wéèêàâçîôû-]{2,}", origine)}
-        noms -= set(JOURS) | {"la", "le", "les", "page", "site"}
-        for jour in (j for j in JOURS if re.search(rf"\b{j}\b", phrase)):
-            motif = re.compile(rf"\b{jour}\b\s?:?\s?(\d{{1,2}}\s?(?:h|:)\s?\d{{0,2}}[^\n]{{0,40}})")
+        jours = JOURS + (JOURS_EN if motifs.anglais() else ())
+        noms -= set(jours) | {"la", "le", "les", "page", "site"} | (_PAS_DES_NOMS_EN if motifs.anglais() else set())
+        for jour in (j for j in jours if re.search(rf"\b{j}\b", phrase)):
+            motif = re.compile(rf"\b{jour}\b\s?:?\s?(\d{{1,2}}\s?(?:h|:)\s?\d{{0,2}}[^\n]{{0,40}})" if jour in JOURS else
+                               rf"\b{jour}s?\b\s?:?\s?(\d{{1,2}}(?::\d{{2}})?\s?(?:h|:|[ap]\.?m)[^\n]{{0,40}})")
             trouve = next((x.group(0).strip() for s in sources.textes for x in motif.finditer(s)
                            if any(n in s[max(0, x.start() - 1500):x.end() + 200] for n in noms)), None)
             if trouve:
@@ -350,25 +416,57 @@ _RE_JOUR_DATE = re.compile(rf"\b({'|'.join(JOURS)})\s+(\d{{1,2}}|1er)\s+({_NOMS_
 _RE_RELATIF = re.compile(r"\b(apres-demain|apres demain|avant-hier|aujourd'hui|aujourdhui|demain|hier)\b")
 
 
-def _date_du_texte(jour, mois, annee, maintenant):
+def _date_du_texte(jour, mois, annee, maintenant, noms=MOIS):
     """La date ecrite ; sans annee, celle qui tombe le plus pres de maintenant (« 2 janvier » en decembre = l'an
     prochain)."""
     j = 1 if jour == "1er" else int(jour)
     if annee:
         try:
-            return date(int(annee), MOIS[mois], j)
+            return date(int(annee), noms[mois], j)
         except ValueError:
             return None
     candidats = []
     for a in (maintenant.year - 1, maintenant.year, maintenant.year + 1):
         try:
-            candidats.append(date(a, MOIS[mois], j))
+            candidats.append(date(a, noms[mois], j))
         except ValueError:
             pass
     return min(candidats, key=lambda d: abs((d - maintenant.date()).days)) if candidats else None
 
 
 def incoherences(texte, maintenant):
+    """Les jours et les dates faux d'un texte, en francais, et en anglais aussi quand Agent Local parle anglais."""
+    return _incoherences_fr(texte, maintenant) + (_incoherences_en(texte, maintenant) if motifs.anglais() else [])
+
+
+_DECALAGES_EN = {"today": 0, "tomorrow": 1, "day after tomorrow": 2, "yesterday": -1, "day before yesterday": -2}
+_RE_JOUR_DATE_EN = re.compile(rf"\b(?P<jour>{'|'.join(JOURS_EN)}),?\s+(?:(?P<mois>{_NOMS_MOIS_EN})\.?\s+(?P<n>\d{{1,2}}){_EME}\b"
+                              rf"|(?:the\s+)?(?P<n2>\d{{1,2}}){_EME}\s+(?:of\s+)?(?P<mois2>{_NOMS_MOIS_EN})\b\.?)"
+                              rf"(?:,?\s+(?P<an>\d{{4}}))?")
+_RE_RELATIF_EN = re.compile(r"\b(day after tomorrow|day before yesterday|today|tomorrow|yesterday)\b")
+
+
+def _incoherences_en(texte, maintenant):
+    """« Wednesday, December 2, 2026 » qui n'est pas un mercredi ; « tomorrow is Friday » qui ne l'est pas."""
+    t, res, mois = simple(texte), [], list(MOIS_EN)[:12]
+    for m in _RE_JOUR_DATE_EN.finditer(t):
+        d = _date_du_texte(m["n"] or m["n2"], m["mois"] or m["mois2"], m["an"], maintenant, MOIS_EN)
+        if d and JOURS_EN[d.weekday()] != m["jour"]:
+            res.append(("jour", texte[m.start():m.end()], m.start(), m.end(),
+                        f"{mois[d.month - 1].capitalize()} {d.day}, {d.year} is a {JOURS_EN[d.weekday()].capitalize()}, "
+                        f"not a {m['jour'].capitalize()}"))
+    for m in _RE_RELATIF_EN.finditer(t):
+        attendu = maintenant.date() + timedelta(days=_DECALAGES_EN[m.group(1)])
+        jour = re.match(rf"[\s,(]*(?:is |it's |it is |we're |we are )?({'|'.join(JOURS_EN)})\b", t[m.end():m.end() + 40])
+        if jour and jour.group(1) != JOURS_EN[attendu.weekday()]:
+            fin = m.end() + jour.end()
+            res.append(("jour", texte[m.start():fin].strip(), m.start(), fin,
+                        f"today is {JOURS_EN[maintenant.weekday()].capitalize()}, {mois[maintenant.month - 1].capitalize()} "
+                        f"{maintenant.day}: {m.group(1)} is {JOURS_EN[attendu.weekday()].capitalize()}"))
+    return res
+
+
+def _incoherences_fr(texte, maintenant):
     """Les jours de la semaine faux (« mercredi 2 decembre 2026 » doit etre un mercredi) et les « demain »,
     « aujourd'hui », « hier »... qui ne correspondent pas a la date du programme. Liste de (genre, ecriture d'origine,
     debut, fin, explication)."""
@@ -405,19 +503,30 @@ def incoherences(texte, maintenant):
 # ---------- dates et montants classes (8g, 30/11/2026 : deux dates de peremption citees dans le
 # mauvais ordre par le message Telegram d'une tache) : l'ordre et les « dans les N jours » sont refaits par le
 # programme, jamais laisses au modele.
-_RE_DATE_COMPLETE = re.compile(rf"(?<![\d/.])(\d{{1,2}})/(\d{{1,2}})/(\d{{4}}|\d{{2}})(?![\d/])|(?<!\d)(\d{{4}})-(\d{{2}})-(\d{{2}})(?!\d)"
-                               rf"|(?<![\d,.])(\d{{1,2}}|1er)\s({_NOMS_MOIS})\s(\d{{4}})\b")
-_CROISSANT = re.compile(r"\b(?:les? plus proches?|la plus proche|le plus tot|la plus tot|les plus tot|en premier|d'abord|"
-                        r"les? prochaines?|la prochaine|par ordre chronologique|du plus proche)\b")
-_DECROISSANT_DATES = re.compile(r"\b(?:les? plus (?:lointaine?s?|tardi(?:f|ve)s?)|la plus lointaine|le plus tard|"
-                                r"du plus lointain)\b")
-_DANS_N_JOURS = re.compile(r"\bdans les (\d{1,3}) (?:prochains |prochaines )?jours\b")
-_AUCUN = re.compile(r"\b(?:aucun|aucune|rien|pas de|personne|ne \w+ (?:pas|jamais))\b")
-_MONTANT_DECROISSANT = re.compile(r"\b(?:le plus cher|la plus chere|les plus chers|le plus eleve|la plus elevee|"
-                                  r"les plus eleves|le plus gros|la plus grosse|du plus cher|du plus eleve|"
-                                  r"ordre decroissant)\b")
-_MONTANT_CROISSANT = re.compile(r"\b(?:le moins cher|la moins chere|les moins chers|le plus bas|la plus basse|"
-                                r"du moins cher|du plus bas|ordre croissant)\b")
+_RE_DATE_COMPLETE = Motif(rf"(?<![\d/.])(\d{{1,2}})/(\d{{1,2}})/(\d{{4}}|\d{{2}})(?![\d/])|(?<!\d)(\d{{4}})-(\d{{2}})-(\d{{2}})(?!\d)"
+                          rf"|(?<![\d,.])(\d{{1,2}}|1er)\s({_NOMS_MOIS})\s(\d{{4}})\b",
+                          rf"(?<![\d,.])\b({_NOMS_MOIS_EN})\.?\s(\d{{1,2}}){_EME},?\s(\d{{4}})\b"
+                          rf"|(?<![\d,.])(\d{{1,2}}){_EME}\s(?:of\s)?({_NOMS_MOIS_EN})\b\.?,?\s(\d{{4}})\b")
+_CROISSANT = Motif(r"\b(?:les? plus proches?|la plus proche|le plus tot|la plus tot|les plus tot|en premier|d'abord|"
+                   r"les? prochaines?|la prochaine|par ordre chronologique|du plus proche)\b",
+                   r"\b(?:the (?:nearest|soonest|earliest|next|closest)|soonest|earliest|first|next|"
+                   r"in chronological order|from (?:the )?(?:nearest|soonest|earliest))\b")
+_DECROISSANT_DATES = Motif(r"\b(?:les? plus (?:lointaine?s?|tardi(?:f|ve)s?)|la plus lointaine|le plus tard|"
+                           r"du plus lointain)\b",
+                           r"\b(?:the (?:latest|furthest|farthest)|from (?:the )?(?:latest|furthest|farthest))\b")
+_DANS_N_JOURS = Motif(r"\bdans les (\d{1,3}) (?:prochains |prochaines )?jours\b",
+                      r"\b(?:within|in|over)(?: the)? (?:next |coming )?(\d{1,3}) days\b")
+_AUCUN = Motif(r"\b(?:aucun|aucune|rien|pas de|personne|ne \w+ (?:pas|jamais))\b",
+               r"\b(?:no|none|nothing|nobody|not|never)\b|n't\b")
+_MONTANT_DECROISSANT = Motif(r"\b(?:le plus cher|la plus chere|les plus chers|le plus eleve|la plus elevee|"
+                             r"les plus eleves|le plus gros|la plus grosse|du plus cher|du plus eleve|"
+                             r"ordre decroissant)\b",
+                             r"\b(?:the most expensive|the highest|the largest|the biggest|from (?:the )?(?:most expensive|"
+                             r"highest)|descending order)\b")
+_MONTANT_CROISSANT = Motif(r"\b(?:le moins cher|la moins chere|les moins chers|le plus bas|la plus basse|"
+                           r"du moins cher|du plus bas|ordre croissant)\b",
+                           r"\b(?:the cheapest|the least expensive|the lowest|from (?:the )?(?:cheapest|lowest)|"
+                           r"ascending order)\b")
 
 
 def _dates_completes(t, debut, fin):
@@ -425,8 +534,11 @@ def _dates_completes(t, debut, fin):
     for m in _RE_DATE_COMPLETE.finditer(t, debut, fin):
         g = m.groups()
         try:
-            if g[0]:
-                d = date(int(g[2]) + (2000 if len(g[2]) == 2 else 0), int(g[1]), int(g[0]))
+            if m.re is _RE_DATE_COMPLETE.en:   # « March 3, 2026 », « 3rd of March 2026 »
+                d = date(int(g[2] or g[5]), MOIS_EN[g[0] or g[4]], int(g[1] or g[3]))
+            elif g[0]:   # en anglais, un mois au-dela de 12 dit l'ordre americain (12/20/2026)
+                a, mo, j = int(g[2]) + (2000 if len(g[2]) == 2 else 0), int(g[1]), int(g[0])
+                d = date(a, j, mo) if mo > 12 and motifs.anglais() else date(a, mo, j)
             elif g[3]:
                 d = date(int(g[3]), int(g[4]), int(g[5]))
             else:
@@ -471,7 +583,7 @@ def classements(texte, maintenant):
                                 f"{_ecrite(limite)})"))
                     break
         if _MONTANT_DECROISSANT.search(phrase) or _MONTANT_CROISSANT.search(phrase):
-            montants = [(_nombre(m.group(0)), m.start(), m.end()) for m in _RE["montant"].finditer(t, p.start(), p.end())]
+            montants = [(_nombre_lu(m.group(0)), m.start(), m.end()) for m in _RE["montant"].finditer(t, p.start(), p.end())]
             montants = [x for x in montants if x[0] is not None]
             sens = -1 if _MONTANT_DECROISSANT.search(phrase) else 1
             for (a, _, _), (b, _, fin_b) in zip(montants, montants[1:]):

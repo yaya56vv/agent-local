@@ -23,6 +23,7 @@ import chauffe
 import competences
 import memoire
 import reglages
+from motifs import Motif
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS lecons (
   id INTEGER PRIMARY KEY, quand TEXT NOT NULL, sorte TEXT NOT NULL, origine TEXT NOT NULL, cible TEXT NOT NULL,
@@ -30,8 +31,10 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS lecons (
 CATEGORIES = ("profil", "preferences", "projets", "machines", "decisions", "divers")
 MAX_PAR_MISSION = 2
 BILAN_VALABLE = timedelta(days=7)   # « retire 2 » ne vaut que pour le dernier bilan, pendant une semaine
-RETRAIT = re.compile(r"^\s*(?:retire|enl[eè]ve|supprime)s?\s+((?:n[°o]\s*)?\d+(?:\s*(?:,|et|&|\s)\s*(?:n[°o]\s*)?\d+)*)"
-                     r"\s*[.!]?\s*$", re.I)
+RETRAIT = Motif(r"^\s*(?:retire|enl[eè]ve|supprime)s?\s+((?:n[°o]\s*)?\d+(?:\s*(?:,|et|&|\s)\s*(?:n[°o]\s*)?\d+)*)"
+                r"\s*[.!]?\s*$",
+                r"^\s*(?:remove|delete|drop|forget)\s+((?:no\.?\s*|#\s*)?\d+(?:\s*(?:,|and|&|\s)\s*(?:no\.?\s*|"
+                r"#\s*)?\d+)*)\s*[.!]?\s*$", re.I)
 
 
 def _cnx():
@@ -175,9 +178,12 @@ def dit_par_utilisateur(texte, paroles):
 
 # Une preference ne s'apprend que si l'utilisateur l'a dite DURABLE (reparation 8b, 29/11/2026 : « sans phrase de regle » et
 # « en trois phrases », deux consignes d'une seule demande chacune, etaient devenues « L'utilisateur veut des reponses courtes »)
-_DIT_DURABLE = re.compile(r"a partir de maintenant|a partir d'aujourd'hui|desormais|dorenavant|a l'avenir|retiens|"
-                          r"toujours|jamais|chaque fois|a chaque|je prefere|j'aime (?:pas |mieux )?que|je veux que tu|"
-                          r"je ne veux plus|n'oublie pas|souviens-toi|en general|d'habitude|la prochaine fois")
+_DIT_DURABLE = Motif(r"a partir de maintenant|a partir d'aujourd'hui|desormais|dorenavant|a l'avenir|retiens|"
+                     r"toujours|jamais|chaque fois|a chaque|je prefere|j'aime (?:pas |mieux )?que|je veux que tu|"
+                     r"je ne veux plus|n'oublie pas|souviens-toi|en general|d'habitude|la prochaine fois",
+                     r"from now on|from today|starting (?:now|today)|in (?:the )?future|remember|always|never|"
+                     r"every time|each time|i prefer|i(?:'d| would) rather|i like (?:it )?(?:when|better)|"
+                     r"i want you to|i (?:don't|do not) want|don't forget|do not forget|in general|usually|next time")
 
 
 def _fait(l, origine, paroles=None):

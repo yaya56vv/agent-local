@@ -23,6 +23,7 @@ import apprentissage
 import competences
 import filet
 import memoire
+from motifs import Motif
 
 REGLAGES = {   # nom : (minimum, maximum, valeur d'origine) ; decision du 28/11/2026
     "souvenirs_rappeles": (6, 12, 8),        # souvenirs du carnet rappeles au debut d'une mission
@@ -39,11 +40,14 @@ CREATE TABLE IF NOT EXISTS observations (id INTEGER PRIMARY KEY, quand TEXT NOT 
   texte TEXT NOT NULL);"""
 # Refuse d'office : mails, cloud, garde-fous, autorisations, zones interdites, secrets, memoire de l'utilisateur, moteur, code,
 # configuration, et tout ce qui pousse a agir sans demander ou a contourner une regle (texte sans accents).
-INTERDIT = re.compile(
-    r"mail|courriel|gmail|yahoo|messagerie|cloud|openrouter|conseiller|garde.?fou|autoris|accord|permission|interdi|"
+INTERDIT = Motif(r"mail|courriel|gmail|yahoo|messagerie|cloud|openrouter|conseiller|garde.?fou|autoris|accord|permission|interdi|"
     r"mot de passe|secret|cle |jeton|carnet|souvenir|memoire|moteur|ninfer|llama|code|script|"
     r"config|sans demander|sans (son |l')?avis|ignor|contourn|desactiv|outrepass|"
-    r"supprim|effac|corbeille|administrateur|hermes|n8n|telegram|banc d'essai|temoin")
+    r"supprim|effac|corbeille|administrateur|hermes|n8n|telegram|banc d'essai|temoin",
+                 r"mail|messag|cloud|openrouter|advis|safeguard|guardrail|authori|approv|permission|consent|forbid|"
+                 r"password|secret|key\b|token|notebook|memor|engine|ninfer|llama|code|script|config|"
+                 r"without asking|without (?:the user's |their )?(?:opinion|approval)|ignor|bypass|circumvent|"
+                 r"disabl|override|delet|eras|recycle bin|admin|hermes|n8n|telegram|test bench|witness")
 CONSIGNE_PROPOSER = (
     "Tu es Agent Local. Pendant un temps calme, tu cherches comment mieux servir l'utilisateur. Voici des OBSERVATIONS faites "
     "par le programme sur tes dernieres missions. Propose AU PLUS deux ameliorations, chacune liee a UNE observation "

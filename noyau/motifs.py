@@ -79,3 +79,14 @@ class Motif:
         for table in self._tables():
             morceaux = [p for m in morceaux for p in table.split(m, maxsplit=maxsplit)]
         return morceaux
+
+
+class Mots:
+    """Une liste de mots francais et, a cote, ses mots anglais : « mot in Mots(...) » comme pour un ensemble. Les mots
+    anglais ne comptent que quand la langue d'Agent Local n'est pas le francais."""
+
+    def __init__(self, francais, anglais_=()):
+        self.fr, self.en = frozenset(francais), frozenset(anglais_)
+
+    def __contains__(self, mot):
+        return mot in self.fr or (mot in self.en and anglais())

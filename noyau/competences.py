@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from memoire import MOTS_VIDES
+from motifs import Mots
 from langue import t as tr
 
 CLASSEUR = Path(__file__).parent / "competences"
@@ -187,7 +188,8 @@ def supprimer(nom):
 
 # Les mots qui disent la FORME de la reponse (« avec un tableau », « en une phrase ») et non son sujet ne choisissent
 # jamais une fiche (28/11/2026 : « tableau » faisait proposer une fiche sans rapport pour une question de chauffage).
-FORME_DE_REPONSE = ("table", "liste", "phras", "ligne", "resum", "court", "detai", "forma")
+FORME_DE_REPONSE = Mots(("table", "liste", "phras", "ligne", "resum", "court", "detai", "forma"),
+                        ("list", "lists", "sente", "line", "lines", "summa", "short", "bulle"))
 
 
 def _trouve(m, mots):
@@ -207,15 +209,18 @@ MOT_COMMUN = 4   # un mot present dans le nom ou la description de 4 fiches ou p
 # ne marche plus ») : l'accent est garde, pour la recherche seulement.
 # seances 6 et 7 du 28/11/2026 : « vérifie » faisait proposer verifier-espace-disque pour une copie de lettre, et
 # « cherche » recherche-internet pour une recherche dans le coffre « Mes idées »
-VERBES_DE_DEMANDE = {"trouve", "trouver", "trouves", "enregistre", "enregistrer", "enregistres", "enregistrez",
-                     "verifie", "verifier", "verifies", "verifiez", "cherche", "chercher", "cherches", "cherchez"}
+VERBES_DE_DEMANDE = Mots({"trouve", "trouver", "trouves", "enregistre", "enregistrer", "enregistres", "enregistrez",
+                     "verifie", "verifier", "verifies", "verifiez", "cherche", "chercher", "cherches", "cherchez"},
+                         {"find", "finds", "save", "saves", "check", "checks", "search", "searches", "look"})
 # Seance 8 du 28/11/2026 : « A partir de maintenant, mes resumes de mails font cinq points au maximum, le plus urgent
 # en premier » faisait proposer des fiches sans rapport (« partir », « urgent »). Ces mots disent QUAND ou DANS QUEL
 # ORDRE, jamais le sujet : ils ne designent aucune fiche. « emploi » non plus (« mon nouvel emploi » dans une lettre).
-MOTS_SANS_SUJET = {"emploi", "emplois", "partir", "maintenant", "desormais", "dorenavant", "urgent", "urgente", "urgents", "urgentes",
+MOTS_SANS_SUJET = Mots({"emploi", "emplois", "partir", "maintenant", "desormais", "dorenavant", "urgent", "urgente", "urgents", "urgentes",
                    "urgence", "premier", "premiere", "premiers", "maximum", "minimum", "seulement",
                    # reparation 8b : « quelles sont… », « chacune avec sa source », « aussi en PDF »
-                   "quelles", "quels", "quelle", "quel", "chacune", "chacun", "aussi"}
+                   "quelles", "quels", "quelle", "quel", "chacune", "chacun", "aussi"},
+                       {"job", "jobs", "now", "onwards", "urgent", "urgently", "first", "maximum", "minimum", "only",
+                        "which", "what", "each", "also"})
 DEMANDE_LONGUE = 20   # mots significatifs : une longue demande touche beaucoup de fiches par hasard (reparation 8b)
 PROCHE = 0.7          # une seconde fiche n'est proposee que si sa note atteint 70 % de la meilleure
 _MARCHE = re.compile(r"(?i)\bmarch[ée]s?\b")

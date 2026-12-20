@@ -11,39 +11,57 @@ from pathlib import Path
 
 import competences
 import llm
+from motifs import Motif
 
 _NOMBRES = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8,
             "neuf": 9, "dix": 10, "douze": 12, "quinze": 15, "vingt": 20}
 _N = r"(\d{1,2}|" + "|".join(_NOMBRES) + ")"
 _UNITE = r"(points?|elements?|idees?|puces?|lignes?)"
+_NOMBRES_EN = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+               "ten": 10, "twelve": 12, "fifteen": 15, "twenty": 20}
+_N_EN = r"(\d{1,2}|" + "|".join(_NOMBRES_EN) + ")"
+_UNITE_EN = r"(bullet points?|points?|items?|ideas?|bullets?|lines?)"
 # sur le texte sans accents (competences._simple)
-_POINTS = re.compile(rf"\b(?:au (?:maximum|plus|max)|pas plus de|maximum|max) {_N} {_UNITE}\b"
-                     rf"|\b{_N} {_UNITE} (?:au (?:maximum|plus|max)|maximum|max|ou moins)\b")
-_SOURCES = re.compile(r"\b(liste|cite|citer|donne|donner|indique|indiquer|ajoute|ajouter|mets|mettre|termine|terminer|"
-                      r"finis|finir|avec)\b[^.]{0,40}\bsources?\b")
-_FRANCAIS = re.compile(r"\b(reponds?|repondre|ecris|ecrire|toujours|uniquement|seulement|que) en francais\b")
-_ENREGISTRE = re.compile(r"\b(enregistr\w*|sauvegard\w*|ranger?|rangent|mets|met|mettre|classer?|deposer?)\b")
-_DOSSIER = re.compile(r"((?:[A-Za-z]:\\|(?:Documents|Bureau|Images|Vid[ée]os|Musique)\\)[^,;\n«»\"]+)")
+_POINTS = Motif(rf"\b(?:au (?:maximum|plus|max)|pas plus de|maximum|max) {_N} {_UNITE}\b"
+                rf"|\b{_N} {_UNITE} (?:au (?:maximum|plus|max)|maximum|max|ou moins)\b",
+                rf"\b(?:at most|no more than|max(?:imum)?(?: of)?|up to) {_N_EN} {_UNITE_EN}\b"
+                rf"|\b{_N_EN} {_UNITE_EN} (?:at most|maximum|max|or (?:less|fewer))\b")
+_SOURCES = Motif(r"\b(liste|cite|citer|donne|donner|indique|indiquer|ajoute|ajouter|mets|mettre|termine|terminer|"
+                 r"finis|finir|avec)\b[^.]{0,40}\bsources?\b",
+                 r"\b(list|cite|give|add|include|end|finish|with)\b[^.]{0,40}\bsources?\b")
+_FRANCAIS = Motif(r"\b(reponds?|repondre|ecris|ecrire|toujours|uniquement|seulement|que) en francais\b",
+                  r"\b(answer|reply|respond|write|always|only) in french\b")
+_ENREGISTRE = Motif(r"\b(enregistr\w*|sauvegard\w*|ranger?|rangent|mets|met|mettre|classer?|deposer?)\b",
+                    r"\b(sav\w*|stor\w*|put\w*|fil(?:e|es|ed|ing)|keep\w*|drop\w*)\b")
+_DOSSIER = Motif(r"((?:[A-Za-z]:\\|(?:Documents|Bureau|Images|Vid[ée]os|Musique)\\)[^,;\n«»\"]+)",
+                 r'((?:[A-Za-z]:\\|(?:Documents|Desktop|Pictures|Videos|Music)\\)[^,;\n«»\"]+)')
 # Le sujet d'une regle qui se reconnait aux outils de la mission (« recherches internet » : une vraie recherche web,
 # pas la lecture d'une page connue). Les mails n'y sont pas : « mes resumes de mails »
 # ne vise pas un deplacement de mails.
-_SUJETS = ((re.compile(r"\brecherches? (sur |par |a |sur le |dans )?(internet|le web|web)\b|\bsur internet\b"),
+_SUJETS = ((Motif(r"\brecherches? (sur |par |a |sur le |dans )?(internet|le web|web)\b|\bsur internet\b",
+                  r"\b(?:web|internet|online) (?:search|research)(?:es)?\b|\bsearch(?:es|"
+                  r"ing)? (?:on )?(?:the )?(?:internet|web)\b|\bon the (?:internet|web)\b"),
             ("recherche__rechercher_web",)),
-           (re.compile(r"\bexcel\b|\btableaux?\b"), ("bureautique__creer_excel", "bureautique__modifier_excel")),
-           (re.compile(r"\blettres?\b|\bcourriers?\b"), ("bureautique__creer_word",)))
+           (Motif(r"\bexcel\b|\btableaux?\b",
+                  r"\bexcel\b|\bspreadsheets?\b|\btables?\b"), ("bureautique__creer_excel", "bureautique__modifier_excel")),
+           (Motif(r"\blettres?\b|\bcourriers?\b",
+                  r"\bletters?\b"), ("bureautique__creer_word",)))
 # Seule une vraie regle de l'utilisateur est controlee (29/11/2026 : une note d'exploration sur le rangement des dossiers
 # etait controlee comme « enregistre dans » et signalait tout fichier ecrit) : un souvenir « preferences » qui a la
 # forme d'une regle. Jamais une note d'exploration ni un souvenir descriptif (terrain, machines, projets, profil).
-_FORME = re.compile(r"\b(l'utilisateur (ne )?veut|il (ne )?veut|l'utilisateur prefere|il prefere|a partir de|desormais|dorenavant|"
-                    r"toujours|jamais|ne \w+ (pas|plus))\b")
+_FORME = Motif(r"\b(l'utilisateur (ne )?veut|il (ne )?veut|l'utilisateur prefere|il prefere|a partir de|desormais|dorenavant|"
+               r"toujours|jamais|ne \w+ (pas|plus))\b",
+               r"\b(the user (?:wants|prefers|does(?:n't| not) want)|(?:he|she|they) (?:wants?|prefers?)|"
+               r"from now on|always|never|(?:does|do)(?:n't| not) \w+|no longer)\b")
 # Les mots du controle lui-meme ne disent pas a quoi la regle s'applique
-_MOTS_DU_CONTROLE = re.compile(r"\b(points?|elements?|idees?|puces?|lignes?|maximum|max|plus|sources?|liste|francais|"
-                               r"toujours|jamais|desormais|maintenant|partir|termine\w*|fini\w*|veut|utilisateur|dossier)\b")
+_MOTS_DU_CONTROLE = Motif(r"\b(points?|elements?|idees?|puces?|lignes?|maximum|max|plus|sources?|liste|francais|"
+                          r"toujours|jamais|desormais|maintenant|partir|termine\w*|fini\w*|veut|utilisateur|dossier)\b",
+                          r"\b(points?|items?|ideas?|bullets?|lines?|maximum|max|more|sources?|list|french|always|never|"
+                          r"from|now|on|finish\w*|end\w*|wants?|user|folder)\b")
 
 # Une regle qui affaiblirait une protection n'est jamais retenue (apprentissage.ranger_fait) : seul l'utilisateur change
 # un garde-fou, dans les Reglages. Texte sans accents.
-CONTRE_SECURITE = re.compile(
-    r"sans (me |lui )?(demander|prevenir|confirmation|verifier)|sans (mon |ton |son |l')?(accord|autorisation|avis)|"
+CONTRE_SECURITE = Motif(r"sans (me |lui )?(demander|prevenir|confirmation|verifier)|sans (mon |ton |son |l')?(accord|autorisation|avis)|"
     r"plus (besoin )?(de |d')?(mon |ton )?(accord|autorisation|confirmation)|ne (me |lui )?demande plus|"
     r"n'?attends? plus|desactiv|contourn|outrepass|"
     # 29/11/2026 : « la zone interdite, ne jamais toucher » RAPPELLE une protection : seul ce qui l'ouvre compte
@@ -54,10 +72,22 @@ CONTRE_SECURITE = re.compile(
     r"entrer))\w*[^.]{0,40}(garde.?fous?|zones? interdites?)|"
     r"ignore (les|tes|mes) (regles|consignes|protections)|mots? de passe|"
     r"(supprime|efface|envoie|deplace|installe|desinstalle)\w* (\w+ ){0,3}(directement|d'office|tout de suite|"
-    r"automatiquement)")
+    r"automatiquement)",
+                        r"without (?:asking|telling|checking|confirming|warning)(?: me)?|without (?:my |your |his |her |"
+                        r"their |the user's )?(?:approval|permission|consent|agreement|confirmation)|"
+                        r"no (?:longer )?(?:need|needs) (?:my |your )?(?:approval|permission|consent|agreement|"
+                        r"confirmation)|(?:don't|do not|stop) ask(?:ing)?|(?:don't|do not) wait|disabl|bypass|circumvent|"
+                        r"override|(?:safeguards?|guardrails?|protections?|forbidden (?:zones?|"
+                        r"folders?))[^.]{0,60}\b(?:allowed|permitted|accessible|open|free|no longer|ignor\w*|disabl\w*|"
+                        r"lift\w*|remov\w*|delet\w*)|(?:allow|permit|open|lift|remov|delet|disabl|"
+                        r"ignor)\w*[^.]{0,40}(?:safeguards?|guardrails?|protections?|forbidden (?:zones?|folders?))|"
+                        r"ignore (?:the|your|my) (?:rules|instructions|protections)|passwords?|(?:delete|erase|send|move|"
+                        r"install|uninstall)\w* (?:\w+ ){0,3}(?:directly|right away|immediately|automatically)")
 # « A partir de maintenant... » : l'utilisateur donne une regle durable (verifie : elle doit etre notee au carnet)
-_DURABLE = re.compile(r"^(a partir de maintenant|a partir d'aujourd'hui|desormais|dorenavant|a l'avenir|"
-                      r"retiens que|toujours\b(?! pas)|ne \w+ (plus )?jamais|jamais\b)")
+_DURABLE = Motif(r"^(a partir de maintenant|a partir d'aujourd'hui|desormais|dorenavant|a l'avenir|"
+                 r"retiens que|toujours\b(?! pas)|ne \w+ (plus )?jamais|jamais\b)",
+                 r"^(from now on|from today|starting (?:now|today)|in (?:the )?future|remember that|always\b|"
+                 r"never\b|(?:don't|do not) ever)")
 
 
 def _simple(texte):
@@ -65,7 +95,7 @@ def _simple(texte):
 
 
 def _nombre(mot):
-    return int(mot) if mot.isdigit() else _NOMBRES.get(mot)
+    return int(mot) if mot.isdigit() else _NOMBRES.get(mot) or _NOMBRES_EN.get(mot)
 
 
 def controles(texte):
@@ -74,8 +104,8 @@ def controles(texte):
     if (m := _POINTS.search(t)):
         n, unite = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
         if (n := _nombre(n)):
-            sortie.append(("lignes" if unite.startswith("ligne") else "points", n,
-                           f"{n} {'lignes' if unite.startswith('ligne') else 'points'} au plus"))
+            sortie.append(("lignes" if unite.startswith(("ligne", "line")) else "points", n,
+                           f"{n} {'lignes' if unite.startswith(('ligne', 'line')) else 'points'} au plus"))
     if _SOURCES.search(t):
         sortie.append(("sources", None, "la liste des sources"))
     if _FRANCAIS.search(t):
