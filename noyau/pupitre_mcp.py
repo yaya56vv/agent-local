@@ -15,6 +15,7 @@ from mcp import ClientSession, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
 
 from langue import t as tr
+import etiquettes
 
 DELAI_BRANCHEMENT = 120   # s par serveur ; au-dela, « erreur : delai depasse » et le demarrage continue sans lui
 PLAFOND, MARGE = 360, 30   # s : plafond d'un appel d'outil (LibreOffice : 120 s de Stirling + 180 s), marge du delai
@@ -152,7 +153,7 @@ class PupitreMCP:
             asyncio.ensure_future(session.send_notification(avis))   # meme si cette tache est annulee
             if isinstance(e, asyncio.CancelledError):
                 raise
-            return tr("commun.erreur_deux_points") + (f"delai depasse ({plafond} s) : l'outil ne repondait plus, il a "
+            return etiquettes.tete(etiquettes.ERREUR) + (f"delai depasse ({plafond} s) : l'outil ne repondait plus, il a "
                                                       "ete arrete. Change d'approche ou decoupe le travail.")
         finally:
             self.en_cours.pop(jeton, None)
@@ -163,7 +164,7 @@ class PupitreMCP:
                     self.occupe += fin - max(self._occupe_depuis, self.debut_mission)
         # un texte vide reste vide (29/11/2026 : un dossier vide revenait « [text] », pris pour le contenu d'un autre)
         morceaux = [c.text if c.type == "text" else f"[{c.type}]" for c in res.content]
-        return (tr("commun.erreur_deux_points") if res.isError else "") + ("\n".join(morceaux).strip()
+        return (etiquettes.tete(etiquettes.ERREUR) if res.isError else "") + ("\n".join(morceaux).strip()
                                                                            or "(resultat vide)")
 
     async def debrancher(self):

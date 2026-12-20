@@ -18,6 +18,7 @@ from pathlib import Path
 from langue import t as tr
 
 import etats
+import etiquettes
 
 DOSSIER = Path(__file__).parent / "donnees" / "copies"
 TAILLE_MAX_FICHIER = 50 * 2**20
@@ -114,7 +115,7 @@ def refus_zone_hermes(texte, zones):
         return None
     passage = next((p.strip() for p in _PHRASES.findall(texte) if zone_citee(p, zones)), "")
     passage = passage if len(passage) <= 160 else passage[:157] + "..."
-    return ("REFUS : ton ordre a Hermes nomme une zone interdite" + (f" dans ce passage : « {passage} »" if passage
+    return (etiquettes.tete(etiquettes.REFUS) + "ton ordre a Hermes nomme une zone interdite" + (f" dans ce passage : « {passage} »" if passage
                                                                      else "") +
             ". Rien n'est parti. Enleve de ton ordre toute mention de cette zone (garde tes autres interdits), sans la "
             "nommer autrement : Hermes recoit deja de lui-meme le rappel de cet interdit. Puis renvoie la mission "
@@ -447,7 +448,7 @@ def revenir_avant(point, journal=None, zones=(), remettre=()):
             if os.path.isfile(e["chemin"]):
                 raison = _corbeille(e["chemin"])
                 if raison:
-                    echecs.append(f"ECHEC : {e['chemin']} : ta version n'a pas pu aller à la Corbeille ({raison})")
+                    echecs.append(etiquettes.tete(etiquettes.ECHEC) + f"{e['chemin']} : ta version n'a pas pu aller à la Corbeille ({raison})")
                     gardes.add(cle)
                     continue
                 faits.append(f"ta version envoyée à la Corbeille : {e['chemin']}")
@@ -483,7 +484,7 @@ def revenir_avant(point, journal=None, zones=(), remettre=()):
                     faits.append(f"envoyé à la Corbeille (créé depuis) : {f['chemin']}")
                 f["annule"] = True
             except Exception as ex:
-                echecs.append(f"ECHEC : {f['chemin']} : {ex}")
+                echecs.append(etiquettes.tete(etiquettes.ECHEC) + f"{f['chemin']} : {ex}")
     for f in dossiers:   # dossiers crees depuis le point : retires seulement s'ils sont vides
         try:
             os.rmdir(f["chemin"])

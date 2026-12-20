@@ -21,6 +21,7 @@ Fenêtre (frontend/, pywebview)
 |---|---|
 | `noyau/reglages.py` | seule porte d'entrée de la configuration : marqueurs de chemins, modules activés, niveaux d'autonomie, dossier de secrets |
 | `noyau/langue.py`, `langues/*.json` | tous les textes ; ajouter une langue = ajouter un fichier |
+| `noyau/etiquettes.py` | les étiquettes fixes (`ERREUR : `, `REFUS : `, `EN COURS`…) que le programme relit dans ses propres messages : jamais traduites, seul le texte qui les suit l'est |
 | `noyau/agent.py` | boucle de mission, outils internes (plan, artefacts, vision, bloc-notes), garde-fous 1 à 11 |
 | `noyau/llm.py` | client du modèle : flux continu, réflexion bornée, appels d'outils |
 | `noyau/pupitre_mcp.py` | branche les serveurs MCP et classe leurs outils |

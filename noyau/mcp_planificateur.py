@@ -9,6 +9,7 @@ from mcp.types import ToolAnnotations
 
 import planificateur
 from langue import t as tr
+import etiquettes
 
 serveur = FastMCP("planificateur")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -21,7 +22,7 @@ def planifier_tache(titre: str, consigne: str, rythme: str, heure: str = "", jou
         id_t, prochaine = planificateur.ajouter(titre, consigne, rythme, heure or None, jour or None,
                                                 toutes_les_minutes or None, date or None)
     except (ValueError, TypeError) as e:
-        return tr("commun.erreur_deux_points") + f"{e}"
+        return etiquettes.tete(etiquettes.ERREUR) + f"{e}"
     return (tr("mcp_planificateur.tache_programmee_premiere_execution", id_t=id_t, titre=titre, v1=planificateur.JOURS[prochaine.weekday()], prochaine=prochaine))
 
 
@@ -41,7 +42,7 @@ def lancer_tache(id_tache: int) -> str:
     titre = planificateur.lancer_maintenant(id_tache)
     return (f"Tache {id_tache} '{titre}' lancee : elle part des que cette mission est finie (30 s au plus), et sa "
             "reponse arrivera a l'utilisateur sur Telegram." if titre
-            else tr("commun.erreur_deux_points") + f"aucune tache active numero {id_tache}.")
+            else etiquettes.tete(etiquettes.ERREUR) + f"aucune tache active numero {id_tache}.")
 
 
 @serveur.tool(description=tr("outil.planificateur.supprimer_tache"))

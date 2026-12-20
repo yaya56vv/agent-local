@@ -12,6 +12,7 @@ import processus
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from langue import t as tr
+import etiquettes
 
 serveur = FastMCP("logiciels")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -50,7 +51,7 @@ def _tableau(texte, limite=12):
 
 def _verifier(identifiant):
     return None if ID_VALIDE.match(identifiant or "") else \
-        tr("mcp_logiciels.erreur_identifiant_winget_invalide_utilise")
+        (etiquettes.tete(etiquettes.ERREUR) + tr("mcp_logiciels.erreur_identifiant_winget_invalide_utilise"))
 
 
 @serveur.tool(annotations=LECTURE, description=tr("outil.logiciels.chercher_logiciel"))
@@ -80,7 +81,7 @@ def installer_logiciel(identifiant: str) -> str:
         return e
     code, texte = _winget(["install", "--id", identifiant, "--exact", "--silent",
                            "--accept-package-agreements", *COMMUN], delai=1200)
-    return (tr("mcp_logiciels.installation_reussie") if code == 0 else tr("mcp_logiciels.echec_de_l_installation_code", code=code)) + \
+    return (tr("mcp_logiciels.installation_reussie") if code == 0 else (etiquettes.tete(etiquettes.ECHEC, sep=" ") + tr("mcp_logiciels.echec_de_l_installation_code", code=code))) + \
         "\n" + "\n".join(texte.splitlines()[-8:])
 
 
@@ -100,7 +101,7 @@ def desinstaller_logiciel(identifiant: str) -> str:
         return e
     code, texte = _winget(["uninstall", "--id", identifiant, "--exact", "--silent",
                            "--accept-source-agreements", "--disable-interactivity"], delai=900)
-    return (tr("mcp_logiciels.desinstallation_reussie") if code == 0 else tr("mcp_logiciels.echec_de_la_desinstallation_code", code=code)) + \
+    return (tr("mcp_logiciels.desinstallation_reussie") if code == 0 else (etiquettes.tete(etiquettes.ECHEC, sep=" ") + tr("mcp_logiciels.echec_de_la_desinstallation_code", code=code))) + \
         "\n" + "\n".join(texte.splitlines()[-8:])
 
 

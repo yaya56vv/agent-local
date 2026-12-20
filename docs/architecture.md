@@ -21,6 +21,7 @@ Window (frontend/, pywebview)
 |---|---|
 | `noyau/reglages.py` | only entry point for configuration: path markers, enabled modules, autonomy levels, secrets folder |
 | `noyau/langue.py`, `langues/*.json` | all texts; adding a language = adding a file |
+| `noyau/etiquettes.py` | the fixed labels (`ERREUR : `, `REFUS : `, `EN COURS`…) the program reads back in its own messages: never translated, only the text after them is |
 | `noyau/agent.py` | mission loop, internal tools (plan, artifacts, vision, notepad), safety nets 1 to 11 |
 | `noyau/llm.py` | model client: continuous stream, bounded reflection, tool calls |
 | `noyau/pupitre_mcp.py` | connects MCP servers and ranks their tools |

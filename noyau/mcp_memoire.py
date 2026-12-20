@@ -9,6 +9,7 @@ from mcp.types import ToolAnnotations
 import apprentissage
 import memoire
 from langue import t as tr
+import etiquettes
 
 serveur = FastMCP("memoire")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -48,7 +49,7 @@ def remplacer_souvenir(numero: int, texte: str) -> str:
         voisins = []
         fait = apprentissage.remplacer_souvenir(numero, texte, "mission", voisins=voisins)
     except ValueError as e:
-        return tr("commun.erreur_deux_points") + f"{e}."
+        return etiquettes.tete(etiquettes.ERREUR) + f"{e}."
     if voisins:   # un fait change, ses voisins restaient vrais (signales, jamais retires seuls)
         fait += ("\nSouvenirs voisins peut-etre depasses (signales a l'utilisateur dans « Ce que j'ai appris ») : "
                  + " ; ".join(f"[{i}] {t[:120]}" for i, t in voisins)

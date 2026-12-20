@@ -20,10 +20,11 @@ import json
 import re
 
 import competences
+import etiquettes
 
 FICHIER = "etapes.json"
 REFUS_MAX = 3   # puis le modele reprend la main (L'utilisateur)
-PREFIXE = "ETAPE ATTENDUE"   # jamais « REFUS » : ce n'est pas une panne (ni reparation ciblee, ni reflexion longue)
+PREFIXE = etiquettes.ETAPE_ATTENDUE   # jamais « REFUS » : ce n'est pas une panne (ni reparation ciblee, ni reflexion longue)
 
 
 def _motif(m, texte):

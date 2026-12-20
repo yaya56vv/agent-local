@@ -3,8 +3,10 @@ le nom d'un gabarit de ce fichier, par lequel le PROGRAMME ecrit la reponse a pa
 le modele. Chaque gabarit rend (texte de la fenetre, texte pour Telegram), ou None quand un resultat est absent, en
 erreur ou d'une forme inattendue : la mission continue alors avec le modele, comme avant (jamais pire)."""
 import re
+import etiquettes
 
-_FAUTE = re.compile(r"^(ERREUR|REFUS|Impossible|DEJA FAIT)", re.M)
+_FAUTE = re.compile("^(" + "|".join(map(re.escape, (etiquettes.ERREUR, etiquettes.REFUS, "Impossible",
+                                                      etiquettes.DEJA_FAIT))) + ")", re.M)
 
 
 def _nombre(valeur):

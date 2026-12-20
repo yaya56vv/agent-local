@@ -9,6 +9,7 @@ from mcp.types import ToolAnnotations
 import apprentissage
 import competences
 from langue import t as tr
+import etiquettes
 
 serveur = FastMCP("competences")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -36,7 +37,7 @@ def creer_competence(nom: str, description: str, quand: str, etapes: list[str], 
     try:
         n, _, _ = competences.ecrire(nom, description, competences.assembler(quand, etapes, pieges))
     except ValueError as e:
-        return tr("commun.erreur_deux_points") + f"{e}"
+        return etiquettes.tete(etiquettes.ERREUR) + f"{e}"
     apprentissage.noter("methode", f"{n} : {description}", n, "mission")   # visible dans le bilan, retirable
     return f"Competence '{n}' creee."
 

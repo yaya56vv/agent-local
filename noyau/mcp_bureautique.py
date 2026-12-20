@@ -20,6 +20,7 @@ from mcp.types import ToolAnnotations
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from langue import t as tr
+import etiquettes
 
 serveur = FastMCP("bureautique")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -32,7 +33,7 @@ def _chemin_neuf(chemin, extension, remplacer=False):
     if not chemin.lower().endswith(extension):
         chemin += extension
     if os.path.exists(chemin) and not (remplacer and os.path.isfile(chemin)):
-        return None, tr("mcp_bureautique.refus_existe_deja_choisis_un", chemin=chemin)
+        return None, etiquettes.tete(etiquettes.REFUS) + tr("mcp_bureautique.refus_existe_deja_choisis_un", chemin=chemin)
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
     return chemin, ""
 
@@ -42,7 +43,7 @@ def lire_word(chemin: str) -> str:
     try:
         d = docx.Document(chemin.strip().strip('"'))
     except Exception as e:
-        return tr("mcp_bureautique.erreur_impossible_d_ouvrir_ce", e=e)
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_bureautique.erreur_impossible_d_ouvrir_ce", e=e)
     lignes = []
     for p in d.paragraphs:
         if p.text.strip():
@@ -63,7 +64,7 @@ def lire_excel(chemin: str, feuille: str = "", lignes_max: int = 200) -> str:
     try:
         cl = openpyxl.load_workbook(chemin.strip().strip('"'), data_only=True, read_only=True)
     except Exception as e:
-        return tr("mcp_bureautique.erreur_impossible_d_ouvrir_ce_2", e=e)
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_bureautique.erreur_impossible_d_ouvrir_ce_2", e=e)
     f = cl[feuille] if feuille and feuille in cl.sheetnames else cl[cl.sheetnames[0]]
     # formules jamais calculees par Excel : la valeur est vide, on montre alors la formule elle-meme
     classeur_brut = openpyxl.load_workbook(chemin.strip().strip('"'), data_only=False, read_only=True)
@@ -135,7 +136,7 @@ def creer_word(chemin: str, contenu: str, remplacer: bool = False) -> str:
             _ajouter_texte(d.add_paragraph(), brut)
     vider_tableau()
     d.save(chemin)
-    return tr("mcp_bureautique.document_word_cree", chemin=chemin)
+    return etiquettes.tete(etiquettes.WORD_CREE) + str(chemin)
 
 
 @serveur.tool(description=tr("outil.bureautique.creer_excel"))
@@ -144,7 +145,7 @@ def creer_excel(chemin: str, lignes: list[list], feuille: str = "Feuille1", remp
     if erreur:
         return erreur
     if not lignes:
-        return tr("mcp_bureautique.erreur_aucune_ligne_a_ecrire")
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_bureautique.erreur_aucune_ligne_a_ecrire")
     cl = openpyxl.Workbook()
     f = cl.active
     f.title = feuille[:31] or "Feuille1"
@@ -158,7 +159,7 @@ def creer_excel(chemin: str, lignes: list[list], feuille: str = "Feuille1", remp
         f.column_dimensions[get_column_letter(j)].width = min(60, max(10, largeur + 2))
     f.freeze_panes = "A2"
     cl.save(chemin)
-    return tr("mcp_bureautique.tableau_excel_cree_lignes", chemin=chemin, v1=len(lignes))
+    return etiquettes.tete(etiquettes.EXCEL_CREE) + str(chemin) + tr("mcp_bureautique.tableau_excel_cree_lignes", v1=len(lignes))
 
 
 def _forme(formule):
@@ -169,9 +170,9 @@ def _forme(formule):
 def _existant(chemin, extension):
     chemin = os.path.abspath(chemin.strip().strip('"'))
     if not chemin.lower().endswith(extension):
-        return None, f"ERREUR : {chemin} n'est pas un fichier {extension}."
+        return None, etiquettes.tete(etiquettes.ERREUR) + f"{chemin} n'est pas un fichier {extension}."
     if not os.path.isfile(chemin):
-        return None, f"ERREUR : {chemin} n'existe pas (pour un nouveau fichier : creer_{'excel' if extension == '.xlsx' else 'word'})."
+        return None, etiquettes.tete(etiquettes.ERREUR) + f"{chemin} n'existe pas (pour un nouveau fichier : creer_{'excel' if extension == '.xlsx' else 'word'})."
     return chemin, ""
 
 
@@ -185,16 +186,16 @@ def modifier_excel(chemin: str, lignes: list[list], feuille: str = "") -> str:
     if erreur:
         return erreur
     if not lignes:
-        return "ERREUR : aucune ligne a ecrire."
+        return etiquettes.tete(etiquettes.ERREUR) + "aucune ligne a ecrire."
     try:
         cl = openpyxl.load_workbook(chemin)
     except Exception as e:
-        return f"ERREUR : impossible d'ouvrir ce fichier Excel ({e})."
+        return etiquettes.tete(etiquettes.ERREUR) + f"impossible d'ouvrir ce fichier Excel ({e})."
     if feuille and feuille not in cl.sheetnames:
-        return f"ERREUR : pas de feuille « {feuille} » (feuilles : {', '.join(cl.sheetnames)})."
+        return etiquettes.tete(etiquettes.ERREUR) + f"pas de feuille « {feuille} » (feuilles : {', '.join(cl.sheetnames)})."
     f = cl[feuille] if feuille else cl[cl.sheetnames[0]]
     if f.max_row > 2000:
-        return "ERREUR : feuille de plus de 2000 lignes, trop grande pour etre reecrite par cet outil."
+        return etiquettes.tete(etiquettes.ERREUR) + "feuille de plus de 2000 lignes, trop grande pour etre reecrite par cet outil."
     largeur = max(f.max_column, max(len(r) if isinstance(r, list) else 1 for r in lignes))
     # reparation 8 (29/11/2026) : la formule du total remplacee par 9 sans le dire. Une formule remplacee par un
     # nombre est maintenant dite dans le resultat.
@@ -212,7 +213,7 @@ def modifier_excel(chemin: str, lignes: list[list], feuille: str = "") -> str:
     try:
         cl.save(chemin)
     except PermissionError:
-        return f"ERREUR : {chemin} est ouvert dans un autre programme (Excel ?) : ferme-le puis recommence."
+        return etiquettes.tete(etiquettes.ERREUR) + f"{chemin} est ouvert dans un autre programme (Excel ?) : ferme-le puis recommence."
     totaux = [f"ligne {l} : {v} = {t}" for l, r in enumerate(lignes, 1)
               for v in (r if isinstance(r, list) else [r]) if (t := tableur.total(f, v)) is not None]
     # 8e (30/11/2026) : comparees par colonne et par contenu, sans numero de ligne. Un total qui descend d'une ligne
@@ -223,7 +224,7 @@ def modifier_excel(chemin: str, lignes: list[list], feuille: str = "") -> str:
     remplacees = [f"{get_column_letter(c)}{l} ({ancienne} remplacee par le nombre {f.cell(l, c).value})"
                   for (l, c), ancienne in formules.items() if disparues[(c, _forme(ancienne))]
                   and isinstance(f.cell(l, c).value, (int, float)) and not isinstance(f.cell(l, c).value, bool)]
-    return (f"Tableau Excel modifie : {chemin} (feuille {f.title}, {len(lignes)} lignes)."
+    return (etiquettes.tete(etiquettes.EXCEL_MODIFIE) + f"{chemin} (feuille {f.title}, {len(lignes)} lignes)."
             + (f" Totaux calcules : {' ; '.join(totaux)}." if totaux else "")
             + (f" ATTENTION, formule(s) remplacee(s) par un nombre fixe : {' ; '.join(remplacees)}. Dis-le a l'utilisateur ; "
                "pour un PDF, garde la formule : convertir_en_pdf recalcule les formules." if remplacees else ""))
@@ -273,11 +274,11 @@ def remplacer_dans_word(chemin: str, ancien: str, nouveau: str) -> str:
     if erreur:
         return erreur
     if not ancien:
-        return "ERREUR : le texte a remplacer est vide."
+        return etiquettes.tete(etiquettes.ERREUR) + "le texte a remplacer est vide."
     try:
         d = docx.Document(chemin)
     except Exception as e:
-        return f"ERREUR : impossible d'ouvrir ce document Word ({e})."
+        return etiquettes.tete(etiquettes.ERREUR) + f"impossible d'ouvrir ce document Word ({e})."
 
     def paragraphes():
         def dans(conteneur):
@@ -314,14 +315,14 @@ def remplacer_dans_word(chemin: str, ancien: str, nouveau: str) -> str:
                 for i, r in enumerate(p.runs):
                     r.text = texte if i == 0 else ""
     if not total:
-        return (f"ERREUR : le texte « {ancien[:80]} » est introuvable dans {chemin} (rien n'a ete change). Copie-le "
+        return (etiquettes.tete(etiquettes.ERREUR) + f"le texte « {ancien[:80]} » est introuvable dans {chemin} (rien n'a ete change). Copie-le "
                 "tel que lire_word le montre, sans #, - ni ** ; un passage sur plusieurs paragraphes doit les prendre "
                 "dans l'ordre, chacun sur sa ligne ; sinon remplace un paragraphe a la fois.")
     try:
         d.save(chemin)
     except PermissionError:
-        return f"ERREUR : {chemin} est ouvert dans un autre programme (Word ?) : ferme-le puis recommence."
-    return f"Document Word modifie : {chemin} ({total} remplacement(s))."
+        return etiquettes.tete(etiquettes.ERREUR) + f"{chemin} est ouvert dans un autre programme (Word ?) : ferme-le puis recommence."
+    return etiquettes.tete(etiquettes.WORD_MODIFIE) + f"{chemin} ({total} remplacement(s))."
 
 
 if __name__ == "__main__":

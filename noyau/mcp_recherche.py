@@ -14,12 +14,13 @@ from mcp.types import ToolAnnotations
 
 from reseau import adresse_locale as _adresse_locale
 from langue import t as tr
+import etiquettes
 
 
 SEARXNG = "http://localhost:8080/search"
 serveur = FastMCP("recherche")
 LECTURE = ToolAnnotations(readOnlyHint=True)
-DOCKER_ETEINT = (tr("mcp_recherche.erreur_le_moteur_de_recherche"))
+DOCKER_ETEINT = (etiquettes.tete(etiquettes.ERREUR) + tr("mcp_recherche.erreur_le_moteur_de_recherche"))
 
 
 @serveur.tool(annotations=LECTURE, description=tr("outil.recherche.rechercher_web"))
@@ -31,9 +32,9 @@ def rechercher_web(question: str, nombre: int = 6) -> str:
     except httpx.ConnectError:
         return DOCKER_ETEINT
     except httpx.TimeoutException:
-        return (tr("mcp_recherche.erreur_searxng_tourne_mais_n"))
+        return (etiquettes.tete(etiquettes.ERREUR) + tr("mcp_recherche.erreur_searxng_tourne_mais_n"))
     except httpx.HTTPError as e:
-        return tr("mcp_recherche.erreur_searxng_a_renvoye_une", e=e)
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_recherche.erreur_searxng_a_renvoye_une", e=e)
     resultats = r.json().get("results", [])[:max(1, min(nombre, 10))]
     if not resultats:
         return tr("mcp_recherche.aucun_resultat_essaie_une_formulation")
@@ -66,9 +67,9 @@ class _Texte(HTMLParser):
 @serveur.tool(annotations=LECTURE, description=tr("outil.recherche.lire_page"))
 def lire_page(adresse: str, longueur_max: int = 6000) -> str:
     if not adresse.startswith(("http://", "https://")):
-        return tr("mcp_recherche.adresse_complete")
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_recherche.adresse_complete")
     if _adresse_locale(adresse):
-        return (tr("mcp_recherche.refus_lire_page_ne_lit"))
+        return (etiquettes.tete(etiquettes.REFUS) + tr("mcp_recherche.refus_lire_page_ne_lit"))
     try:
         r = None
         for _ in range(5):  # redirections suivies a la main, chacune verifiee
@@ -78,20 +79,20 @@ def lire_page(adresse: str, longueur_max: int = 6000) -> str:
                 break
             adresse = str(r.next_request.url) if r.next_request else urljoin(adresse, r.headers.get("location", ""))
             if _adresse_locale(adresse):
-                return tr("mcp_recherche.refus_la_page_redirige_vers")
+                return etiquettes.tete(etiquettes.REFUS) + tr("mcp_recherche.refus_la_page_redirige_vers")
         r.raise_for_status()
     except httpx.HTTPStatusError as e:
         if e.response.status_code in (401, 403, 429, 451):
             # reparation 8 (29/11/2026) : pages DGCCRF en 403, puis un contenu attribue a un texte jamais lu
-            return (f"ERREUR : page inaccessible ({e.response.status_code} : le site refuse la lecture automatique). "
+            return (etiquettes.tete(etiquettes.ERREUR) + f"page inaccessible ({e.response.status_code} : le site refuse la lecture automatique). "
                     "Essaie une autre adresse officielle (legifrance.gouv.fr, eur-lex.europa.eu, service-public.fr, "
                     "entreprendre.service-public.gouv.fr, une autre page du meme site). Si aucune ne s'ouvre, dis dans "
                     "ta reponse ET dans le document que cette source n'a pas pu etre lue, et ne lui attribue rien.")
-        return f"ERREUR : page inaccessible ({e})."
+        return etiquettes.tete(etiquettes.ERREUR) + f"page inaccessible ({e})."
     except httpx.HTTPError as e:
-        return tr("mcp_recherche.erreur_page_inaccessible", e=e)
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_recherche.erreur_page_inaccessible", e=e)
     if "html" not in r.headers.get("content-type", ""):
-        return tr("mcp_recherche.erreur_ce_n_est_pas", v1=r.headers.get('content-type', 'type inconnu'))
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_recherche.erreur_ce_n_est_pas", v1=r.headers.get('content-type', 'type inconnu'))
     analyse = _Texte()
     analyse.feed(r.text)
     texte = unescape("".join(analyse.morceaux))

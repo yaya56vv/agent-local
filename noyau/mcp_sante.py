@@ -18,6 +18,7 @@ from langue import t as tr
 
 import chauffe
 import processus
+import etiquettes
 
 serveur = FastMCP("sante")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -303,7 +304,7 @@ def sante_disques() -> str:
             time.sleep(1)
             break
     if not os.path.exists(DISKINFO):
-        return tr("mcp_sante.erreur_le_rapport_de_crystaldiskinfo") + "\n" + volumes
+        return (etiquettes.tete(etiquettes.ERREUR) + tr("mcp_sante.erreur_le_rapport_de_crystaldiskinfo")) + "\n" + volumes
     frais = os.path.getmtime(DISKINFO) > avant
     texte = open(DISKINFO, encoding="utf-8", errors="replace").read()
     if texte.count("\x00") > 10:
@@ -312,7 +313,7 @@ def sante_disques() -> str:
               "Power On Count", "Host Writes", "Percentage Used", "Available Spare", "Media and Data Integrity",
               "Error Information Log")
     lignes = [l.strip() for l in texte.splitlines() if l.strip().startswith(garder)]
-    entete = "" if frais else tr("mcp_sante.attention_rapport_ancien_la_tache")
+    entete = "" if frais else (etiquettes.tete(etiquettes.ATTENTION) + tr("mcp_sante.attention_rapport_ancien_la_tache"))
     return entete + ("\n".join(lignes) if lignes else texte[:3000]) + "\n" + volumes
 
 

@@ -13,6 +13,7 @@ from mcp.types import ToolAnnotations
 import forge
 import reglages
 from langue import t as tr
+import etiquettes
 
 _CONFIG = reglages.charger()
 ZONES = _CONFIG["autorisations"]["zones_interdites"]
@@ -26,7 +27,7 @@ def forger_outil(nom: str, description: str, parametres: dict, code: str, tests:
     try:
         return forge.forger(nom, description, parametres, code, tests)
     except ValueError as e:
-        return f"ERREUR : {e}"
+        return etiquettes.tete(etiquettes.ERREUR) + f"{e}"
 
 
 @serveur.tool(description=tr("outil.forge.utiliser_outil"))
@@ -34,9 +35,9 @@ def utiliser_outil(nom: str, arguments: dict = {}) -> str:
     try:
         return forge.utiliser(nom, arguments, ZONES, PERIMETRE)
     except PermissionError as e:
-        return str(e) if str(e).startswith("REFUS") else f"REFUS : {e}"
+        return str(e) if str(e).startswith(etiquettes.REFUS) else etiquettes.tete(etiquettes.REFUS) + f"{e}"
     except (ValueError, OSError) as e:
-        return f"ERREUR : {e}"
+        return etiquettes.tete(etiquettes.ERREUR) + f"{e}"
 
 
 @serveur.tool(annotations=ToolAnnotations(readOnlyHint=True), description=tr("outil.forge.lister_outils_forges"))

@@ -17,6 +17,7 @@ import processus
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from langue import t as tr
+import etiquettes
 
 serveur = FastMCP("reparation")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -127,7 +128,7 @@ def lancer_reparation(geste: str, cible: str = "") -> str:
     if not texte:
         return (tr("mcp_reparation.demande_n_envoyee_mais_la", id_=id_))
     if "=== TERMINE ===" not in texte:
-        return tr("mcp_reparation.en_cours_demande_n_appelle", id_=id_, texte=texte)
+        return etiquettes.tete(etiquettes.EN_COURS, sep=" ") + tr("mcp_reparation.en_cours_demande_n_appelle", id_=id_, texte=texte)
     return texte
 
 

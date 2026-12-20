@@ -14,6 +14,7 @@ import re
 
 import competences
 import etats
+import etiquettes
 
 _NEG = re.compile(r"\bne\b|\bn'|\bpas\b|\brien\b|\baucune?\b|\bjamais\b")
 _SUJET = r"(?:je les ai|je l'ai|j'ai|on a)"
@@ -154,7 +155,7 @@ def _test_en_dernier(e):
     ou une commande qui a rendu le code de sortie 0."""
     for g in reversed(e["gestes"]):
         if g["ok"]:
-            return g["lecture"] or bool(re.search(r"code de sortie : 0\b|everything is ok", g["resultat"].lower()))
+            return g["lecture"] or bool(re.search(re.escape(etiquettes.tete(etiquettes.SORTIE).lower()) + r"0\b|everything is ok", g["resultat"].lower()))
     return False
 
 

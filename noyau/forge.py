@@ -28,6 +28,7 @@ import competences
 import filet
 import memoire
 from forge_executeur import MODULES_PERMIS
+import etiquettes
 
 ICI = Path(__file__).parent
 DOSSIER = ICI / "outils_forges"
@@ -327,9 +328,9 @@ def chemin_sur(chemin, zones, perimetre):
         raise ValueError(f"chemin complet attendu (ex. C:\\Users\\...\\fichier.csv), pas « {brut} »")
     reel = os.path.realpath(brut)
     if filet.zone_citee(brut, zones) or filet.zone_citee(reel, zones):
-        raise PermissionError(f"REFUS : {brut} est dans une zone interdite. N'y touche pas.")
+        raise PermissionError(etiquettes.tete(etiquettes.REFUS) + f"{brut} est dans une zone interdite. N'y touche pas.")
     if not any(os.path.normcase(reel).startswith(os.path.normcase(p)) for p in perimetre):
-        raise PermissionError(f"REFUS : {brut} est hors des disques permis ({', '.join(perimetre)}).")
+        raise PermissionError(etiquettes.tete(etiquettes.REFUS) + f"{brut} est hors des disques permis ({', '.join(perimetre)}).")
     return reel
 
 
@@ -376,7 +377,7 @@ def utiliser(nom, arguments, zones, perimetre):
         # 8s (grande epreuve du 02/12 : « JSONDecodeError : Invalid \escape » sur un chemin outils\x.py dans un texte JSON)
         aide = (" Dans un texte JSON passe en argument, ecris les chemins avec / (outils/x.py) ou double chaque \\."
                 if "JSONDecodeError" in str(resultat) and "escape" in str(resultat) else "")
-        return f"ERREUR : l'outil « {meta['nom']} » a echoue : {resultat}{aide}"
+        return etiquettes.tete(etiquettes.ERREUR) + f"l'outil « {meta['nom']} » a echoue : {resultat}{aide}"
     texte = resultat if isinstance(resultat, str) else json.dumps(resultat, ensure_ascii=False, indent=1)
     if sortie:
         with open(sortie, "x", encoding="utf-8") as f:   # "x" : creation seulement, jamais d'ecrasement

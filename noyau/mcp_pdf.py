@@ -13,6 +13,7 @@ from mcp.types import ToolAnnotations
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
 from langue import t as tr
+import etiquettes
 
 serveur = FastMCP("pdf")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -51,7 +52,7 @@ def _pages(texte, total):
 
 
 def _erreur(e):
-    return tr("commun.erreur_deux_points") + f"{e}"
+    return etiquettes.tete(etiquettes.ERREUR) + f"{e}"
 
 
 def _champs_par_page(lecteur):
@@ -187,7 +188,7 @@ def extraire_pages(chemin: str, pages: str, chemin_sortie: str) -> str:
         lecteur = PdfReader(_verifier(chemin))
         choix = _pages(pages, len(lecteur.pages))
         if not choix:
-            return tr("mcp_pdf.erreur_aucune_page_valide_dans")
+            return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_pdf.erreur_aucune_page_valide_dans")
         ecrivain = PdfWriter()
         for i in choix:
             ecrivain.add_page(lecteur.pages[i])

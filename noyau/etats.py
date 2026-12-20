@@ -17,23 +17,29 @@ import os
 import re
 from collections import Counter
 from datetime import datetime, timezone
+import etiquettes
 
 # premiers mots d'un resultat qui n'a pas abouti, et leur cause : la seule liste du noyau
-A_CONFIRMER = "À CONFIRMER"
-CAUSES = (("ERREUR", "erreur"), ("REFUS", "refus"), ("EN ATTENTE", "attente"), ("ETAPE ATTENDUE", "etape"),
-          ("Action non lancée", "non_lance"), ("DEJA FAIT", "non_lance"), (A_CONFIRMER, "a_confirmer"))
+# (etiquettes.py : les etiquettes ne se traduisent jamais, seul le texte qui les suit)
+A_CONFIRMER = etiquettes.A_CONFIRMER
+CAUSES = ((etiquettes.ERREUR, "erreur"), (etiquettes.REFUS, "refus"), (etiquettes.EN_ATTENTE, "attente"),
+          (etiquettes.ETAPE_ATTENDUE, "etape"), (etiquettes.NON_LANCEE, "non_lance"), (etiquettes.DEJA_FAIT, "non_lance"),
+          (A_CONFIRMER, "a_confirmer"))
 # le geste est parti et a rate (reparation ciblee, mission ratee, pieges, journal) ; les autres causes : rien n'est
 # parti (attente, etape, non lance) ou rien n'est sur (a confirmer) : ce n'est pas une panne (decision de l'utilisateur du
 # 27/11/2026 : la reparation ne regarde que ERREUR et REFUS)
 FAUTES = ("erreur", "refus")
-_TERMINAL = re.compile(r"\s*Code de sortie : (-?\d+)")
+_TERMINAL = re.compile(r"\s*" + re.escape(etiquettes.tete(etiquettes.SORTIE)) + r"(-?\d+)")
 _WINDOWS = re.compile(r"\nStatus Code: ([^\n]+?)\s*\Z")
-_REDIT = re.compile(r"ERREUR \(code de sortie ([^)]+)\)")
-_DELAI = re.compile(r"ERREUR : delai depasse")
+_REDIT = re.compile(re.escape(f"{etiquettes.ERREUR} ({etiquettes.CODE_DE_SORTIE} ") + r"([^)]+)\)")
+_DELAI = re.compile(re.escape(etiquettes.tete(etiquettes.ERREUR) + etiquettes.DELAI_DEPASSE))
 # echecs dits par nos serveurs ou par ceux des autres, sans le mot ERREUR (8q : ils passaient pour reussis)
 _ECHECS = (
-    (re.compile(r"hermes__"), re.compile(r"(ECHEC|INTERNET COUPE|TEMPS ECOULE|ATTENTION : Hermes)"), "Hermès : échec"),
-    (re.compile(r"logiciels__"), re.compile(r"(ECHEC|Pas de mise a jour effectuee)"), "winget : échec"),
+    (re.compile(r"hermes__"), re.compile("|".join(map(re.escape, (
+        etiquettes.ECHEC, etiquettes.INTERNET_COUPE, etiquettes.TEMPS_ECOULE, etiquettes.tete(etiquettes.ATTENTION))))),
+     "Hermès : échec"),
+    (re.compile(r"logiciels__"), re.compile(re.escape(etiquettes.ECHEC) + "|Pas de mise a jour effectuee"),
+     "winget : échec"),
     (re.compile(r"planificateur__"), re.compile(r"Aucune tache active"), "planificateur"),
     (re.compile(r"windows__"), re.compile(r"(Failed|Error|Invalid)\b"), "Windows-MCP"),
     (re.compile(r"windows__App$"), re.compile(r".+ not found in start menu\.$"), "programme introuvable"),
@@ -92,14 +98,14 @@ def juger(cle, texte, modifie):
     if modifie and code == "timed out":
         return a_confirmer("la commande a dépassé son délai, elle a pu agir en partie", t)
     if modifie and code not in (None, "0"):
-        return (f"ERREUR (code de sortie {code}) : la commande n'a pas abouti ; rien ne prouve qu'elle a fait son "
+        return (etiquettes.tete(etiquettes.ERREUR, f"{etiquettes.CODE_DE_SORTIE} {code}") + f"la commande n'a pas abouti ; rien ne prouve qu'elle a fait son "
                 f"effet. Ne dis pas que c'est fait.\n{t}")
     if cle.startswith("logiciels__") and _WINGET_COUPE.search(t):
         return a_confirmer("winget n'a pas terminé dans son délai", t)
     if cle in ("n8n__execute_workflow", "n8n__test_workflow") and modifie:
         numero, statut = _n8n(debut)
         if statut in ("error", "crashed", "canceled"):
-            return f"ERREUR (n8n : exécution {numero} en « {statut} ») : le workflow n'a pas abouti.\n{t}"
+            return etiquettes.tete(etiquettes.ERREUR, f"n8n : exécution {numero} en « {statut} »") + f"le workflow n'a pas abouti.\n{t}"
         # 8x (veille du 06/12 : quatre tests « error » notes reussis) : un test rend sa fin dans sa reponse ; seul son
         # echec change d'etat, la fin inconnue (a confirmer) ne vaut que pour un lancement
         if cle == "n8n__execute_workflow" and (not numero or statut not in ("success",)):
@@ -107,7 +113,7 @@ def juger(cle, texte, modifie):
                                "n'est pas connue", t)
     for outil, motif, nom in _ECHECS:
         if outil.match(cle) and motif.match(debut):
-            return f"ERREUR ({nom}) : ce geste n'a pas abouti. Ne dis pas que c'est fait.\n{t}"
+            return etiquettes.tete(etiquettes.ERREUR, f"{nom}") + f"ce geste n'a pas abouti. Ne dis pas que c'est fait.\n{t}"
     return t
 
 
@@ -122,8 +128,8 @@ def cause(x):
         x = x.get("content")
     debut = str(x or "").lstrip()
     # Anciens fils de la 9K. Ne pas apprendre la suspension comme un échec d'outil.
-    if debut.startswith(("REFUS : action non lancée, attente d’une reprise sûre.",
-                         "REFUS : action non lancée, reprise du bureau.")):
+    if debut.startswith((etiquettes.tete(etiquettes.REFUS) + "action non lancée, attente d’une reprise sûre.",
+                         etiquettes.tete(etiquettes.REFUS) + "action non lancée, reprise du bureau.")):
         return "non_lance"
     return next((c for prefixe, c in CAUSES if debut.startswith(prefixe)), None)
 
@@ -266,7 +272,9 @@ async def confirmer(pupitre, cle, arguments, texte, depuis):
 # jamais d'ici : seule la phrase est montree.
 
 _COUPE = ("[... coupe]", "[... lignes suivantes non affichees]")
-_RENDU = re.compile(r"(?:Document Word|Tableau Excel) (?:cree|modifie) : (.+?\.(?:docx|xlsx))\b", re.IGNORECASE)
+_RENDU = re.compile("(?:" + "|".join(re.escape(e) for e in (etiquettes.WORD_CREE, etiquettes.WORD_MODIFIE,
+                                                               etiquettes.EXCEL_CREE, etiquettes.EXCEL_MODIFIE))
+                    + r") : (.+?\.(?:docx|xlsx))\b", re.IGNORECASE)
 
 
 def sans_marques(ligne):
@@ -663,7 +671,7 @@ def apres_confirmation(nouvel, preuve, texte):
     brut = re.sub(rf"^{A_CONFIRMER}[^\n]*\n", "", str(texte or "").lstrip())
     if nouvel == "reussi":
         return f"Fait, vérifié par Agent Local après coup : {preuve}.\n{brut}"
-    return f"ERREUR (vérifié par Agent Local : {preuve}) : ce geste n'a pas abouti.\n{brut}"
+    return etiquettes.tete(etiquettes.ERREUR, f"{etiquettes.VERIFIE} : {preuve}") + f"ce geste n'a pas abouti.\n{brut}"
 
 
 def depuis_journal(quand):

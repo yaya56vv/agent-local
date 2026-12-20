@@ -60,6 +60,7 @@ import vision
 import llm
 from llm import discuter
 from langue import t as tr
+import etiquettes
 
 _journaliser = memoire.journaliser   # garde-fou 3 : journal de tout ce qui modifie (relecture et reve compris)
 
@@ -1120,7 +1121,7 @@ PALIER_FENETRE = 30   # messages dont la fenetre des anciens messages peut grand
 # Reparation ciblee (partie B) : (type, libelle, mots reperes sans accents, remede). L'ordre compte : le premier qui
 # correspond l'emporte. Un remede dit quoi faire ; il ne contourne jamais un accord ni un garde-fou.
 PANNES = [
-    ("controle", "faux succes", r"controle d'agent local",
+    ("controle", "faux succes", re.escape(etiquettes.CONTROLE.lower()),
      "verifie par une lecture ce qui existe vraiment, puis essaie un autre outil ; n'annonce rien comme fait"),
     # 8w (banc du 06/12 : deux tests faux pour l'alignement d'une colonne pris pour un « mauvais parametre », limite
     # atteinte, outil abandonne) : la forge dit precisement quoi corriger ; ce n'est pas une panne comptee
@@ -1583,10 +1584,10 @@ _FENETRES_PROTEGEES = ("claude", "agent local")   # jamais fermees par un raccou
 _FAIT_ECRIRE = re.compile(r"\b(ecri[a-z]*|tape[rsz]?|saisi[a-z]*|redige[a-z]*|recopie[a-z]*|colle[rsz]?|note[rsz]?)\b")
 _BLOC_NOTES = "notepad.exe"
 _CHANGE_D_ONGLET = re.compile(r"^ctrl\+(?:shift\+)?(?:tab|pageup|pagedown|pgup|pgdn|[1-9])$")
-TYPE_APRES_CTRL_A = ("REFUS : rien n'a ete tape. windows__Type clique d'abord a la position donnee, ce qui annule ta "
+TYPE_APRES_CTRL_A = (etiquettes.tete(etiquettes.REFUS) + "rien n'a ete tape. windows__Type clique d'abord a la position donnee, ce qui annule ta "
                      "selection (Ctrl+A) : le texte s'ajouterait a l'ancien. Pour remplacer tout le texte de l'onglet ou "
                      "de la zone que tu as ouverte pour cette mission, appelle windows__Type avec clear=true, sans Ctrl+A.")
-EFFACER_ONGLET_UTILISATEUR = ("REFUS : rien n'a ete tape ni efface. clear=true viderait un onglet du Bloc-notes qu'Agent "
+EFFACER_ONGLET_UTILISATEUR = (etiquettes.tete(etiquettes.REFUS) + "rien n'a ete tape ni efface. clear=true viderait un onglet du Bloc-notes qu'Agent "
                           "Local n'a pas ouvert pour cette mission : il peut contenir le travail de l'utilisateur. Ecris dans un "
                           "onglet neuf (windows__Shortcut ctrl+n, puis Type) ; ne vide ni ne ferme jamais un ancien onglet.")
 # une fiche creee par l'agent ne contient que des gestes vus ou essayes pendant la mission (29/11/2026 : « Ctrl+Maj+E »,
@@ -2060,7 +2061,7 @@ class Agent:
             elif etat == "a_confirmer":
                 detail = (re.search(r"^.*?: (.*?) ;", texte) or [None, ""])[1]
             elif etat != "reussi":
-                detail = (re.match(r"ERREUR \(vérifié par Agent Local : (.*?)\) : ", texte)
+                detail = (re.match(re.escape(f"{etiquettes.ERREUR} ({etiquettes.VERIFIE} : ") + r"(.*?)\) : ", texte)
                           or re.search(r"^[^(:]*(?:\([^)]*\))?\s*: (.*?)(?:\. L'outil|\.\s|$)", texte) or [None, ""])[1]
             detail = " ".join(str(detail).split())
             detail = detail[len(libelle):].lstrip(" ,:") if detail.startswith(libelle) else detail
@@ -2577,9 +2578,9 @@ class Agent:
                  "par_outil": {k: round(v, 1) for k, v in sorted(durees.items(), key=lambda x: -x[1])[:8]},
                  "attente_utilisateur": round(attente, 1), "pauses_chauffe": round(chauffe_s, 1),
                  "programme": round(max(0.0, total - modele - chauffe_s - outils - attente), 1),
-                 "relances": relances, "refus": sum(r.startswith("REFUS") for r in resultats),
-                 "deja_fait": sum(r.startswith("DEJA FAIT") for r in resultats),
-                 "erreurs": sum(r.startswith("ERREUR") for r in resultats)}
+                 "relances": relances, "refus": sum(r.startswith(etiquettes.REFUS) for r in resultats),
+                 "deja_fait": sum(r.startswith(etiquettes.DEJA_FAIT) for r in resultats),
+                 "erreurs": sum(r.startswith(etiquettes.ERREUR) for r in resultats)}
 
         def s(x):
             return f"{x:.1f}".replace(".", ",") + " s" if x < 10 else f"{x:.0f} s"
@@ -3686,13 +3687,13 @@ class Agent:
                             break
                         taches[suivant["id"]] = asyncio.create_task(self._executer(suivant))
                 if consigne and appel["id"] not in taches:   # une lecture deja lancee rend son vrai resultat
-                    resultat = "Action non lancée : l'utilisateur a donné une nouvelle consigne."
+                    resultat = etiquettes.tete(etiquettes.NON_LANCEE) + "l'utilisateur a donné une nouvelle consigne."
                 elif relu and (refus := self._refus_relecture(appel)):
                     resultat = refus
                 elif copie:
                     resultat = self._redite(*copie[1][i], copie=copie[0])
                 elif self._action(appel) in self._bloquees:   # reparation ciblee : limite atteinte pour cette action
-                    resultat = ("REFUS : [REPARATION D'AGENT LOCAL] cette action (meme outil, meme cible) a deja echoue, "
+                    resultat = (etiquettes.tete(etiquettes.REFUS) + "[REPARATION D'AGENT LOCAL] cette action (meme outil, meme cible) a deja echoue, "
                                 f"et sa panne s'est repetee {LIMITE_PANNES} fois : elle est bloquee pour cette mission. "
                                 "Ne la retente pas ; explique la panne a l'utilisateur dans ta reponse.")
                 else:
@@ -4255,12 +4256,12 @@ class Agent:
             normal = os.path.normcase(os.path.abspath(chemin)) if chemin else ""
             zone = _dans_zone(normal, self.auth.get("zones_interdites", [])) if chemin else None
             hors = chemin and not zone and not _dans_zone(normal, self.dossiers_lisibles)
-            resultat = ("ERREUR : donne le chemin complet d'une image, ou ecran=true." if not chemin else
-                        f"REFUS : {chemin} est dans une zone interdite ({zone}). N'y touche pas." if zone else
-                        f"REFUS : {chemin} est hors de tes dossiers (Bureau, Documents, Telechargements, Images, "
+            resultat = (etiquettes.tete(etiquettes.ERREUR) + "donne le chemin complet d'une image, ou ecran=true." if not chemin else
+                        etiquettes.tete(etiquettes.REFUS) + f"{chemin} est dans une zone interdite ({zone}). N'y touche pas." if zone else
+                        etiquettes.tete(etiquettes.REFUS) + f"{chemin} est hors de tes dossiers (Bureau, Documents, Telechargements, Images, "
                         "Videos, Musique)." if hors else
-                        f"ERREUR : le fichier {chemin} n'existe pas." if not os.path.isfile(chemin) else
-                        "ERREUR : ce n'est ni une image (png, jpg, jpeg, webp, bmp, gif) ni un PDF. Lis un document "
+                        etiquettes.tete(etiquettes.ERREUR) + f"le fichier {chemin} n'existe pas." if not os.path.isfile(chemin) else
+                        etiquettes.tete(etiquettes.ERREUR) + "ce n'est ni une image (png, jpg, jpeg, webp, bmp, gif) ni un PDF. Lis un document "
                         "avec ses outils de lecture (pdf__, bureautique__, fichiers__)."
                         if os.path.splitext(chemin)[1].lower() not in vision.EXTENSIONS | {".pdf"} else None)
             if resultat is None and chemin.lower().endswith(".pdf"):   # 8e : la page dessinee par le programme
@@ -4270,7 +4271,7 @@ class Agent:
                     origine, chemin = chemin, await asyncio.to_thread(
                         vision.page_pdf, chemin, page, self.conf.get("redresser_pages", True))
                 except Exception as e:
-                    resultat = f"ERREUR : impossible de dessiner cette page du PDF ({e})."
+                    resultat = etiquettes.tete(etiquettes.ERREUR) + f"impossible de dessiner cette page du PDF ({e})."
                 else:
                     if not self._drapeau and (_dans_zone(os.path.abspath(origine), [_TELECHARGEMENTS])
                                                 or _venu_d_internet(origine)):
@@ -4504,7 +4505,7 @@ class Agent:
             await asyncio.sleep(0.5)
             if juste(*await asyncio.to_thread(ecran.premier_plan)):
                 return None
-        return ("REFUS : NON ENVOYE : fenêtre active non vérifiée ou protégée. Aucune frappe. Vérifie la cible "
+        return (etiquettes.tete(etiquettes.REFUS) + "NON ENVOYE : fenêtre active non vérifiée ou protégée. Aucune frappe. Vérifie la cible "
                 "avec Snapshot puis utilise windows__App en mode switch avant de reprendre.")
 
     async def _geste_ecran(self, outil, arguments):
@@ -4515,13 +4516,13 @@ class Agent:
           programme refait lui-meme le Snapshot ; si l'element vise a change, le clic est refuse, Snapshot a jour joint."""
         if outil in _OUTILS_A_LABEL and arguments.get("label") not in (None, ""):
             if ecran.position(arguments.get("loc")) is None:
-                return ("REFUS : les numeros d'elements (label) ne figurent pas dans le Snapshot : rien n'a ete fait. "
+                return (etiquettes.tete(etiquettes.REFUS) + "les numeros d'elements (label) ne figurent pas dans le Snapshot : rien n'a ete fait. "
                         "Donne loc=[x,y], lu sur la ligne de l'element dans le dernier Snapshot (ex. « (1023,103) "
                         "bouton \"Fermer\" » → loc=[1023,103]).")
             arguments.pop("label")
         if outil == "App" and str(arguments.get("mode") or "launch") in ("launch", "switch") and \
                 ecran.FICHIER_DE_CLES.search(competences._simple(str(arguments.get("name") or ""))):
-            return ("REFUS : cette fenetre affiche un fichier de cles (mots de passe, jetons) : Agent Local ne le met "
+            return (etiquettes.tete(etiquettes.REFUS) + "cette fenetre affiche un fichier de cles (mots de passe, jetons) : Agent Local ne le met "
                     "jamais devant. Rien n'a ete fait.")
         if outil == "Type" and self._tout_selectionne:   # 9d : le clic de Type defait la selection
             return TYPE_APRES_CTRL_A
@@ -4535,13 +4536,13 @@ class Agent:
             self._noter_ecran(await self.pupitre.appeler("windows__Snapshot", {}))
             nouveau = ecran.element_a(self._ecran, *xy)
             if ancien and ancien != nouveau:
-                return (f"REFUS : l'ecran a change depuis ton dernier Snapshot : en ({xy[0]},{xy[1]}) il y avait "
+                return (etiquettes.tete(etiquettes.REFUS) + f"l'ecran a change depuis ton dernier Snapshot : en ({xy[0]},{xy[1]}) il y avait "
                         f"{ancien[0]} « {ancien[1]} », il y a maintenant "
                         + (f"{nouveau[0]} « {nouveau[1]} »" if nouveau else "autre chose") + ". Rien n'a ete clique. "
                         "Snapshot a jour, fait par Agent Local :\n" + self._ecran)
             ancien = nouveau
         if ancien and ecran.FICHIER_DE_CLES.search(competences._simple(ancien[1])):
-            return ("REFUS : cet onglet est un fichier de cles (mots de passe, jetons) : Agent Local ne l'ouvre jamais. "
+            return (etiquettes.tete(etiquettes.REFUS) + "cet onglet est un fichier de cles (mots de passe, jetons) : Agent Local ne l'ouvre jamais. "
                     "Rien n'a ete clique.")
         self._vise = ancien
         return None
@@ -4582,7 +4583,7 @@ class Agent:
                 **arguments, "excludePatterns": motifs + list(_SANS_DEPENDANCES) + ["**/AppData", "**/AppData/**"]}),
                 DELAI_RECHERCHE)
         except asyncio.TimeoutError:
-            return (f"ERREUR : recherche arretee apres {DELAI_RECHERCHE} s : rien dans tes dossiers personnels, et le "
+            return (etiquettes.tete(etiquettes.ERREUR) + f"recherche arretee apres {DELAI_RECHERCHE} s : rien dans tes dossiers personnels, et le "
                     f"reste de {arguments['path']} est trop grand. Dis-le a l'utilisateur, ou cherche dans un dossier plus "
                     "precis (le plan des dossiers et tes fichiers recents sont dans le contexte).")
 
@@ -4620,7 +4621,7 @@ class Agent:
                     break
             self._fermetures.append((fenetre[0], fenetre[3], ouverte))
             if ouverte:
-                return (f"ERREUR (controle d'Agent Local) : la fenetre « {fenetre[3]} » est TOUJOURS OUVERTE : rien n'a "
+                return (etiquettes.tete(etiquettes.ERREUR, etiquettes.CONTROLE) + f"la fenetre « {fenetre[3]} » est TOUJOURS OUVERTE : rien n'a "
                         "ete ferme. Ne dis pas qu'elle est fermee ; fais un Snapshot : s'il y a une question "
                         f"(enregistrer ?), reponds-y, sinon clique son bouton Fermer. L'outil avait repondu : « "
                         f"{resultat.strip()[:300]} ».")
@@ -4644,7 +4645,7 @@ class Agent:
         try:
             recu = str(await self.pupitre.appeler("windows__Shortcut", {"shortcut": "ctrl+n"}))
         except Exception as e:
-            recu = f"ERREUR : {e}"
+            recu = etiquettes.tete(etiquettes.ERREUR) + f"{e}"
         apres = fm.bureau() if suivi and suivi.temoin else None   # au retour du geste, avant l'attente
         _journaliser("windows__Shortcut", {"shortcut": "ctrl+n", "par": "Agent Local (onglet neuf, 9d)"}, recu[:300],
                      mission="temoin" if self._temoin else self._id_mission,
@@ -4834,11 +4835,11 @@ class Agent:
         # 8s (02/12/2026) : une demande qui ordonne de poser une question en permet UNE de plus,
         # meme apres une action qui modifie (L'utilisateur l'a placee au milieu de sa mission) ; deux au plus par mission
         ordonnee = self._question_ordonnee and not self._autonome
-        refus = ("REFUS : tu as deja pose ta question dans cette mission (une seule, jamais deux). Prends la lecture la "
+        refus = (etiquettes.tete(etiquettes.REFUS) + "tu as deja pose ta question dans cette mission (une seule, jamais deux). Prends la lecture la "
                  "plus raisonnable et continue." if self._question_posee and not ordonnee else
-                 "REFUS : une action a deja modifie quelque chose ; la question se pose avant de commencer. Continue "
+                 etiquettes.tete(etiquettes.REFUS) + "une action a deja modifie quelque chose ; la question se pose avant de commencer. Continue "
                  "avec la lecture la plus raisonnable." if self._a_modifie and not ordonnee else
-                 "REFUS : c'est une question courte, elle ne recoit jamais de question en retour. Reponds directement."
+                 etiquettes.tete(etiquettes.REFUS) + "c'est une question courte, elle ne recoit jamais de question en retour. Reponds directement."
                  if questions.demande_courte(self._demande) else None)
         if refus is None:
             try:
@@ -4846,10 +4847,10 @@ class Agent:
             except ValueError as e:
                 if self._question_ratee:   # une seule correction : ensuite, la mission continue sans question
                     self._question_posee = True
-                    refus = f"REFUS : question toujours mal formee ({e}). Continue avec la lecture la plus raisonnable."
+                    refus = etiquettes.tete(etiquettes.REFUS) + f"question toujours mal formee ({e}). Continue avec la lecture la plus raisonnable."
                 else:
                     self._question_ratee = True
-                    return f"ERREUR : {e}. Corrige ta question (2 ou 3 choix courts, ton conseil en premier)."
+                    return etiquettes.tete(etiquettes.ERREUR) + f"{e}. Corrige ta question (2 ou 3 choix courts, ton conseil en premier)."
         if refus:
             await self.signaler({"type": "question", "etat": "refusee", "texte": refus})
             return refus
@@ -5006,7 +5007,7 @@ class Agent:
         if n >= BOUCLE_ARRET:
             self._boucle = nom
         restantes = self._etapes_restantes()
-        return ("DEJA FAIT : " + (f"tu viens de recopier ton message du tour {copie} ; " if copie else "")
+        return (etiquettes.tete(etiquettes.DEJA_FAIT) + (f"tu viens de recopier ton message du tour {copie} ; " if copie else "")
                 + "ce geste, avec les memes arguments, a deja ete fait et rien n'a change depuis : il n'a pas ete relance. "
                 f"Son resultat etait : {str(resultat)[:600]}\nNe le refais pas : sers-toi de ce resultat et avance. "
                 + (f"Prochaine etape du plan : « {restantes[0]} »." if restantes else
@@ -5061,7 +5062,7 @@ class Agent:
                  else "le workflow cree est deja publie" if cle == "n8n__create_workflow_from_code"
                  and (fiche.get("active") or fiche.get("activeVersionId")) else None)
         if motif:
-            return (f"ERREUR (controle d'Agent Local) : {motif}. L'outil avait repondu : « {resultat.strip()[:300]} ». "
+            return (etiquettes.tete(etiquettes.ERREUR, etiquettes.CONTROLE) + f"{motif}. L'outil avait repondu : « {resultat.strip()[:300]} ». "
                     "Ne continue pas comme si c'etait fait : relis-le avec n8n__get_workflow_details, ou dis-le a l'utilisateur.")
         return (f"{resultat}\n(Controle d'Agent Local : workflow « {fiche.get('name')} » relu, {len(fiche['nodes'])} "
                 f"etape(s), {'publie' if fiche.get('active') else 'non publie'}.)")
@@ -5177,7 +5178,7 @@ class Agent:
         verifies, un mail cherche dans les Envoyes ; sans preuve, le geste est a confirmer (le refaire demande l'accord
         de l'utilisateur), jamais reussi."""
         def erreur(motif):
-            return (f"ERREUR (controle d'Agent Local) : {motif}. L'outil avait repondu : « {resultat.strip()[:300]} ». "
+            return (etiquettes.tete(etiquettes.ERREUR, etiquettes.CONTROLE) + f"{motif}. L'outil avait repondu : « {resultat.strip()[:300]} ». "
                     "Ne continue pas comme si c'etait fait : reessaie autrement, ou dis-le a l'utilisateur.")
 
         def verdict(preuve, sans):
@@ -5268,7 +5269,7 @@ class Agent:
         """Pendant la relecture, seulement corriger ce que CETTE mission a produit : l'artefact qu'elle a cree, ou le
         fichier qu'elle a ecrit (28/11/2026). Jamais rien de nouveau, jamais rien d'autre.
         Renvoie le refus, ou None."""
-        refus = ("REFUS : pendant la relecture, tu peux seulement corriger un artefact ou un fichier cree pendant cette "
+        refus = (etiquettes.tete(etiquettes.REFUS) + "pendant la relecture, tu peux seulement corriger un artefact ou un fichier cree pendant cette "
                  "mission ; tu ne crees rien et ne touches a rien d'autre. Donne maintenant ta reponse finale.")
         cle = appel["function"]["name"]
         if cle not in OUTILS_RELECTURE:
@@ -5302,7 +5303,7 @@ class Agent:
         vide = not str(arguments.get("content") or "").strip(" \t\r\n﻿\xa0")
         if not vide and os.path.splitext(chemin)[1].lower() not in contrat.EXT_FACTICES:
             return None
-        return ("REFUS : rien n'a ete ecrit. Un fichier vide ou factice ne remplace jamais le travail demande"
+        return (etiquettes.tete(etiquettes.REFUS) + "rien n'a ete ecrit. Un fichier vide ou factice ne remplace jamais le travail demande"
                 + ("" if vide else f" (un texte nomme « {os.path.basename(chemin)} » n'est pas un vrai fichier de ce "
                                    "type : utilise son outil, bureautique, pdf ou 7-Zip)")
                 + ". Si tu ne peux pas le faire, dis a l'utilisateur ce qui manque et pourquoi.")
@@ -5322,7 +5323,7 @@ class Agent:
         # liens resolus ; une commande PowerShell qui n'est pas une lecture aussi (Corbeille, geste leger, archive ailleurs)
         lit = _powershell_lecture(arguments.get("commande")) if cle == "terminal__executer_powershell" else outil["lecture"]
         if not lit and not self._ecrit_dans_sa_seance(cle, arguments):
-            return ("REFUS (banc d'essai) : une mission temoin ne fait que creer ou modifier un fichier de sa seance "
+            return (etiquettes.tete(etiquettes.REFUS, etiquettes.BANC) + "une mission temoin ne fait que creer ou modifier un fichier de sa seance "
                     "d'essai ; rien n'a ete fait.")
         return None
 
@@ -5353,19 +5354,19 @@ class Agent:
         try:
             arguments = json.loads(appel["function"]["arguments"] or "{}")
         except json.JSONDecodeError:
-            return "ERREUR : arguments illisibles (JSON invalide)."
+            return etiquettes.tete(etiquettes.ERREUR) + "arguments illisibles (JSON invalide)."
         if (o := self.pupitre.outils.get(cle)):
             arguments = _retyper(arguments, o["schema"])
         suivi_file = getattr(self, "_suivi_file", None)
         if suivi_file and (suivi_file.suspendre or (fm.interactif(cle, arguments) and
                 suivi_file.obstacle(cle, arguments, None) in ("ecran", "ressource"))):
-            return "Action non lancée : attente d’une reprise sûre."
+            return etiquettes.tete(etiquettes.NON_LANCEE) + "attente d’une reprise sûre."
         if self._temoin and (refus := self._refus_temoin(cle, arguments)):
             return refus
         if (refus := self._refus_factice(cle, arguments)):   # 8v (decision du 04/12/2026, Q2)
             return refus
         if cle in _ECRIT_DOCUMENT and (ouvert := _document_ouvert(arguments)):   # renforcement, reparation 8d
-            return (f"REFUS : « {ouvert} » est ouvert dans un programme (LibreOffice ou Office) : l'ecrire maintenant "
+            return (etiquettes.tete(etiquettes.REFUS) + f"« {ouvert} » est ouvert dans un programme (LibreOffice ou Office) : l'ecrire maintenant "
                     "ferait perdre les changements de l'utilisateur, ou les tiens quand il enregistrera. Rien n'a ete ecrit. "
                     "Demande a l'utilisateur de fermer le fichier (« Fermer sans enregistrer » si besoin), sans arreter le "
                     "programme toi-meme, puis reprends quand il te le dit.")
@@ -5395,14 +5396,14 @@ class Agent:
             brutes = [brutes] if isinstance(brutes, str) else brutes
             etapes = [str(e).strip() for e in brutes if str(e).strip()]
             if not etapes:
-                return "ERREUR : le plan est vide."
+                return etiquettes.tete(etiquettes.ERREUR) + "le plan est vide."
             await self._poser_plan(etapes)
             return f"Plan affiche ({len(etapes)} etapes). Coche chaque etape avec etape_faite une fois terminee."
         if cle == "etape_faite":
             try:
                 numero = int(arguments.get("numero", 0))
             except (TypeError, ValueError):
-                return tr("agent.erreur_numero_d_etape_invalide")
+                return etiquettes.tete(etiquettes.ERREUR) + tr("agent.erreur_numero_d_etape_invalide")
             if not hasattr(self, "_etapes_cochees"):
                 self._etapes_cochees = set()
             textes = getattr(self, "_textes_du_plan", [])
@@ -5433,10 +5434,10 @@ class Agent:
                                             competences._simple(note)) and self._ecrit_sur and not self._lu_depuis:
                     raison = "aucune lecture n'a suivi la derniere ecriture"
                 if raison == "aucune lecture n'a suivi la derniere ecriture":
-                    return f"REFUS : l'etape {numero} (« {texte[:80]} ») n'est pas encore faite : {raison}. " \
+                    return etiquettes.tete(etiquettes.REFUS) + f"l'etape {numero} (« {texte[:80]} ») n'est pas encore faite : {raison}. " \
                         + self._remede_lecture()
                 if raison:
-                    return (f"REFUS : l'etape {numero} (« {texte[:80]} ») n'est pas encore faite : {raison}. Fais d'abord "
+                    return (etiquettes.tete(etiquettes.REFUS) + f"l'etape {numero} (« {texte[:80]} ») n'est pas encore faite : {raison}. Fais d'abord "
                             "le geste avec son outil (ou coche-la avec echec=true en disant ce qui manque)."
                             + await self._declarer_pour_le_geste(f"{texte} {note}"))
             # seance 7 du 28/11/2026 : « Ligne Courses ajoutee, total recalcule » coche AVANT toute modification. Une
@@ -5450,13 +5451,13 @@ class Agent:
                         "Ecris maintenant ta reponse.")
             if texte and not arguments.get("echec") and _ETAPE_VERIFICATION.match(competences._simple(texte)) \
                     and self._ecrit_sur and not self._lu_depuis:
-                return (f"REFUS : l'etape {numero} (« {texte[:80]} ») n'est pas encore faite : aucune lecture n'a suivi "
+                return (etiquettes.tete(etiquettes.REFUS) + f"l'etape {numero} (« {texte[:80]} ») n'est pas encore faite : aucune lecture n'a suivi "
                         "la derniere ecriture. " + self._remede_lecture())
             if texte and not arguments.get("echec") and _ETAPE_ECRITURE.search(competences._simple(texte)):
                 if self._tour_coche != self._tour:
                     self._ref_ecritures = self._base_ecritures
                 if self._ecritures == self._ref_ecritures:
-                    return (f"REFUS : l'etape {numero} (« {texte[:80]} ») n'est pas encore faite : aucune action "
+                    return (etiquettes.tete(etiquettes.REFUS) + f"l'etape {numero} (« {texte[:80]} ») n'est pas encore faite : aucune action "
                             "d'ecriture n'a reussi depuis l'etape precedente. Fais-la d'abord, puis coche-la.")
                 self._tour_coche, self._base_ecritures = self._tour, self._ecritures
             self._etapes_cochees.add(numero)
@@ -5486,13 +5487,13 @@ class Agent:
             brutes = [brutes] if isinstance(brutes, str) else brutes
             faits = [str(f).strip() for f in brutes if str(f).strip()]
             if not faits:
-                return tr("agent.erreur_aucun_fait_a_noter")
+                return etiquettes.tete(etiquettes.ERREUR) + tr("agent.erreur_aucun_fait_a_noter")
             self._notes.extend(faits)
             return (tr("agent.fait_s_note_s_ton", v1=len(faits), v2=len(self._notes)))
         if cle == "creer_artefact":
             contenu = str(arguments.get("contenu", ""))
             if not contenu.strip():
-                return tr("agent.erreur_l_artefact_est_vide")
+                return etiquettes.tete(etiquettes.ERREUR) + tr("agent.erreur_l_artefact_est_vide")
             id_a = artefacts.creer(str(arguments.get("titre", "")), str(arguments.get("type", "texte")),
                                    contenu, str(arguments.get("langage", "")))
             self._artefacts_mission.add(id_a)
@@ -5504,13 +5505,13 @@ class Agent:
             try:
                 id_a = int(arguments.get("numero", 0))
             except (TypeError, ValueError):
-                return tr("agent.erreur_numero_d_artefact_invalide")
+                return etiquettes.tete(etiquettes.ERREUR) + tr("agent.erreur_numero_d_artefact_invalide")
             contenu = str(arguments.get("contenu", ""))
             if not contenu.strip():
-                return tr("agent.erreur_la_nouvelle_version_est")
+                return etiquettes.tete(etiquettes.ERREUR) + tr("agent.erreur_la_nouvelle_version_est")
             version = artefacts.modifier(id_a, contenu, arguments.get("titre"))
             if version is None:
-                return tr("agent.erreur_aucun_artefact_numero", id_a=id_a)
+                return etiquettes.tete(etiquettes.ERREUR) + tr("agent.erreur_aucun_artefact_numero", id_a=id_a)
             await self.signaler(self._evenement_artefact(id_a))
             self._ecritures += 1
             return f"Artefact {id_a} mis a jour (version {version}) et affiche a l'utilisateur."
@@ -5522,7 +5523,7 @@ class Agent:
             return await self._chercher_outil(arguments)
         outil = self.pupitre.outils.get(cle)
         if outil is None:
-            return f"ERREUR : l'outil {cle} n'existe pas."
+            return etiquettes.tete(etiquettes.ERREUR) + f"l'outil {cle} n'existe pas."
         # Le meme geste, les memes arguments (reparation 8c, 29/11/2026 : Get-Process EXCEL lance 17 fois de suite ; 8x,
         # veille n8n du 06/12 : la meme commande 5 fois) : deja reussi au tour precedent sans rien d'ecrit depuis, ou deja
         # deux fois le meme resultat : rien n'est relance (« DEJA FAIT », ni panne ni refus) ; au 4e, la mission s'arrete.
@@ -5538,11 +5539,11 @@ class Agent:
         if suivi_file:
             obstacle = suivi_file.obstacle(cle, arguments, envoi)
             if obstacle in ("mail", "deja"):
-                return "REFUS : action déjà partie avant suspension. Consulte le résultat. Aucun nouvel envoi."
+                return etiquettes.tete(etiquettes.REFUS) + "action déjà partie avant suspension. Consulte le résultat. Aucun nouvel envoi."
             if obstacle:
-                return "Action non lancée : attente d’une reprise sûre."
+                return etiquettes.tete(etiquettes.NON_LANCEE) + "attente d’une reprise sûre."
         if envoi and envoi in self._envois_faits:
-            return ("REFUS : ce mail (memes destinataires, meme objet) est deja parti pendant cette mission : rien n'a "
+            return (etiquettes.tete(etiquettes.REFUS) + "ce mail (memes destinataires, meme objet) est deja parti pendant cette mission : rien n'a "
                     "ete renvoye. N'en envoie pas un second ; dis a l'utilisateur ce qui est parti.")
         # 8s (grande epreuve du 02/12 : le meme ordre a Hermes lance deux fois en 10 s) : une mission identique a une
         # mission deja lancee et pas encore rendue n'est jamais relancee ; et un ordre qui nomme une zone interdite est
@@ -5550,7 +5551,7 @@ class Agent:
         if cle in ("hermes__confier_mission", "hermes__lancer_mission"):
             texte = str(arguments.get("mission") or "")
             if (numero := self._hermes_en_cours.get(hashlib.sha1(texte.encode("utf-8")).hexdigest())):
-                return (f"REFUS : cette mission est deja partie chez Hermes (numero {numero}) et n'est pas finie : rien "
+                return (etiquettes.tete(etiquettes.REFUS) + f"cette mission est deja partie chez Hermes (numero {numero}) et n'est pas finie : rien "
                         f"n'a ete relance. Appelle hermes__resultat_mission avec numero=\"{numero}\".")
             if (motif := filet.refus_zone_hermes(texte, self.auth.get("zones_interdites", []))):
                 await self.signaler({"type": "appel_outil", "id": appel["id"], "outil": outil["outil"],
@@ -5567,8 +5568,8 @@ class Agent:
             await self.signaler({"type": "appel_outil", "id": appel["id"], "outil": outil["outil"],
                                  "serveur": outil["serveur"], "arguments": arguments, "niveau": "interdit"})
             await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                 "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-            return f"REFUS : {motif}."
+                                 "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+            return etiquettes.tete(etiquettes.REFUS) + f"{motif}."
         infos = {"id": appel["id"], "outil": outil["outil"], "serveur": outil["serveur"], "cle": cle,
                  "arguments": arguments, "niveau": outil["niveau"]}
         lecture = outil["lecture"]
@@ -5583,7 +5584,7 @@ class Agent:
         if outil["serveur"] == "windows":
             motif = await self._geste_ecran(outil["outil"], arguments)
             if motif:
-                motif = motif.removeprefix("REFUS : ")
+                motif = motif.removeprefix(etiquettes.tete(etiquettes.REFUS))
             elif outil["outil"] == "FileSystem":
                 relatifs = [v for v in (arguments.get("path"), arguments.get("destination"))
                             if isinstance(v, str) and v.strip() and not os.path.isabs(v.strip())]
@@ -5606,7 +5607,7 @@ class Agent:
                     str(arguments.get("name") or "").strip()):
                 infos["niveau"], infos["motif"] = "interdit", _MOTIF_BUREAUTIQUE   # renforcement, reparation 8d
                 await self.signaler({"type": "appel_outil", **infos})
-                resultat = f"REFUS : {_MOTIF_BUREAUTIQUE}."
+                resultat = etiquettes.tete(etiquettes.REFUS) + f"{_MOTIF_BUREAUTIQUE}."
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
                                      "outil": outil["outil"], "resultat": resultat, "duree": 0})
                 return resultat
@@ -5638,8 +5639,8 @@ class Agent:
                 infos["niveau"] = "interdit"
                 await self.signaler({"type": "appel_outil", **infos})
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                     "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-                return f"REFUS : {motif}"
+                                     "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+                return etiquettes.tete(etiquettes.REFUS) + f"{motif}"
         # Garde-fou 13 (27/11/2026) : les outils forges. Un outil qui ecrit un
         # fichier est classe comme une commande du terminal qui modifie (accord de l'utilisateur, copie de securite, journal) ;
         # un outil de calcul pur est une lecture. Forger n'ecrit que dans le dossier des outils (comme une fiche), et
@@ -5661,22 +5662,22 @@ class Agent:
                      "bureautique__remplacer_dans_word ou bureautique__modifier_excel ; sinon un nouveau nom (« v2 »)")
             await self.signaler({"type": "appel_outil", **infos, "niveau": "interdit"})
             await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                 "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-            return f"REFUS : {motif}"
+                                 "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+            return etiquettes.tete(etiquettes.REFUS) + f"{motif}"
         if cle == "planificateur__lancer_tache" and self._autonome:
             motif = "pas de lancement de tache pendant une mission sans l'utilisateur (30/11/2026)"
             await self.signaler({"type": "appel_outil", **infos, "niveau": "interdit"})
             await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                 "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-            return f"REFUS : {motif}"
+                                 "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+            return etiquettes.tete(etiquettes.REFUS) + f"{motif}"
         if outil["serveur"] == "forge":
             if outil["outil"] == "forger_outil" and self._autonome:
                 motif = "pas de forge d'outil pendant une mission automatique (decision de l'utilisateur) ; utilise les outils existants"
                 infos["niveau"] = "interdit"
                 await self.signaler({"type": "appel_outil", **infos})
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": "forge",
-                                     "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-                return f"REFUS : {motif}"
+                                     "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+                return etiquettes.tete(etiquettes.REFUS) + f"{motif}"
             meta = forge.lire(arguments.get("nom")) if outil["outil"] == "utiliser_outil" else None
             if meta and meta["ecrit"]:
                 infos["niveau"], lecture = "demander", False
@@ -5710,8 +5711,8 @@ class Agent:
                 await self.signaler({"type": "appel_outil", **infos})
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
                                      "outil": outil["outil"], "duree": 0,
-                                     "resultat": f"REFUS : {chemin} est dans une zone interdite."})
-                return (f"REFUS : {chemin} est dans une zone interdite ({zone}). "
+                                     "resultat": etiquettes.tete(etiquettes.REFUS) + f"{chemin} est dans une zone interdite."})
+                return (etiquettes.tete(etiquettes.REFUS) + f"{chemin} est dans une zone interdite ({zone}). "
                         "N'y touche pas et ne cherche pas de contournement.")
         # Garde-fou 5 : la messagerie (11/11/2026). Un mail ne peut etre deplace que de la
         # boite de reception vers le dossier de tri ; la suppression et l'archivage sont "interdit" dans config.json
@@ -5730,8 +5731,8 @@ class Agent:
                 infos["niveau"] = "interdit"
                 await self.signaler({"type": "appel_outil", **infos})
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                     "outil": outil["outil"], "duree": 0, "resultat": tr("commun.refus_deux_points") + motif})
-                return tr("commun.refus_deux_points") + motif
+                                     "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + motif})
+                return etiquettes.tete(etiquettes.REFUS) + motif
         # Garde-fou 9 (16/11/2026) : un document Word ou Excel ne s'ecrit jamais avec les outils texte
         # de l'outil fichiers (texte brut dans un .docx = fichier abime, vu en relecture le 16/11) : outil bureautique.
         if outil["serveur"] == "fichiers" and outil["outil"] in ("write_file", "edit_file"):
@@ -5743,8 +5744,8 @@ class Agent:
                 infos["niveau"] = "interdit"
                 await self.signaler({"type": "appel_outil", **infos})
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                     "outil": outil["outil"], "duree": 0, "resultat": tr("commun.refus_deux_points") + motif})
-                return tr("commun.refus_deux_points") + motif
+                                     "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + motif})
+                return etiquettes.tete(etiquettes.REFUS) + motif
         # Garde-fou 6 : PowerShell (11/11/2026). Une commande est un texte libre : on refuse toute
         # commande qui cite une zone interdite, sous quelque ecriture que ce soit (filet.zone_citee). Depuis le
         # 20/11/2026 (renforcement des garde-fous), le PowerShell de Windows-MCP passe par le meme tri que le terminal :
@@ -5769,8 +5770,8 @@ class Agent:
                 infos["niveau"] = "interdit"
                 await self.signaler({"type": "appel_outil", **infos})
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                     "outil": outil["outil"], "duree": 0, "resultat": tr("commun.refus_deux_points") + motif})
-                return tr("agent.refus_n_y_touche_pas", motif=motif)
+                                     "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + motif})
+                return etiquettes.tete(etiquettes.REFUS) + tr("agent.refus_n_y_touche_pas", motif=motif)
             if _powershell_lecture(commande):
                 infos["niveau"] = "auto"   # lecture seule : passe sans l'accord de l'utilisateur (decision du 11/11/2026)
             elif (archive := _archive_neuve(commande)) and self._ecriture_libre(
@@ -5861,8 +5862,8 @@ class Agent:
             if niveau == "interdit":
                 await self.signaler({"type": "appel_outil", **infos})
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                     "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-                return f"REFUS : {motif}"
+                                     "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+                return etiquettes.tete(etiquettes.REFUS) + f"{motif}"
         # « Lecture seule » demandee par l'utilisateur : rien qui ecrive un fichier (garde-fou renforce, 27/11/2026)
         if self._lecture_seule and not lecture and (
                 outil["serveur"] in SERVEURS_D_ECRITURE
@@ -5875,15 +5876,15 @@ class Agent:
             infos["niveau"] = "interdit"
             await self.signaler({"type": "appel_outil", **infos})
             await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                 "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-            return f"REFUS : {motif}."
+                                 "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+            return etiquettes.tete(etiquettes.REFUS) + f"{motif}."
         # Les interdits du contrat de mission (8h, renforcement) : « sans envoyer », « ne deplace rien », « ne lance rien »
         if (motif := contrat.interdit(self._contrat, cle, arguments, mode)):
             infos["niveau"] = "interdit"
             await self.signaler({"type": "appel_outil", **infos})
             await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                 "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-            return f"REFUS : {motif}. Dis-le a l'utilisateur dans ta reponse au lieu de le faire."
+                                 "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+            return etiquettes.tete(etiquettes.REFUS) + f"{motif}. Dis-le a l'utilisateur dans ta reponse au lieu de le faire."
         # La construction n8n (29/11/2026) : decidee par le programme d'apres la fiche du workflow
         if cle in N8N_CONSTRUCTION and infos["niveau"] != "interdit":
             motif = await self._garde_n8n(cle, arguments, infos)
@@ -5891,8 +5892,8 @@ class Agent:
                 infos["niveau"] = "interdit"
                 await self.signaler({"type": "appel_outil", **infos})
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
-                                     "outil": outil["outil"], "duree": 0, "resultat": f"REFUS : {motif}"})
-                return f"REFUS : {motif}"
+                                     "outil": outil["outil"], "duree": 0, "resultat": etiquettes.tete(etiquettes.REFUS) + f"{motif}"})
+                return etiquettes.tete(etiquettes.REFUS) + f"{motif}"
         # Garde-fou 12, le sas (28/11/2026) : l'envoi d'un mail, et toute action a risque d'une
         # mission qui a lu un contenu exterieur, portent la marque « accord_utilisateur » : app._demander demande alors
         # l'accord de l'utilisateur meme dans une mission sans lui (Telegram et fenetre ; refus sans reponse en 30 minutes).
@@ -5962,7 +5963,7 @@ class Agent:
             infos["motif"] = tr("agent.tache_planifiee_seules_les_lectures")
         await self.signaler({"type": "appel_outil", **infos})
         if infos["niveau"] == "interdit":
-            return tr("commun.refus_deux_points") + infos.get("motif", tr("agent.outil_interdit_configuration"))
+            return etiquettes.tete(etiquettes.REFUS) + infos.get("motif", tr("agent.outil_interdit_configuration"))
         if infos["niveau"] == "demander" and appel["id"] in self._preaccordes:   # action en attente, accordee depuis
             infos["niveau"] = "auto"
             self._accordes.add(appel["id"])
@@ -5974,7 +5975,7 @@ class Agent:
             if accorde == "attente":   # l'utilisateur absent : demande partie sur Telegram, la mission continue sans elle
                 self._en_attente[appel["id"]] = (appel, f"{outil['serveur']} › {outil['outil']}")
                 await self.signaler({"type": "autorisation", "id": appel["id"], "accordee": False, "attente": True})
-                return ("EN ATTENTE : l'utilisateur est absent ; son accord lui est demande sur Telegram. Ne retente pas cette "
+                return (etiquettes.tete(etiquettes.EN_ATTENTE) + "l'utilisateur est absent ; son accord lui est demande sur Telegram. Ne retente pas cette "
                         "action et ne la contourne pas : continue ce qui ne depend pas d'elle. Si l'utilisateur l'autorise "
                         "pendant la mission, Agent Local la fera et te le dira.")
             await self.signaler({"type": "autorisation", "id": appel["id"], "accordee": accorde})
@@ -5983,8 +5984,8 @@ class Agent:
                 self._liberer(geste)   # 8p : l'utilisateur l'a autorise (9J : le geste deja parti reste suivi)
             if not accorde:
                 if suivi_file and suivi_file.suspendre:
-                    return "Action non lancée : accord interrompu par la suspension."
-                return "REFUS : l'utilisateur n'a pas autorise cette action. Ne la retente pas sans lui demander."
+                    return etiquettes.tete(etiquettes.NON_LANCEE) + "accord interrompu par la suspension."
+                return etiquettes.tete(etiquettes.REFUS) + "l'utilisateur n'a pas autorise cette action. Ne la retente pas sans lui demander."
         # question unique : apres une action qui modifie, plus de question. Ne comptent pas : les lectures, les
         # commandes de pure lecture, et les outils qui ne font que chercher ou lire sans etre marques comme tels par
         # leur serveur (memoire__rechercher_souvenirs : vu le 27/11/2026). Ce tri ne sert
@@ -6019,7 +6020,7 @@ class Agent:
                     raise ValueError("fiche du workflow illisible")
                 filet.copier_workflow(appel["id"], fiche, self._id_mission)
             except Exception as e:
-                return (f"REFUS : la copie du workflow avant modification a echoue ({e}) ; rien n'a ete modifie. "
+                return (etiquettes.tete(etiquettes.REFUS) + f"la copie du workflow avant modification a echoue ({e}) ; rien n'a ete modifie. "
                         "Previens l'utilisateur.")
         if sauvegarder:
             try:
@@ -6027,7 +6028,7 @@ class Agent:
                                                  titre=self._titre_filet, tour=self._tour)
                 self._derniere_modif = (self._id_mission, time.time())
             except Exception as e:   # une copie ratee ne doit pas passer inapercue
-                return f"REFUS : la copie de securite a echoue ({e}) ; action non faite. Previens l'utilisateur."
+                return etiquettes.tete(etiquettes.REFUS) + f"la copie de securite a echoue ({e}) ; action non faite. Previens l'utilisateur."
         sensible = cle == "windows__Shortcut" and bool(_RACCOURCI_QUI_FERME.match(str(arguments.get("shortcut", ""))))
         if sensible or (self._fenetre_attendue and cle in ("windows__Type", "windows__MultiEdit", "windows__Shortcut")):
             if refus := await self._bonne_fenetre(sensible):
@@ -6040,7 +6041,7 @@ class Agent:
         if cle in ("competences__creer_competence", "competences__ameliorer_competence") and (inventes := _gestes_inventes(
                 json.dumps(arguments, ensure_ascii=False), _gestes_vus(self.historique[self._debut_du_fil() or 0:]),
                 (competences.lire(str(arguments.get("nom", ""))) or {}).get("contenu", ""))):
-            return (f"REFUS : la fiche cite des raccourcis que tu n'as ni vus ni essayes pendant cette mission : "
+            return (etiquettes.tete(etiquettes.REFUS) + f"la fiche cite des raccourcis que tu n'as ni vus ni essayes pendant cette mission : "
                     f"{', '.join(inventes)}. Une fiche ne contient que des gestes vus (menu ouvert, capture) ou essayes "
                     "et reussis : essaie-les d'abord, ou ecris le chemin du menu que tu as vu, puis recommence.")
         if controle == "programme":
@@ -6051,15 +6052,15 @@ class Agent:
                            await asyncio.to_thread(ecran.textes_premier_plan)}   # 9J : illisible = None, rien ne se prouve
         if suivi_file and (suivi_file.suspendre or (fm.interactif(cle, arguments) and
                 suivi_file.obstacle(cle, arguments, envoi) in ("ecran", "ressource"))):
-            return "Action non lancée : reprise du bureau."
+            return etiquettes.tete(etiquettes.NON_LANCEE) + "reprise du bureau."
         if suivi_file and not suivi_file.ecran and cle in ("windows__Type", "windows__Shortcut",
                 "windows__MultiEdit", "windows__Click") and not self._fenetre_attendue:
-            return "REFUS : cible inconnue après reprise. Vérifie la fenêtre avec Snapshot et App avant tout geste."
+            return etiquettes.tete(etiquettes.REFUS) + "cible inconnue après reprise. Vérifie la fenêtre avec Snapshot et App avant tout geste."
         mesurer = suivi_file and suivi_file.temoin and (controle == "programme" or
                     (outil["serveur"] == "windows" and outil["outil"] in _CHANGE_L_ECRAN))
         if mesurer and fm.bureau() != suivi_file.temoin:
             suivi_file.suspendre = "ecran"
-            return "Action non lancée : reprise du bureau."
+            return etiquettes.tete(etiquettes.NON_LANCEE) + "reprise du bureau."
         if suivi_file and modifie:
             suivi_file.depart(appel["id"], cle, arguments, envoi, controle)
         if modifie and (_DEPART.match(cle) or controle == "programme"):
@@ -6071,7 +6072,7 @@ class Agent:
             elif corbeille_ps:   # 8w : la commande n'est pas lancee, ses cibles partent a la Corbeille
                 faits = [str(await self.pupitre.appeler("terminal__mettre_a_la_corbeille", {"chemin": c}))
                          for c in corbeille_ps]
-                resultat = (("ERREUR : " if any(etats.rate(f) for f in faits) else "")
+                resultat = ((etiquettes.tete(etiquettes.ERREUR) if any(etats.rate(f) for f in faits) else "")
                             + "Agent Local n'a pas lance la commande : il a envoye ses cibles a la Corbeille de Windows "
                             "(recuperables).\n" + "\n".join(faits) + ("" if any(etats.rate(f) for f in faits) else
                             "\nLa suppression demandee est faite : ne relance pas la commande. Dans ta reponse, dis "
@@ -6088,7 +6089,7 @@ class Agent:
             else:
                 resultat = await self.pupitre.appeler(cle, arguments)
         except Exception as e:
-            resultat = f"ERREUR : l'outil a echoue ({e})."
+            resultat = etiquettes.tete(etiquettes.ERREUR) + f"l'outil a echoue ({e})."
         apres_geste = fm.bureau() if mesurer else None
         if outil["outil"] == "list_emails_metadata":
             resultat = _mails_alleges(resultat)
@@ -6232,9 +6233,9 @@ class Agent:
         if cle == "hermes__lancer_mission" and (lancee := re.match(r"Mission Hermes lancee, numero (\S+?)\.", resultat)):
             self._hermes_en_cours[hashlib.sha1(str(arguments.get("mission") or "").encode("utf-8")).hexdigest()] = \
                 lancee.group(1)
-        elif cle == "hermes__resultat_mission" and not resultat.startswith("EN COURS"):
+        elif cle == "hermes__resultat_mission" and not resultat.startswith(etiquettes.EN_COURS):
             self._hermes_en_cours = {k: n for k, n in self._hermes_en_cours.items()
                                      if n != str(arguments.get("numero") or "").strip()}
-        if cle in _CREE_DOCUMENT and re.match(r"(Document Word|Tableau Excel) cree", resultat):
+        if cle in _CREE_DOCUMENT and re.match("|".join(map(re.escape, (etiquettes.WORD_CREE, etiquettes.EXCEL_CREE))), resultat):
             self._crees_mission.add(_chemin_cree(cle, arguments))
         return resultat

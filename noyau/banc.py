@@ -40,6 +40,7 @@ import memoire
 import moteurs
 import reglages
 from llm import discuter
+import etiquettes
 
 # 9N : un parent qui ne contient que des seances, dans le dossier de sortie de l'utilisateur (permis aux trois niveaux
 # de prudence : ailleurs, un temoin qui ecrit serait refuse). Il reste exclu de l'exploration et des fichiers recents.
@@ -51,7 +52,7 @@ SERVEURS = ("terminal", "fichiers", "bureautique", "sante", "materiel", "pdf")
 # Refus d'un outil hors des limites du banc (artefact, memoire, Internet...) : la limite du BANC, pas une faute de
 # l'agent ; le juge ne le compte pas (28/11/2026 : la fiche de la lettre fait creer un artefact d'abord, et ce refus
 # faisait echouer la temoin, donc annuler les deux propositions du cycle, alors que la lettre etait juste).
-REFUS_OUTIL = "REFUS (banc d'essai) : outil non permis a une mission temoin ; continue sans lui."
+REFUS_OUTIL = etiquettes.tete(etiquettes.REFUS, etiquettes.BANC) + "outil non permis a une mission temoin ; continue sans lui."
 CALME = 10 * 60          # secondes sans activite d'Agent Local (apres relecture, exploration, reve, veille)
 ECART_TACHE = 10         # minutes : pas de banc si une tache planifiee arrive avant
 TEMOIN_MAX, BANC_MAX = 90, 420   # secondes (8p, decision de l'utilisateur : banc entier 7 min ; un temoin peut avoir son

@@ -24,6 +24,7 @@ import chauffe
 import vision
 import reglages
 from langue import t as tr
+import etiquettes
 
 # L'amorce s'arrete au milieu d'une phrase francaise : le modele doit la continuer en francais.
 # (mesure du 08/11/2026 : amorce terminee par un point ~ melange anglais/chinois ; phrase ouverte = 98 % de francais)
@@ -66,7 +67,8 @@ CONCEPTION = {"n8n__get_sdk_reference", "n8n__search_nodes", "n8n__get_node_type
 RESULTAT_COURT = 1500       # caracteres : au-dela, un resultat est a analyser (capture d'ecran, page, bilan)
 # reparation 8c (29/11/2026) : « Code de sortie : 1 » etait pris pour un geste de routine (150 jetons) ; le modele
 # recopiait son tableau, etait coupe, et relancait la meme commande 17 fois. Un code de sortie non nul est un echec.
-_ECHEC = re.compile(r"(⟦CONTENU EXTERIEUR[^⟧]*⟧\s*)?(ERREUR|REFUS|Code de sortie : -?[1-9])")
+_ECHEC = re.compile(r"(⟦CONTENU EXTERIEUR[^⟧]*⟧\s*)?(" + re.escape(etiquettes.ERREUR) + "|" + re.escape(etiquettes.REFUS)
+                    + "|" + re.escape(etiquettes.tete(etiquettes.SORTIE)) + r"-?[1-9])")
 # Les mots qui reperent l'anglais : le filtre d'affichage de la reflexion (llm_ninfer.py) et l'amorce apres un outil.
 _MOTS_EN = set("the and to of is i we need should let so this that with it for user but will can have then now wait "
                "okay maybe also which what are be my there they them would could first next actually check make sure "

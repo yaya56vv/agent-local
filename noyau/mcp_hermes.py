@@ -21,6 +21,7 @@ import reglages
 from langue import t as tr
 from reseau import internet_ok
 import processus as lanceur   # « processus » designe ici le programme d'Hermes
+import etiquettes
 
 serveur = FastMCP("hermes")
 PROFIL = Path.home()
@@ -218,14 +219,14 @@ def _consigne_recherche(minutes=None):
 def confier_mission(mission: str) -> str:
     texte = mission.strip()
     if not texte:
-        return tr("mcp_hermes.erreur_la_mission_est_vide")
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_hermes.erreur_la_mission_est_vide")
     refus = _refus_zone(texte)
     if refus:
         return refus
     if not HERMES.exists():
-        return tr("mcp_hermes.erreur_hermes_est_introuvable", HERMES=HERMES)
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_hermes.erreur_hermes_est_introuvable", HERMES=HERMES)
     if not internet_ok():
-        return tr("mcp_hermes.internet_coupe_hermes_ne_peut") + RELAIS
+        return (etiquettes.tete(etiquettes.INTERNET_COUPE) + tr("mcp_hermes.internet_coupe_hermes_ne_peut")) + RELAIS
     DOSSIER_MISSIONS.mkdir(exist_ok=True)
     env = dict(os.environ, PYTHONIOENCODING="utf-8", NO_COLOR="1")
     debut = time.time()
@@ -239,13 +240,13 @@ def confier_mission(mission: str) -> str:
     except subprocess.TimeoutExpired:
         _arreter(processus)
         sortie, _ = processus.communicate()
-        entete = tr("mcp_hermes.echec_hermes_n_a_pas", v1=DUREE_MAX // 60)
+        entete = etiquettes.tete(etiquettes.ECHEC) + tr("mcp_hermes.echec_hermes_n_a_pas", v1=DUREE_MAX // 60)
     else:
         entete = "" if processus.returncode == 0 else \
-            tr("mcp_hermes.attention_hermes_s_est_termine", v1=processus.returncode)
+            (etiquettes.tete(etiquettes.ATTENTION) + tr("mcp_hermes.attention_hermes_s_est_termine", v1=processus.returncode))
     compte_rendu = ANSI.sub("", sortie.decode("utf-8", errors="replace")).strip()
     if processus.returncode != 0 and (_coupure_dans(compte_rendu) or not internet_ok()):
-        entete = tr("mcp_hermes.echec_d_hermes_connexion_perdue") + RELAIS + "\n"
+        entete = (etiquettes.tete(etiquettes.ECHEC, sep=" ") + tr("mcp_hermes.echec_d_hermes_connexion_perdue")) + RELAIS + "\n"
     if processus.returncode != 0:
         entete += erreurs_du_journal(debut)   # 8u : la vraie cause, texte exact
     if len(compte_rendu) > TAILLE_MAX:
@@ -302,14 +303,14 @@ def _lire_journal(chemin):
 def lancer_mission(mission: str, minutes_max: int = 0) -> str:
     texte = mission.strip()
     if not texte:
-        return tr("mcp_hermes.erreur_la_mission_est_vide")
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_hermes.erreur_la_mission_est_vide")
     refus = _refus_zone(texte)
     if refus:
         return refus
     if not HERMES.exists():
-        return tr("mcp_hermes.erreur_hermes_est_introuvable_2", HERMES=HERMES)
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_hermes.erreur_hermes_est_introuvable_2", HERMES=HERMES)
     if not internet_ok():
-        return tr("mcp_hermes.internet_coupe_hermes_ne_peut") + RELAIS
+        return (etiquettes.tete(etiquettes.INTERNET_COUPE) + tr("mcp_hermes.internet_coupe_hermes_ne_peut")) + RELAIS
     DOSSIER_MISSIONS.mkdir(exist_ok=True)
     with _verrou:
         numero = time.strftime("%Y%m%d-%H%M%S")
@@ -341,7 +342,7 @@ def lancer_mission(mission: str, minutes_max: int = 0) -> str:
 def resultat_mission(numero: str, attendre_secondes: int = 0) -> str:
     m = MISSIONS.get(numero.strip())
     if m is None:
-        return (tr("mcp_hermes.erreur_aucune_mission_numero_dans", numero=numero))
+        return (etiquettes.tete(etiquettes.ERREUR) + tr("mcp_hermes.erreur_aucune_mission_numero_dans", numero=numero))
     p = m["processus"]
     attente = max(0, min(int(attendre_secondes or 0), 300))
     if attente and p.poll() is None:
@@ -353,13 +354,13 @@ def resultat_mission(numero: str, attendre_secondes: int = 0) -> str:
     minutes = int((time.time() - m["debut"]) // 60)
     if p.poll() is None:
         fin = compte_rendu[-1500:] if compte_rendu else tr("mcp_hermes.rien_encore")
-        return (tr("mcp_hermes.en_cours_depuis_min_limite", minutes=minutes, v1=m.get('duree', DUREE_MAX) // 60, fin=fin))
+        return (etiquettes.tete(etiquettes.EN_COURS, sep=" ") + tr("mcp_hermes.en_cours_depuis_min_limite", minutes=minutes, v1=m.get('duree', DUREE_MAX) // 60, fin=fin))
     if m.get("arretee"):
         entete = (tr("mcp_hermes.temps_ecoule_hermes_n_a", v1=m.get('duree', DUREE_MAX) // 60))
     elif p.returncode != 0 and (_coupure_dans(compte_rendu) or not internet_ok()):
-        entete = tr("mcp_hermes.echec_d_hermes_connexion_perdue") + RELAIS + "\n"
+        entete = (etiquettes.tete(etiquettes.ECHEC, sep=" ") + tr("mcp_hermes.echec_d_hermes_connexion_perdue")) + RELAIS + "\n"
     elif p.returncode != 0:
-        entete = tr("mcp_hermes.attention_hermes_s_est_termine_2", v1=p.returncode)
+        entete = etiquettes.tete(etiquettes.ATTENTION) + tr("mcp_hermes.attention_hermes_s_est_termine_2", v1=p.returncode)
     else:
         entete = tr("mcp_hermes.terminee_en_min", minutes=minutes)
     if p.returncode != 0 and not m.get("arretee"):

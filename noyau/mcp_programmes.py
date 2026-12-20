@@ -16,6 +16,7 @@ import processus
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from langue import t as tr
+import etiquettes
 
 serveur = FastMCP("programmes")
 LECTURE = ToolAnnotations(readOnlyHint=True)
@@ -88,7 +89,7 @@ def programmes_ouverts(filtre: str = "") -> str:
 def lancer_programme(nom: str) -> str:
     trouve, autres = _trouver(nom)
     if not trouve:
-        return tr("mcp_programmes.erreur_aucun_programme_ne_correspond", nom=nom)
+        return etiquettes.tete(etiquettes.ERREUR) + tr("mcp_programmes.erreur_aucun_programme_ne_correspond", nom=nom)
     os.startfile(str(trouve[1]))
     suite = tr("mcp_programmes.autres_correspondances", v1=', '.join(autres)) if autres else ""
     return f"Lance : {trouve[0]}{suite}"
