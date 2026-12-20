@@ -61,6 +61,7 @@ import llm
 from llm import discuter
 from langue import t as tr
 import etiquettes
+from motifs import Motif
 
 _journaliser = memoire.journaliser   # garde-fou 3 : journal de tout ce qui modifie (relecture et reve compris)
 
@@ -94,8 +95,10 @@ def _sous_chemin(dossier, zone):
 
 
 # Une demande qui parle d'un fichier (texte simplifie : minuscules, sans accents) : la liste « mes fichiers recents »
-_PARLE_FICHIER = re.compile(r"\b(fichier|document|lettre|courrier|tableau|tableur|word|excel|pdf|docx|xlsx|csv|txt|"
-                            r"copie|copier|archive|facture|attestation|cv|budget|bilan|note)s?\b")
+_PARLE_FICHIER = Motif(r"\b(fichier|document|lettre|courrier|tableau|tableur|word|excel|pdf|docx|xlsx|csv|txt|"
+                       r"copie|copier|archive|facture|attestation|cv|budget|bilan|note)s?\b",
+                       r"\b(file|document|letter|mail|table|spreadsheet|word|excel|pdf|docx|xlsx|csv|txt|copy|archive|"
+                       r"invoice|certificate|cv|resume|budget|report|note)s?\b")
 
 
 # Rappel du carnet : un chemin cite dans la demande (« C:\...\x », « Documents\Essais agent ») ne compte pas pour choisir
@@ -973,15 +976,20 @@ def _hors_sujet(reponse, demande):
     return len(mots & apprentissage._mots(texte)) / len(mots) <= HORS_SUJET_PART
 # « Annule » juste apres une mission qui a modifie des fichiers (meme conversation, 10 minutes) : le filet defait toute
 # la mission, sans le modele (28/11/2026). Texte sans accents.
-_ANNULER = re.compile(r"^(stp |s'il te plait )?(annule|annuler|defais|defaire|reviens en arriere|retour en arriere)"
-                      r"( (ca|cela|tout|ce rangement|le rangement|ce que tu (viens de faire|as fait)))?"
-                      r"( (stp|s'il te plait))?\s*[.!]*$")
+_ANNULER = Motif(r"^(stp |s'il te plait )?(annule|annuler|defais|defaire|reviens en arriere|retour en arriere)"
+                 r"( (ca|cela|tout|ce rangement|le rangement|ce que tu (viens de faire|as fait)))?"
+                 r"( (stp|s'il te plait))?\s*[.!]*$",
+                 r"^(please )?(undo|cancel|revert|roll back|go back)( (that|it|this|everything|all|the tidying|"
+                 r"what you (just )?did))?( please)?\s*[.!]*$")
 DELAI_ANNULER = 600
 # « Reviens en arriere avant la lettre CAF » : la marche arriere jusqu'a ce point, sans le modele, confirmee par la
 # carte d'accord (accord de l'utilisateur du 29/11/2026 ; Telegram compris pour une mission du telephone). Texte sans accents.
-_REVENIR_AVANT = re.compile(r"^(?:stp |s'il te plait )?(?:reviens|revenir|retourne|retour|remets tout)(?: en arriere)?"
-                            r"(?: comme)? avant (?:la mission )?(?:de |du |d'|sur )?(?:le |la |les |l'|ma |mon |mes )?"
-                            r"(.+?)[\s.!]*$")
+_REVENIR_AVANT = Motif(r"^(?:stp |s'il te plait )?(?:reviens|revenir|retourne|retour|remets tout)(?: en arriere)?"
+                       r"(?: comme)? avant (?:la mission )?(?:de |du |d'|sur )?(?:le |la |les |l'|ma |mon |mes )?"
+                       r"(.+?)[\s.!]*$",
+                       r"^(?:please )?(?:go back|revert|roll back|"
+                       r"restore everything)(?: to)?(?: how it was)? before (?:the mission )?(?:of |on )?(?:the |"
+                       r"my )?(.+?)[\s.!]*$")
 
 # Fichier annonce mais absent (decision du 16/11/2026 : un bilan a dit « le rapport est dans ton dossier
 # Bilans » alors qu'il n'etait que dans le panneau). Verifie une fois, dans le code, avant la reponse finale.
@@ -1174,23 +1182,30 @@ SORTES_REFUS = (
 # enregistre pendant la mission, pas meme un bilan automatique. Garde-fou renforce, dans le code (texte sans accents).
 # « ecris bonjour sans enregistrer » ne veut pas dire lecture seule (accord de l'utilisateur du 29/11/2026, reparation 8d) :
 # « sans enregistrer / sauvegarder » seuls ne comptent plus ; « sans RIEN enregistrer » reste reconnu
-_LECTURE_SEULE = re.compile(r"lecture seule|sans rien (ecrire|enregistrer|modifier|toucher|sauvegarder|creer)|"
-                            r"n'?(ecris|enregistre|modifie|touche|sauvegarde|change|cree) rien|"
-                            r"ne (rien )?(ecris|enregistre|modifie|touche|sauvegarde|change)\b.{0,12}\brien|"
-                            r"ne rien (ecrire|enregistrer|modifier|changer|toucher|sauvegarder|creer)|"
-                            r"\b(ne cree|n'ecris|n'enregistre|ne sauvegarde) aucun fichier")
+_LECTURE_SEULE = Motif(r"lecture seule|sans rien (ecrire|enregistrer|modifier|toucher|sauvegarder|creer)|"
+                       r"n'?(ecris|enregistre|modifie|touche|sauvegarde|change|cree) rien|"
+                       r"ne (rien )?(ecris|enregistre|modifie|touche|sauvegarde|change)\b.{0,12}\brien|"
+                       r"ne rien (ecrire|enregistrer|modifier|changer|toucher|sauvegarder|creer)|"
+                       r"\b(ne cree|n'ecris|n'enregistre|ne sauvegarde) aucun fichier",
+                       r"read[- ]only|without (writing|saving|changing|modifying|touching|creating) anything|(?:do not|"
+                       r"dont|don't|never) (write|save|change|modify|touch|create) anything|\b(write|save|change|modify|"
+                       r"create) nothing\b|(?:do not|dont|don't|never) create any files?")
 # 8t (Q2, decision du 02/12/2026) : « sans modifier l'original », « s'il n'y a pas de fichier de log » ne
 # demandent plus la lecture seule ; un message de l'utilisateur pendant la mission peut la lever (jamais sans l'utilisateur)
-_LEVER_LECTURE_SEULE = re.compile(r"\b(leve|enleve|retire|annule|oublie)s? (la )?lecture seule\b|"
-                                  r"\b(plus|pas) (en |de )?lecture seule\b|\btu peux (ecrire|enregistrer|creer)\b|"
-                                  r"\becris (les|le) fichiers?\b")
+_LEVER_LECTURE_SEULE = Motif(r"\b(leve|enleve|retire|annule|oublie)s? (la )?lecture seule\b|"
+                             r"\b(plus|pas) (en |de )?lecture seule\b|\btu peux (ecrire|enregistrer|creer)\b|"
+                             r"\becris (les|le) fichiers?\b",
+                             r"\b(lift|remove|cancel|drop|forget) (the )?read[- ]only\b|\b(no longer|not) read[- ]only\b|"
+                             r"\byou (can|may) (write|save|create)\b|\bwrite the files?\b")
 # 8s (decision du 02/12/2026, regle 6) : la lecture seule se juge phrase par phrase, et une phrase qui confie le
 # travail a un autre agent (« Confie a Hermes une mission (6 minutes, lecture seule) ») ne vaut pas pour le chef
-_DELEGUEE = re.compile(r"\b(hermes|conseiller|cloud|confie\w*|confier|delegue\w*)\b")
+_DELEGUEE = Motif(r"\b(hermes|conseiller|cloud|confie\w*|confier|delegue\w*)\b",
+                  r"\b(hermes|advis[eo]r|cloud|entrust\w*|delegat\w*|hand (it |this )?over)\b")
 _UNE_PHRASE = re.compile(r"[^\n.;!?]+")
 # 8s (decision du 02/12/2026, regle 6) : une demande qui ORDONNE de poser une question en permet une de plus
-_QUESTION_ORDONNEE = re.compile(r"\bpose[- ]moi\b[^.?!\n]{0,20}\bquestions?\b|\bdemande[- ]moi\b|"
-                                r"\bme poser (des |une |la |ta |tes )?questions?\b|\battends? ma reponse\b")
+_QUESTION_ORDONNEE = Motif(r"\bpose[- ]moi\b[^.?!\n]{0,20}\bquestions?\b|\bdemande[- ]moi\b|"
+                           r"\bme poser (des |une |la |ta |tes )?questions?\b|\battends? ma reponse\b",
+                           r"\bask me\b[^.?!\n]{0,20}\bquestions?\b|\bask me\b|\bwait for my (answer|reply)\b")
 
 
 def _phrase_lecture_seule(texte):
@@ -1288,12 +1303,17 @@ _GESTES_LOURDS = ("hermes__confier_mission", "hermes__lancer_mission", "planific
 _HERMES = re.compile(r"\bhermes\b")
 # 8w (decision du 06/12/2026, regle 6) : une mission dite importante est verifiee par le cloud avant d'etre
 # rendue (agent._verification_cloud) ; ces mots valent aussi demande explicite du conseiller (point 27 modifie)
-_VERIF_CLOUD = re.compile(r"\b(c'est (?:tres |vraiment )?important|mission (?:tres )?importante|"
-                          r"(?:fais|fait|faire)(?:-le|-la|-les)? verifier par le cloud|verification par le cloud|"
-                          r"verifie(?:-le|-la)? par le cloud)\b")
-_SUR_DEMANDE = {"cloud__demander_au_cloud": re.compile(r"\b(cloud|conseiller|second avis|deuxieme avis|autre avis|"
-                                                       r"avis d'un expert|openrouter|kimi|c'est (?:tres |vraiment )?"
-                                                       r"important|mission (?:tres )?importante)\b"),
+_VERIF_CLOUD = Motif(r"\b(c'est (?:tres |vraiment )?important|mission (?:tres )?importante|"
+                     r"(?:fais|fait|faire)(?:-le|-la|-les)? verifier par le cloud|verification par le cloud|"
+                     r"verifie(?:-le|-la)? par le cloud)\b",
+                     r"\b(it'?s (?:very |really )?important|(?:very )?important mission|(?:have|get) (?:it |"
+                     r"this )?(?:checked|verified) by the cloud|cloud (?:check|verification)|verify (?:it )?(?:with|"
+                     r"by) the cloud)\b")
+_SUR_DEMANDE = {"cloud__demander_au_cloud": Motif(r"\b(cloud|conseiller|second avis|deuxieme avis|autre avis|"
+                                                  r"avis d'un expert|openrouter|kimi|c'est (?:tres |vraiment )?"
+                                                  r"important|mission (?:tres )?importante)\b",
+                                                  r"\b(cloud|advis[eo]r|second opinion|another opinion|expert opinion|openrouter|kimi|"
+                                                  r"it'?s (?:very |really )?important|(?:very )?important mission)\b"),
                 "hermes__confier_mission": _HERMES, "hermes__lancer_mission": _HERMES}
 
 # Apres une panne du cloud (injoignable, lent), plus d'essai pendant PANNE_CLOUD secondes (pas d'attente inutile
@@ -1415,8 +1435,10 @@ def _cle_envoi(cle, arguments):
     if not cle.endswith("__send_email"):
         return None
     return cle, tuple(sorted(_destinataires(arguments))), " ".join(str(arguments.get("subject") or "").split()).lower()
-_PARTOUT = re.compile(r"\btout (?:mon|le|ton) (?:profil|ordinateur|pc|disque)|\bpartout\b|\bsur (?:mon|le) pc\b|"
-                      r"\bsur (?:tout )?l'ordinateur\b|\bdans tout\b")   # « cherche sur tout mon profil » (8d)
+_PARTOUT = Motif(r"\btout (?:mon|le|ton) (?:profil|ordinateur|pc|disque)|\bpartout\b|\bsur (?:mon|le) pc\b|"
+                 r"\bsur (?:tout )?l'ordinateur\b|\bdans tout\b",
+                 r"\b(?:my|the) whole (?:profile|computer|pc|disk|drive)|\beverywhere\b|\bon (?:my|the) (?:pc|"
+                 r"computer)\b|\ball over\b")   # « cherche sur tout mon profil » (8d)
 _OUVRE_FICHIER = re.compile(r"(?i)(?<![\w-])(invoke-item|ii|start-process|saps|start)(?![\w-])")
 def _note_de_coupe(contenu, limite):
     """8e (30/11/2026) : la phrase ajoutee a un resultat coupe dit ce que le modele voit vraiment (tri Yahoo : la phrase
@@ -1519,7 +1541,8 @@ def _mails_alleges(resultat):
 
 
 # 8e (30/11/2026) : une lettre a un destinataire sans nom (« A l'attention de ma mutuelle ») ; texte sans accents
-_DESTINATAIRE_VAGUE = re.compile(r"\ba l'?attention d[eu] (ma|mon|mes) ([a-z]+)")
+_DESTINATAIRE_VAGUE = Motif(r"\ba l'?attention d[eu] (ma|mon|mes) ([a-z]+)",
+                            r"\b(?:for the attention of|addressed to) (my) ([a-z]+)")
 _CREE_UNE_LETTRE = {"creer_artefact", "bureautique__creer_word", "pdf__creer_pdf"}
 
 
@@ -1561,12 +1584,15 @@ _BESOIN_EN_ANGLAIS = {
 
 # reparation 8 (29/11/2026), en local aussi depuis la 8c : un souvenir de coordonnees n'est rappele que si la
 # demande en a besoin. Sur le texte sans accents.
-_IDENTITE = re.compile(r"\b(?:nom complet|adresse (?:postale|e-?mail|mail|courriel)|courriel|"
-                       r"numero de (?:telephone|portable)|date de naissance)\b")
-_BESOIN_IDENTITE = re.compile(
-    r"\b(?:lettre|courrier|formulaire|resiliation|candidature|cv|attestation|reclamation|signature|signer|expediteur|"
+_IDENTITE = Motif(r"\b(?:nom complet|adresse (?:postale|e-?mail|mail|courriel)|courriel|"
+                  r"numero de (?:telephone|portable)|date de naissance)\b",
+                  r"\b(?:full name|(?:postal|home|e-?mail|mail) address|phone number|mobile number|date of birth)\b")
+_BESOIN_IDENTITE = Motif(r"\b(?:lettre|courrier|formulaire|resiliation|candidature|cv|attestation|reclamation|signature|signer|expediteur|"
     r"en-tete|coordonnees|adresse|mon nom|e-?mail|mail|courriel|telephone|remplir|demarche|inscription|devis|"
-    r"facture|dossier de|contrat|envoyer a|ecrire a|ecris a)\b")
+    r"facture|dossier de|contrat|envoyer a|ecrire a|ecris a)\b",
+                         r"\b(?:letter|form|cancellation|application|cv|resume|certificate|complaint|signature|sign|sender|"
+                         r"letterhead|contact details|address|my name|e-?mail|mail|phone|fill in|fill out|registration|"
+                         r"quote|invoice|contract|send to|write to)\b")
 
 
 # 29/11/2026 (mission 10.3, LibreOffice Writer) : alt+f4 envoye sans regarder quelle fenetre etait devant. Avant un
@@ -1582,7 +1608,8 @@ _OUTILS_A_LABEL = ("Click", "Type", "Scroll", "Move")
 _FENETRES_PROTEGEES = ("claude", "agent local")   # jamais fermees par un raccourci de l'agent
 # 9d (essai du 13/12/2026 : « bonjourbonjourbonjour ») : le Bloc-notes de Windows 11 rouvre les anciens onglets de l'utilisateur.
 # Une demande qui fait ecrire (texte sans accents, « bloc-notes » retire avant) : Agent Local ouvre un onglet neuf.
-_FAIT_ECRIRE = re.compile(r"\b(ecri[a-z]*|tape[rsz]?|saisi[a-z]*|redige[a-z]*|recopie[a-z]*|colle[rsz]?|note[rsz]?)\b")
+_FAIT_ECRIRE = Motif(r"\b(ecri[a-z]*|tape[rsz]?|saisi[a-z]*|redige[a-z]*|recopie[a-z]*|colle[rsz]?|note[rsz]?)\b",
+                     r"\b(write|writes|writing|type|types|typing|enter|draft|copy|paste|note|jot)\b")
 _BLOC_NOTES = "notepad.exe"
 _CHANGE_D_ONGLET = re.compile(r"^ctrl\+(?:shift\+)?(?:tab|pageup|pagedown|pgup|pgdn|[1-9])$")
 TYPE_APRES_CTRL_A = (etiquettes.tete(etiquettes.REFUS) + "rien n'a ete tape. windows__Type clique d'abord a la position donnee, ce qui annule ta "

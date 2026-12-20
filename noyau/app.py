@@ -55,15 +55,21 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 import voix
 from voix import Voix
 from langue import t as tr
+from motifs import Motif
 
 # « Je m'absente » (29/11/2026) : dans la demande, ou seul (fenetre ou Telegram). Texte sans accents.
-_ABSENT = re.compile(r"\b(je m'?absente|fais[- ]?le sans moi)\b")
-_ABSENT_SEUL = re.compile(r"^\W*(je m'?absente|fais[- ]?le sans moi)\W*$")
-_ABSENT_BRUT = re.compile(r"\b(?:je m['’]?absente|fais[- ]?le sans moi)\b[\s.,;:!-]*", re.I)   # texte tape, accents
+_ABSENT = Motif(r"\b(je m'?absente|fais[- ]?le sans moi)\b",
+                r"\b(i'?m away|i'?ll be away|i'?m stepping away|do it without me)\b")
+_ABSENT_SEUL = Motif(r"^\W*(je m'?absente|fais[- ]?le sans moi)\W*$",
+                     r"^\W*(i'?m away|i'?ll be away|i'?m stepping away|do it without me)\W*$")
+_ABSENT_BRUT = Motif(r"\b(?:je m['’]?absente|fais[- ]?le sans moi)\b[\s.,;:!-]*",
+                     r"\b(?:i['’]?m away|i['’]?ll be away|i['’]?m stepping away|do it without me)\b[\s.,;:!-]*", re.I)   # texte tape, accents
 # « Fais ton exploration complete » (29/11/2026) : reconnue par le programme seul, sans le modele
-_EXPLORATION_COMPLETE = re.compile(r"^\W*(fais|lance|demarre|commence)\W+(ton |ta |une |l')?exploration complete\W*$")
+_EXPLORATION_COMPLETE = Motif(r"^\W*(fais|lance|demarre|commence)\W+(ton |ta |une |l')?exploration complete\W*$",
+                              r"^\W*(do|run|start|begin)\W+(your |a |the )?full exploration\W*$")
 # « Tu en es ou ? » pendant une mission (8e, 30/11/2026) : le programme repond lui-meme, sans attendre le modele
-_OU_EN_ES = re.compile(r"^\W*(alors\W+)?(tu en es ou|ou (en )?es[- ]tu|ou tu en es|t'?en es ou|ca avance|ou ca en est)\W*$")
+_OU_EN_ES = Motif(r"^\W*(alors\W+)?(tu en es ou|ou (en )?es[- ]tu|ou tu en es|t'?en es ou|ca avance|ou ca en est)\W*$",
+                  r"^\W*(so\W+)?(where are you|how far are you|how is it going|any progress|where are we)\W*$")
 
 ICI = Path(__file__).parent
 INTERFACE = ICI.parent / "frontend" / "index.html"

@@ -13,6 +13,7 @@ from pathlib import Path
 from langue import t as tr
 
 import etats
+from motifs import Motif
 
 BASE = Path(__file__).parent / "donnees" / "memoire.db"
 MOTS_VIDES = set("""le la les un une des de du au aux et ou mais donc or ni car que qui quoi dont ce cet
@@ -24,13 +25,17 @@ sur sous pour par avec sans chez vers comme tout tous toute toutes bien tres peu
 # de sante, de pieces d'identite, de coordonnees bancaires et de codes de secours) : jamais gardes au carnet, jamais
 # envoyes au cloud. PERSONNEL : les documents eux-memes ; DOSSIER_PRIVE : un dossier dont le contenu n'est pas detaille
 # (exploration, plan des dossiers). Textes sans accents ; le nom d'un dossier (« Sante ») reste permis dans une note.
-PERSONNEL = re.compile(
-    r"\b(ordonnances?|comptes? rendus? (medicaux|medical)|dossier medical|analyses? (de sang|medicales?)|radiographies?|"
+PERSONNEL = Motif(r"\b(ordonnances?|comptes? rendus? (medicaux|medical)|dossier medical|analyses? (de sang|medicales?)|radiographies?|"
     r"carte vitale|securite sociale|mutuelle|carte d'identite|pieces? d'identite|\bcni\b|passeports?|permis de conduire|"
     r"titre de sejour|livret de famille|acte de naissance|\brib\b|\biban\b|releves? (de compte|bancaires?)|"
     r"cartes? bancaires?|banques?|bancaires?|codes? (de secours|de recuperation|de sauvegarde|backup|pin|2fa)|"
-    r"recovery|backup codes?|mots? de passe|passwords?)\b")
-DOSSIER_PRIVE = re.compile(r"\b(sante|medic\w*|perso|personnel|prive|identite|papiers|banques?|codes?|secu)\b")
+    r"recovery|backup codes?|mots? de passe|passwords?)\b",
+                  r"\b(prescriptions?|medical (reports?|records?)|blood tests?|x-rays?|health insurance card|"
+                  r"social security|national insurance|identity cards?|id cards?|passports?|driving licen[cs]e|"
+                  r"driver'?s license|residence permit|birth certificate|bank statements?|bank details|bank cards?|"
+                  r"credit cards?|banks?|banking|(?:recovery|backup|pin|2fa) codes?|recovery|passwords?)\b")
+DOSSIER_PRIVE = Motif(r"\b(sante|medic\w*|perso|personnel|prive|identite|papiers|banques?|codes?|secu)\b",
+                      r"\b(health|medic\w*|personal|private|identity|papers|banks?|codes?|insurance)\b")
 _CHEMIN_WINDOWS = re.compile(r"[A-Za-z]:\[^\n,;()«»\"]*")
 
 
@@ -66,14 +71,18 @@ def document_personnel(chemin):
 # l'utilisateur (sante, organismes, argent, emploi, foi) ou qui contient une valeur de son identite ne part jamais au cloud.
 # Juge a chaque envoi sur le texte du moment : une fiche reecrite par la relecture, le reve ou Claude Desktop est donc
 # revérifiee d'elle-meme. Une fausse alerte n'a pas de cout (le texte reste en local). Textes sans accents.
-SUJETS_PRIVES = re.compile(
-    r"\b(mutuelles?|cpms|securite sociale|carte vitale|caf|allocations?|allocataires?|impots?|banques?|bancaires?|"
+SUJETS_PRIVES = Motif(r"\b(mutuelles?|cpms|securite sociale|carte vitale|caf|allocations?|allocataires?|impots?|banques?|bancaires?|"
     r"employeurs?|embauches?|cdi|cdd|salaires?|france travail|pole emploi|candidatures?|recruteurs?|interim|"
     r"messes?|evangiles?|foi (et|chretienne|catholique)|vie spirituelle|prieres?|eglises?|medic\w*|medecins?|"
-    r"ordonnances?|maladies?|mots? de passe y sont)\b")
+    r"ordonnances?|maladies?|mots? de passe y sont)\b",
+                      r"\b(health insurance|social security|benefits?|allowances?|tax(?:es)?|banks?|banking|employers?|"
+                      r"hiring|salary|salaries|job applications?|recruiters?|temp agency|church|mass|gospel|faith|"
+                      r"prayers?|spiritual|medic\w*|doctors?|prescriptions?|illness(?:es)?|diseases?)\b")
 _CHEMIN_COMPLET = re.compile(r"[A-Za-z]:\\[^\s,;()«»\"]*")   # masque pour le cloud ([CHEMIN_1]) : ne compte pas ici
-_SOUVENIR_D_IDENTITE = re.compile(r"\b(nom complet|adresse|e-?mail|habite|vit a|travaille|employeur|cdi|cdd|embauche|"
-                                  r"mutuelle|telephone|nee? le)\b")
+_SOUVENIR_D_IDENTITE = Motif(r"\b(nom complet|adresse|e-?mail|habite|vit a|travaille|employeur|cdi|cdd|embauche|"
+                             r"mutuelle|telephone|nee? le)\b",
+                             r"\b(full name|address|e-?mail|lives in|works (?:at|for)|employer|permanent contract|fixed-term|"
+                             r"hired|insurance|phone|born on)\b")
 _RE_MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
