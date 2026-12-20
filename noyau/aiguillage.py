@@ -14,6 +14,7 @@ import re
 
 import apprentissage
 import competences
+import etiquettes
 
 RAPIDE, NORMALE, DIFFICILE = "rapide", "normale", "difficile"
 # 9M : la reponse directe, ecrite par le programme sans le modele (procedure a gabarit) ; posee apres coup par l'agent
@@ -102,7 +103,7 @@ def choisir(demande, exemple=None, procedure=None, essai=False, fiches=()):
         return NORMALE, "fiche a plusieurs etapes"
     if exemple:
         return NORMALE, "un exemple de mission correspond"
-    if "[piece jointe" in t:
+    if "[" + competences._simple(etiquettes.PIECE_JOINTE) in t:
         return NORMALE, "piece jointe"
     if rapide:
         return RAPIDE, "question courte" if t.endswith("?") else "demande simple"

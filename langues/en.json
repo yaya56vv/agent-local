@@ -783,7 +783,7 @@
  "mcp_terminal.erreur_n_existe_pas": "{cible} does not exist.",
  "ui.agent_v2.rappel_du_carnet_v1_souvenir": "🧠 Notebook reminder: {v1} memory(s)\\n",
  "ui.agent_v2.rappel_du_carnet_rien_de": "🧠 Notebook reminder: nothing related to this request",
- "ui.agent_v2.v1_n_n_piece_jointe": "{v1}\\n\\n[Attachment: {v2}]",
+ "ui.agent_v2.v1_n_n_piece_jointe": "{v1}\\n\\n[Pièce jointe : {v2}]",
  "ui.agent_v2.annuler_la_derniere_modification_n": "Undo the last modification?\\n\\n{v1} — {v2}\\n\\n{v3}",
  "ui.artefacts.copier_le_contenu": "Copy content",
  "ui.page.etat_audio": "Audio Status",

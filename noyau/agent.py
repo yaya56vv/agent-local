@@ -149,7 +149,8 @@ def _sans_ecriture(cle, arguments):
 
 _ETAPE_REPONSE = re.compile(r"^\W*(present|repond|reponse|resum|rend|donn|propos|montr|expliqu|affich|annonc|indiqu|"
                             r"communiqu|synthetis|conclu|fais le point|faire le point)")
-_PIECE_JOINTE = re.compile(r"\[Pi[eè]ce jointe : ([^\]\n]+)\]")
+_PIECE_JOINTE = re.compile(r"\[" + re.escape(etiquettes.tete(etiquettes.PIECE_JOINTE)).replace("è", "[eè]")
+                           + r"([^\]\n]+)\]")
 _LECTURES_D_AVANCE = {".pdf": ("pdf__lire_pdf", "pdf__infos_pdf"), ".docx": ("bureautique__lire_word",),
                       ".xlsx": ("bureautique__lire_excel",)}   # 8j : ce qu'un fichier joint fait toujours lire
 

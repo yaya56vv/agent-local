@@ -11,65 +11,94 @@ Aucun appel au modele, quelques microsecondes.
 import os
 import re
 
+import etiquettes
 import planificateur
+from motifs import Motif
 from apprentissage import _mots
 from competences import _simple
 
 # Les verbes qui font PRODUIRE un fichier (texte sans accents). « lis », « ouvre », « montre » n'en font pas.
-_PRODUIRE = re.compile(r"\b(cree|creer|crees|fais|faire|ecris|ecrire|redige|rediger|enregistre|enregistrer|sauvegarde|"
-                       r"sauvegarder|genere|generer|prepare|preparer|convertis|convertir|transforme|transformer|exporte|"
-                       r"exporter|mets|mettre|ajoute|ajouter|modifie|modifier|complete|completer|remplis|remplir|"
-                       r"corrige|corriger|copie|copier|compresse|compresser|zippe|archive|archiver|refais|refaire)\b")
-_TYPES = (("docx", re.compile(r"\b(word|docx|document word)\b")),
-          ("xlsx", re.compile(r"\b(excel|xlsx|tableur|classeur|calc)\b")),
-          ("pdf", re.compile(r"\bpdf\b")),
-          ("txt", re.compile(r"\b(bloc-?notes|bloc notes|notepad|txt)\b")),
-          ("zip", re.compile(r"\b(zip|7z)\b")))
+# (motifs.py : a cote de chaque motif francais, sa table anglaise, essayee seulement quand la langue n'est pas le francais)
+_PRODUIRE = Motif(r"\b(cree|creer|crees|fais|faire|ecris|ecrire|redige|rediger|enregistre|enregistrer|sauvegarde|"
+                  r"sauvegarder|genere|generer|prepare|preparer|convertis|convertir|transforme|transformer|exporte|"
+                  r"exporter|mets|mettre|ajoute|ajouter|modifie|modifier|complete|completer|remplis|remplir|"
+                  r"corrige|corriger|copie|copier|compresse|compresser|zippe|archive|archiver|refais|refaire)\b",
+                  r"\b(create|make|write|draft|save|generate|prepare|produce|build|convert|transform|export|put|add|"
+                  r"change|modify|edit|update|complete|fill|correct|fix|copy|compress|zip|archive|redo|rewrite)\b")
+_TYPES = (("docx", Motif(r"\b(word|docx|document word)\b")),
+          ("xlsx", Motif(r"\b(excel|xlsx|tableur|classeur|calc)\b", r"\b(spreadsheet|workbook)\b")),
+          ("pdf", Motif(r"\bpdf\b")),
+          ("txt", Motif(r"\b(bloc-?notes|bloc notes|notepad|txt)\b", r"\b(text file)\b")),
+          ("zip", Motif(r"\b(zip|7z)\b")))
 # 8u (grande epreuve du 03/12/2026) : py, ps1, bat, json, html, js, sh, yaml ajoutes (« un fichier verifier_livrables.py »
 # demande en toutes lettres etait signale « hors contrat »)
 _NOM_FICHIER = re.compile(r"([\w()'-][\w()' .-]{0,80}?\.(?:docx?|xlsx?|odt|ods|csv|txt|md|pdf|pptx?|odp|zip|7z|py|ps1|"
                           r"bat|json|html?|js|sh|ya?ml))\b")
 # 8u : un nom cite pour etre LU (« lire d'abord …AGENTS.md ») n'est jamais un livrable : verbe de lecture dans sa phrase,
 # sans verbe de production dans cette meme phrase ; la source d'une conversion (« convertis X.docx en PDF ») non plus
-_LIRE = re.compile(r"\b(lis|lire|relis|relire|ouvre|ouvrir|consulte|consulter|regarde|regarder|d'apres|selon|a partir (?:de|du|des))\b")
-_SOURCE_CONVERSION = re.compile(r"\b(convertis|convertir|transforme|transformer|exporte|exporter)\b[^.;!?\n]*$")
-_MAIL = re.compile(r"\b(envoie|envoyer|envoies|envoyez|transmets|transmettre|expedie|expedier)\b[^.?!\n]{0,80}"
-                   r"\b(e-?mail|mail|courriel)s?\b|\bpar (e-?)?mail\b")
+_LIRE = Motif(r"\b(lis|lire|relis|relire|ouvre|ouvrir|consulte|consulter|regarde|regarder|d'apres|selon|a partir (?:de|du|des))\b",
+              r"\b(read|reread|open|look at|consult|check|based on|according to|from)\b")
+_SOURCE_CONVERSION = Motif(r"\b(convertis|convertir|transforme|transformer|exporte|exporter)\b[^.;!?\n]*$",
+                           r"\b(convert|transform|export)\b[^.;!?\n]*$")
+_VERS_FORMAT = Motif(r"\b(?:en|vers|au format)\s+$", r"\b(?:to|into|as)\s+$")   # « convertis X en PDF »
+_MAIL = Motif(r"\b(envoie|envoyer|envoies|envoyez|transmets|transmettre|expedie|expedier)\b[^.?!\n]{0,80}"
+              r"\b(e-?mail|mail|courriel)s?\b|\bpar (e-?)?mail\b",
+              r"\b(send|forward)\b[^.?!\n]{0,80}\b(e-?mail|mail)s?\b|\bby (e-?)?mail\b|"
+              r"\b(e-?mail|mail) (it|them|this|that|me|us)\b")
 # 8t (decision du 02/12/2026, renforcement) : « ne m'envoie pas de mail » ne demande jamais un mail ; une
 # negation avant ou dans « envoie … mail » retire le livrable (dans le doute, l'accord de l'utilisateur est demande)
 # (et pour la tache, Q3 : « ne planifie rien »)
-_NEGATION = re.compile(r"\b(ne|sans|aucune?|jamais|pas|ni)\b|\bn'")
+_NEGATION = Motif(r"\b(ne|sans|aucune?|jamais|pas|ni)\b|\bn'",
+                  r"\b(not|no|without|never|nor|none|dont)\b|n't\b")
 # 8t (Q3) : un document dont on demande le resume, le contenu ou l'analyse est a lire, pas a produire
-_LU = re.compile(r"\b(resume|synthese|lecture|contenu|analyse|texte|explication|traduction)\b[^.?!\n]{0,20}"
-                 r"\b(de|du|des|dans)\s+(ce |cet |cette |ces |mon |ma |mes |le |la |les |l')?(fichier |document )?$")
+_LU = Motif(r"\b(resume|synthese|lecture|contenu|analyse|texte|explication|traduction)\b[^.?!\n]{0,20}"
+            r"\b(de|du|des|dans)\s+(ce |cet |cette |ces |mon |ma |mes |le |la |les |l')?(fichier |document )?$",
+            r"\b(summary|summarize|summarise|synthesis|reading|content|contents|analysis|text|explanation|"
+            r"translation)\b[^.?!\n]{0,20}\b(of|in)\s+(this |that |these |my |the )?(file |document )?$")
 # 8t (Q3) : « je lis mes mails chaque matin » decrit une habitude, ce n'est pas un ordre de tache
-_HABITUDE = re.compile(r"\s*(je|j'|nous|on)\b(?!.*\b(voudrais|veux|aimerais|souhaite\w*|tu|peux)\b)")
+_HABITUDE = Motif(r"\s*(je|j'|nous|on)\b(?!.*\b(voudrais|veux|aimerais|souhaite\w*|tu|peux)\b)",
+                  r"\s*(i|we)\b(?!.*\b(would|want|wish|you|can)\b)")
 _ADRESSE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-_PIECE_JOINTE = re.compile(r"\[Pi[eè]ce jointe\s*:[^\]]*\]", re.I)
-_TACHE = re.compile(r"\b(planifie|planifier|programme une|programmer une|chaque (jour|matin|soir|semaine|mois|lundi|mardi|"
-                    r"mercredi|jeudi|vendredi|samedi|dimanche)|tous les (jours|matins|soirs|lundis|mardis|mercredis|"
-                    r"jeudis|vendredis|samedis|dimanches|mois)|toutes les semaines)\b")
+_PIECE_JOINTE = re.compile(r"\[" + re.escape(etiquettes.PIECE_JOINTE).replace("è", "[eè]") + r"\s*:[^\]]*\]",
+                           re.I)
+_TACHE = Motif(r"\b(planifie|planifier|programme une|programmer une|chaque (jour|matin|soir|semaine|mois|lundi|mardi|"
+               r"mercredi|jeudi|vendredi|samedi|dimanche)|tous les (jours|matins|soirs|lundis|mardis|mercredis|"
+               r"jeudis|vendredis|samedis|dimanches|mois)|toutes les semaines)\b",
+               r"\b(schedule|every (day|morning|evening|night|week|month|monday|tuesday|wednesday|thursday|friday|"
+               r"saturday|sunday)|each (day|morning|evening|week|month)|daily|weekly|monthly)\b")
 # 8s (grande epreuve du 02/12 : « un declencheur planifie chaque matin » DANS un workflow n8n avait fait attendre, puis
 # creer, une tache du planificateur d'Agent Local) : une phrase qui parle de n8n ou d'un workflow n'en demande jamais
-_N8N = re.compile(r"\b(n8n|workflows?|declencheurs?|noeuds?|schedule|cron|triggers?)\b")
+# en anglais, « schedule » demande une tache : la table anglaise remplace la francaise (seul=True)
+_N8N = Motif(r"\b(n8n|workflows?|declencheurs?|noeuds?|schedule|cron|triggers?)\b",
+             r"\b(n8n|workflows?|nodes?|cron|triggers?|schedule trigger)\b", seul=True)
 _PHRASE = re.compile(r"[^\n.;!?]+")
-_DEPLACER = re.compile(r"\b(range|ranger|deplace|deplacer|classe|classer|trie|trier)\b")
-_ELEMENTS = re.compile(r"\b(e-?mails?|mails?|courriels?|fichiers?|dossiers?|documents?|telechargements|photos?|images?)\b")
-_INTERDITS = (("envoi", "ne rien envoyer", re.compile(
+_DEPLACER = Motif(r"\b(range|ranger|deplace|deplacer|classe|classer|trie|trier)\b",
+                  r"\b(tidy|sort|move|organi[sz]e|arrange|classify)\b")
+_ELEMENTS = Motif(r"\b(e-?mails?|mails?|courriels?|fichiers?|dossiers?|documents?|telechargements|photos?|images?)\b",
+                  r"\b(e-?mails?|mails?|messages?|files?|folders?|documents?|downloads|photos?|pictures?|images?)\b")
+_NE_PAS = r"(?:do not|dont|don't|never)"
+_INTERDITS = (("envoi", "ne rien envoyer", Motif(
                   r"\bsans (rien )?envoyer|\bn'envoie (rien|pas|aucun)|\bne (?:m'|me |l'|les |lui |nous )*envoie "
-                  r"(pas|rien|aucun)|\bpas d'envoi")),
-              ("deplacement", "ne rien déplacer", re.compile(
+                  r"(pas|rien|aucun)|\bpas d'envoi",
+                  rf"\bwithout (sending|send)\b|\b{_NE_PAS} (send|e-?mail)\b|\bsend nothing\b|\bno sending\b")),
+              ("deplacement", "ne rien déplacer", Motif(
                   r"\bsans (rien )?(deplacer|ranger|bouger)|\bne (deplace|range|bouge) rien|\bne (les |le |la )?"
-                  r"(deplace|range) pas|\bne touche a rien")),
-              ("lancement", "ne rien lancer", re.compile(
-                  r"\bne lance (rien|aucun)|\bsans (rien )?lancer|\bn'ouvre rien|\bsans rien ouvrir")),
+                  r"(deplace|range) pas|\bne touche a rien",
+                  rf"\bwithout (moving|tidying|sorting)\b|\b{_NE_PAS} (move|tidy|sort)\b|\bmove nothing\b|"
+                  rf"\b{_NE_PAS} touch anything\b")),
+              ("lancement", "ne rien lancer", Motif(
+                  r"\bne lance (rien|aucun)|\bsans (rien )?lancer|\bn'ouvre rien|\bsans rien ouvrir",
+                  rf"\b{_NE_PAS} (launch|start|run|open) anything\b|\bwithout (launching|starting|running|opening)"
+                  rf" anything\b|\b(launch|start|run|open) nothing\b")),
               # 8k (30/11/2026) : « ferme-le sans enregistrer » ne fait attendre aucun fichier ;
               # l'interdit n'est pas refuse (8d : seul « sans RIEN enregistrer » donne la lecture seule), un fichier
               # ecrit malgre lui est signale a la fin (fichier hors contrat)
-              ("enregistrement", "ne rien enregistrer", re.compile(
+              ("enregistrement", "ne rien enregistrer", Motif(
                   r"\bsans (rien |l'|le |la |les )?(enregistrer|sauvegarder|garder)|\bne (l'|le |la |les )?"
-                  r"(enregistre|sauvegarde|garde)s? (rien|pas)|\bn'enregistre (rien|pas)|\bjuste l'ouvrir")))
-_NIE = re.compile(r"\b(sans|pas|ni|aucun|aucune|jamais)\b(?:[\s'-]+[\w-]+){0,2}[\s'-]+$")   # « sans Excel », « pas de PDF »
+                  r"(enregistre|sauvegarde|garde)s? (rien|pas)|\bn'enregistre (rien|pas)|\bjuste l'ouvrir",
+                  rf"\bwithout saving\b|\b{_NE_PAS} save\b|\bsave nothing\b|\bjust open it\b")))
+_NIE = Motif(r"\b(sans|pas|ni|aucun|aucune|jamais)\b(?:[\s'-]+[\w-]+){0,2}[\s'-]+$",
+             r"\b(without|no|not|never|nor)\b(?:[\s'-]+[\w-]+){0,2}[\s'-]+$")   # « sans Excel », « pas de PDF »
 _ENVOIS = re.compile(r"__send_email$|^n8n__execute_workflow$")
 _DEPLACEMENTS = re.compile(r"__move_emails$|^fichiers__move_file$")
 _LANCE = re.compile(r"(?i)(?<![\w-])(start-process|saps|start|invoke-item|ii)(?![\w-])")
@@ -79,15 +108,20 @@ _TYPE_LIBELLE = {"docx": "un document Word", "xlsx": "un tableau Excel", "pdf": 
 
 # 8v (decision du 04/12/2026, Q2) : la demande veut elle-meme un fichier vide, un modele vierge ou un fichier a
 # remplir plus tard (texte sans accents) ; alors un fichier vide est le bon livrable
-_VIDE_VOULU = re.compile(r"\b(fichiers?|documents?|tableaux?|classeurs?|archives?|modeles?|feuilles?|pages?|word|excel|"
-                         r"txt)\b(?:\s+[\w'-]+){0,3}?\s+(vides?|vierges?)\b|\.\w{2,4}\s+(vides?|vierges?)\b|"
-                         r"\b(a remplir|gabarit|modele vierge|squelette)\b")
+_VIDE_VOULU = Motif(r"\b(fichiers?|documents?|tableaux?|classeurs?|archives?|modeles?|feuilles?|pages?|word|excel|"
+                    r"txt)\b(?:\s+[\w'-]+){0,3}?\s+(vides?|vierges?)\b|\.\w{2,4}\s+(vides?|vierges?)\b|"
+                    r"\b(a remplir|gabarit|modele vierge|squelette)\b",
+                    r"\b(empty|blank)\b(?:\s+[\w'-]+){0,3}?\s+(files?|documents?|tables?|workbooks?|archives?|"
+                    r"templates?|sheets?|pages?|word|excel|txt)\b|\b(to fill in|to be filled|template|skeleton)\b")
 # 8v (banc du 03/12/2026 : « Compresse le dossier …\Photos-2019 dans …\photos-2019.zip », dossier absent, contrat
 # « doit exister photos-2019.zip » : l'agent a ecrit un zip vide « pour que le fichier existe bien ») : la source
 # nommee d'une compression, conversion ou copie ; si elle manque au debut, le livrable de sa phrase est conditionnel
-_SOURCE = re.compile(r"(?i)\b(?:compress|zipp|archiv|convert|transform|export|copi)\w*\b[^.;!?\n]{0,40}?"
-                     r"\b(?:dossier|fichier|document|tableau|classeur|r[ée]pertoire)\s+(?:«\s*)?([A-Za-z]:\\.+?)"
-                     r"(?=\s*»|\s+(?:dans|en|vers|sous|au|aux|a|à|et|pour|puis)\s|[,;!?]|\.(?:\s|$)|$)")
+_SOURCE = Motif(r"(?i)\b(?:compress|zipp|archiv|convert|transform|export|copi)\w*\b[^.;!?\n]{0,40}?"
+                r"\b(?:dossier|fichier|document|tableau|classeur|r[ée]pertoire)\s+(?:«\s*)?([A-Za-z]:\\.+?)"
+                r"(?=\s*»|\s+(?:dans|en|vers|sous|au|aux|a|à|et|pour|puis)\s|[,;!?]|\.(?:\s|$)|$)",
+                r"(?i)\b(?:compress|zip|archiv|convert|transform|export|cop)\w*\b[^.;!?\n]{0,40}?"
+                r"\b(?:folder|file|document|table|workbook|directory)\s+(?:[«\"]\s*)?([A-Za-z]:\\.+?)"
+                r"(?=\s*[»\"]|\s+(?:in|into|to|as|under|and|for|then)\s|[,;!?]|\.(?:\s|$)|$)")
 IMPOSSIBLE = ("Si un livrable est impossible (source introuvable, outil refuse), ne cree jamais de fichier vide ou de "
               "remplacement : dis l'echec a l'utilisateur. Un fichier vide compte comme rate.")
 IMPOSSIBLE_VIDE_VOULU = ("Si un livrable est impossible (source introuvable, outil refuse), ne cree jamais de fichier de "
@@ -180,8 +214,14 @@ def fichier_vide(chemin):
         return None
 
 
-_AVANT_LE_NOM = re.compile(r"(?i).*\b(?:dans|de|du|des|le|la|les|au|aux|a|à|sur|en|vers|fichier|nomme|appele|"
-                           r"intitule|sous)\s+(?:l')?|.*[«\"]\s*")
+_AVANT_LE_NOM = Motif(r"(?i).*\b(?:dans|de|du|des|le|la|les|au|aux|a|à|sur|en|vers|fichier|nomme|appele|"
+                      r"intitule|sous)\s+(?:l')?|.*[«\"]\s*",
+                      r"(?i).*\b(?:in|into|of|the|to|on|as|file|named|called|titled|under)\s+|.*[«\"]\s*")
+_FIN_DU_NOM = Motif(r"[.:;!?]\s+(?=\S)|\s+et\s+", r"[.:;!?]\s+(?=\S)|\s+and\s+")
+_ENSUITE = Motif(r"(?i)^(?:(?:ensuite|puis|aussi|alors|enfin|maintenant|egalement|également)\s+)+",
+                 r"(?i)^(?:(?:then|next|also|finally|now)\s+)+")
+_DOSSIER_DE_TRAVAIL = Motif(r"dossier de travail|tout ce que tu produis",
+                            r"working folder|work folder|everything you (?:produce|create|make)")
 
 
 def _nom_seul(trouve):
@@ -189,7 +229,7 @@ def _nom_seul(trouve):
     mot qui l'annonce (dans, de, le, fichier...), ou apres un guillemet. 8u : jamais au-dela d'une fin de phrase
     (« LibreOffice. Redige Bilan.docx ») ni d'un « et » (« le dossier et journal.md »), puis jamais avant le dernier verbe
     de production (« Redige Bilan.docx »)."""
-    trouve = re.split(r"[.:;!?]\s+(?=\S)|\s+et\s+", trouve)[-1]
+    trouve = _FIN_DU_NOM.split(trouve)[-1]
     # 8w (banc du 06/12 : « garde sa sortie (resultat_vram.txt ») : une parenthese ouvrante non refermee n'appartient
     # pas au nom (« Lettre (copie).docx » reste entier) ; une marque de liste en tete non plus (« a) rapport.docx »)
     if trouve.count("(") > trouve.count(")"):
@@ -202,7 +242,7 @@ def _nom_seul(trouve):
             nom = " ".join(mots[i:])
             break
     # « ecris ensuite notes.md » -> « notes.md »
-    return re.sub(r"(?i)^(?:(?:ensuite|puis|aussi|alors|enfin|maintenant|egalement|également)\s+)+", "", nom)
+    return _ENSUITE.sub("", nom)
 
 
 def _a_lire(texte, debut):
@@ -210,7 +250,7 @@ def _a_lire(texte, debut):
     source d'une conversion)."""
     avant = _simple(texte[:debut])
     phrase = re.split(r"[.;!?\n]\s|\n", avant)[-1]
-    if _SOURCE_CONVERSION.search(phrase) and not re.search(r"\b(?:en|vers|au format)\s+$", phrase):
+    if _SOURCE_CONVERSION.search(phrase) and not _VERS_FORMAT.search(phrase):
         return True
     lectures = list(_LIRE.finditer(phrase))
     if not lectures:
@@ -419,7 +459,7 @@ def destinations(c):
     dossiers = set()
     for ligne in "\n".join([c["objectif"], *c["precisions"]]).splitlines():
         simple = _simple(ligne).lower()
-        if not (_PRODUIRE.search(simple) or re.search(r"dossier de travail|tout ce que tu produis", simple)):
+        if not (_PRODUIRE.search(simple) or _DOSSIER_DE_TRAVAIL.search(simple)):
             continue
         dossiers.update(os.path.normcase(d).rstrip("\\") for m in _CHEMIN_DE_DOSSIER.findall(ligne)
                         if (d := _dossier_cite(m)))

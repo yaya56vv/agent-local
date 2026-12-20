@@ -30,6 +30,9 @@ DELAI_DEPASSE = "delai depasse"
 CONTROLE = "controle d'Agent Local"
 VERIFIE = "vérifié par Agent Local"
 BANC = "banc d'essai"
+# la piece jointe d'un message : « [Pièce jointe : chemin] » (ecrite par la fenetre et app.py, relue par l'agent, le
+# contrat et l'aiguillage ; aussi dans langues/*.json, cle ui.agent_v2.v1_n_n_piece_jointe, pour la fenetre)
+PIECE_JOINTE = "Pièce jointe"
 # la bureautique : le document vraiment ecrit (etats._RENDU, agent)
 WORD_CREE = "Document Word cree"
 WORD_MODIFIE = "Document Word modifie"

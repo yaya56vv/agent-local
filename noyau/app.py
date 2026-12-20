@@ -31,6 +31,7 @@ import banc
 import chauffe
 import etats
 import competences
+import etiquettes
 import exploration
 import filet
 import llm
@@ -1125,7 +1126,7 @@ class Pont:
                     return j
                 options["piece"] = j["chemin"]
                 options["empreinte"] = fm.piece(j["chemin"])
-                texte = (texte.strip() or "Voici une pièce jointe.") + f"\n\n[Pièce jointe : {j['chemin']}]"
+                texte = (texte.strip() or "Voici une pièce jointe.") + f"\n\n[{etiquettes.tete(etiquettes.PIECE_JOINTE)}{j['chemin']}]"
             except (ValueError, KeyError, TypeError, OSError):
                 return {"ok": False, "raison": "Impossible de conserver cette pièce jointe."}
         return self._sur_boucle(self._deposer, texte, "PC", cle, options)
