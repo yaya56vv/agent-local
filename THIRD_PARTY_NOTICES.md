@@ -35,7 +35,8 @@ télécharge depuis leur source officielle après acceptation de leur licence pa
 | Hermes Agent (Nous Research) | external agent (optional) | MIT | installed by the user | acts outside Agent Local's safeguards; the "cite your sources" and "six boxes" methods of the internet-search and sort-mailbox skills are adapted from its grounded-citations and email-inbox-triage skills (text only) |
 | OpenRouter | cloud advisor (optional) | OpenRouter terms | online service | paid; data sent to a third party, each sending needs approval |
 | Telegram Bot API | remote control (optional) | Telegram terms | online service | |
-| Python libraries (mcp, httpx, pywebview, pythonnet, python-docx, openpyxl, pillow, pypdf, pypdfium2 (PDFium), reportlab) | core | MIT / BSD / Apache-2.0 / PSF / MIT-CMU | PyPI | see requirements.txt |
+| Python libraries (mcp, httpx, pywebview, pythonnet, python-docx, openpyxl, pillow, psutil, pypdf, pypdfium2 (PDFium), reportlab) | core | MIT / BSD / Apache-2.0 / PSF / MIT-CMU | PyPI | see requirements.txt |
+| pystray 0.19.5 | notification area icon | LGPL-3.0 | PyPI | installed unmodified, as a separate library |
 | Fonts Rajdhani, JetBrains Mono | interface | SIL Open Font License 1.1 | Google Fonts | loaded online |
 | Font Awesome Free 6.4.0 | interface icons | CC BY 4.0 / OFL 1.1 / MIT | cdnjs | loaded online |
 

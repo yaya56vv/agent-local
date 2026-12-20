@@ -174,9 +174,12 @@ def compter(fil, tardifs=None):
 
 def en_mots(n):
     """« 3 faits, 1 raté, 1 à vérifier » (ce que voit l'utilisateur)."""
-    return ", ".join(f"{v} {mot}{'s' if v > 1 and mot != 'à vérifier' else ''}"
-                     for v, mot in ((n.get("reussi", 0), "fait"), (n.get("echoue", 0), "raté"),
-                                    (n.get("a_confirmer", 0), "à vérifier")) if v) or tr("etats.aucun_geste")
+    return ", ".join(f"{v} {un if v == 1 else plusieurs}"
+                     for v, un, plusieurs in ((n.get("reussi", 0), tr("etats.mot_fait"), tr("etats.mot_faits")),
+                                              (n.get("echoue", 0), tr("etats.mot_rate"), tr("etats.mot_rates")),
+                                              (n.get("a_confirmer", 0), tr("etats.mot_a_verifier"),
+                                               tr("etats.mot_a_verifier"))) if v) \
+        or tr("etats.aucun_geste")
 
 
 # --- La recherche d'une preuve, sans le modele et sans rien refaire (une seule lecture par famille) ------------------
@@ -308,8 +311,11 @@ def _fichier_rendu(a, texte, extension):
     return c if c.lower().endswith(extension) else c + extension
 
 
+_VIDE = tr("etats.vide")   # une case relue vide
+
+
 def _et_autres(liste):
-    return f" (et {len(liste) - 1} autre(s))" if len(liste) > 1 else ""
+    return tr("etats.et_n_autres", v1=len(liste) - 1) if len(liste) > 1 else ""
 
 
 def _word_demande(contenu):
@@ -368,8 +374,8 @@ def _ecart_word(voulu, relu, coupe):
             for c, case in enumerate(ligne):
                 if (lue := vue[c] if c < len(vue) else "") != case:
                     return "?" if dernier and l == len(lignes) - 1 else (
-                        f"tableau {n + 1}, ligne {l + 1}, colonne {c + 1} : attendu « {case[:40]} », "
-                        f"relu « {lue[:40] or 'vide'} »")
+                        tr("etats.ecart_tableau", v1=n + 1, v2=l + 1, v3=c + 1, v4=case[:40],
+                           v5=lue[:40] or _VIDE))
             if any(vue[len(ligne):]):
                 return tr("etats.tableau_ligne_une_case_de", v1=n + 1, v2=l + 1)
         if len(lignes) > len(tableau):
@@ -473,12 +479,12 @@ async def _relire_excel(pupitre, a, texte):
             if (pareil := _meme_case(voulu, relu)) is None:
                 doute = True
             elif not pareil:
-                ecarts.append((l, f"{_lettre(c)}{l} : attendu {voulu}, relu {relu.strip() or 'vide'}"))
+                ecarts.append((l, tr("etats.ecart_case", v1=f"{_lettre(c)}{l}", v2=voulu, v3=relu.strip() or _VIDE)))
     if not ecarts:
         return None if doute else ("reussi", tr("etats.relu_les_case_s_ecrites", nom=nom, cases=cases))
     if coupe and all(l not in lues for l, _ in ecarts):
         return None
-    return "echoue", f"{nom} relu : {ecarts[0][1]}{_et_autres(ecarts)}"
+    return "echoue", tr("etats.relu_ecart", v1=nom, v2=ecarts[0][1], v3=_et_autres(ecarts))
 
 
 async def _relire_formulaire(pupitre, a, texte):
@@ -494,13 +500,13 @@ async def _relire_formulaire(pupitre, a, texte):
     ecarts = []
     for nom, voulu in (a.get("valeurs") or {}).items():
         if nom not in champs:
-            ecarts.append(f"champ « {nom} » introuvable")
+            ecarts.append(tr("etats.champ_introuvable", nom=nom))
         elif not any((v not in ("Off", "", "None", "False")) == (str(voulu).lower() in ("oui", "true", "1", "x"))
                      if "check" in t.lower() else v.strip() == str(voulu).strip() for t, v in champs[nom]):
             ecarts.append(tr("etats.champ_sans_la_valeur_demandee", nom=nom))
     if not ecarts:
         return "reussi", tr("etats.relu_les_champ_s_ont", v1=os.path.basename(chemin), v2=len(a.get('valeurs') or {}))
-    return "echoue", f"{os.path.basename(chemin)} relu : {ecarts[0]}{_et_autres(ecarts)}"
+    return "echoue", tr("etats.relu_ecart", v1=os.path.basename(chemin), v2=ecarts[0], v3=_et_autres(ecarts))
 
 
 RELUS = {"bureautique__creer_word": _relire_word, "bureautique__remplacer_dans_word": _relire_word,

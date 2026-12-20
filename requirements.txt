@@ -32,6 +32,7 @@ multidict==7.2.1
 openpyxl==3.1.5
 pillow==13.0.0
 propcache==0.5.4
+psutil==7.2.2
 proxy_tools==0.1.0
 pycparser==3.12
 pydantic==2.14.3
@@ -40,6 +41,7 @@ pydantic_core==2.50.4
 PyJWT==2.15.1
 pypdf==7.0.0
 pypdfium2==5.15.2
+pystray==0.19.5
 python-docx==1.2.0
 python-dotenv==1.2.4
 python-multipart==0.0.33
@@ -49,6 +51,7 @@ pywin32==312
 referencing==0.37.0
 reportlab==5.1.0
 rpds-py==2026.9.1
+six==1.17.0
 sse-starlette==3.6.0
 starlette==1.10.0
 tabulate==0.10.0

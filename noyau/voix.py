@@ -75,12 +75,12 @@ def _site(hote):
 
 def pour_la_voix(texte):
     """Les noms courts a la place des chemins, adresses et identifiants (seulement ce qui est lu a voix haute)."""
-    t = _LIEN.sub(lambda m: f"le site {_site(m.group(1))}", texte)
+    t = _LIEN.sub(lambda m: tr("voix.le_site", v1=_site(m.group(1))), texte)
     t = _MAIL.sub(_mail_dit, t)
-    t = _CHEMIN_FICHIER.sub(lambda m: f"le fichier {m.group(1).strip()}", t)
-    t = _CHEMIN_DOSSIER.sub(lambda m: f"ton dossier {m.group(1)}", t)
+    t = _CHEMIN_FICHIER.sub(lambda m: tr("voix.le_fichier", v1=m.group(1).strip()), t)
+    t = _CHEMIN_DOSSIER.sub(lambda m: tr("voix.ton_dossier", v1=m.group(1)), t)
     t = _REDIT.sub(lambda m: m.group(2).capitalize() if m.group(1)[0].isupper() else m.group(2), t)
-    return _IDENTIFIANT.sub("un identifiant", t)
+    return _IDENTIFIANT.sub(tr("voix.un_identifiant"), t)
 
 
 def nettoyer(texte):

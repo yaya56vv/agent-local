@@ -1,6 +1,6 @@
 ---
 name: pc-health-check
-description: "Do a health check of the PC: sante__ and materiel__ reads (hardware, temperatures, incidents, disks, startup, devices), comparison with the latest versions (graphics driver, Windows), cloud second opinion only on request, Word report in the reports folder, and every figure checked against the raw result. Use when the user asks for a check-up, an overview, a diagnosis of their machine, or whether their driver or Windows is up to date."
+description: "Do a health check of the PC: sante__ and materiel__ reads (hardware, temperatures, incidents, disks, startup, devices), comparison with the latest versions (graphics driver, Windows), cloud second opinion only on request, Word report in the reports folder only if asked, and every figure checked against the raw result. Use when the user asks for a check-up, an overview, a diagnosis of their machine, or whether their driver or Windows is up to date."
 quand: "Do a full health check of my PC: disks, Windows version, graphics driver | Do a quick health check of my PC: temperatures and free disk space | Do a full PC health check and save the result in Documents | How is my PC doing? | Is my computer in good health?"
 pas_pour: "reading, listing or deleting an old report file (→ no skill) ; a maintenance plan (→ pc-maintenance-audit) ; only the temperatures (→ pc-temperatures) ; only the space on a disk (→ check-disk-space)"
 ---

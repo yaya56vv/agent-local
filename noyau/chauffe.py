@@ -33,7 +33,7 @@ ADAPTER = 94                              # a partir de la, le modele recoit la 
 CHAUD = 100                               # le temps passe au-dessus est compte
 PAS, PAS_PAUSE, PAS_REPOS = 3, 5, 60      # secondes entre deux releves : au travail (8m ; 10 avant), en pause, au repos
 FRAIS = 120                               # un releve plus vieux ne decide de rien (ex. : reveil apres la veille)
-NOMS = {"mission": tr("chauffe.une_mission"), "apprentissage": tr("chauffe.la_relecture_de_fin_de"), "exploration": "l'exploration",
+NOMS = {"mission": tr("chauffe.une_mission"), "apprentissage": tr("chauffe.la_relecture_de_fin_de"), "exploration": tr("chauffe.l_exploration"),
         "reve": tr("chauffe.le_reve"), "banc": tr("chauffe.le_banc_d_essai")}
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS chauffe (id INTEGER PRIMARY KEY, quand TEXT NOT NULL, travail TEXT NOT NULL,
@@ -344,6 +344,7 @@ def ligne_outil(donnees):
         derniers = [dict(l) for l in c.execute("SELECT * FROM chauffe ORDER BY id DESC LIMIT 3")]
     if derniers:
         texte += tr("chauffe.derniers_travaux_mesures") + " ; ".join(
-            f"{NOMS.get(l['travail'], l['travail'])} {_quand(l['quand'])}, memoire {l['memoire']:.0f} °C au plus"
+            tr("chauffe.travail_mesure", v1=NOMS.get(l['travail'], l['travail']), v2=_quand(l['quand']),
+               v3=f"{l['memoire']:.0f}")
             for l in derniers) + "."
     return texte

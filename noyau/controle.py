@@ -509,7 +509,7 @@ _CROISSANT = Motif(r"\b(?:les? plus proches?|la plus proche|le plus tot|la plus 
                    r"in chronological order|from (?:the )?(?:nearest|soonest|earliest))\b")
 _DECROISSANT_DATES = Motif(r"\b(?:les? plus (?:lointaine?s?|tardi(?:f|ve)s?)|la plus lointaine|le plus tard|"
                            r"du plus lointain)\b",
-                           r"\b(?:the (?:latest|furthest|farthest)|from (?:the )?(?:latest|furthest|farthest))\b")
+                           r"\b(?:the (?:furthest|farthest)|from (?:the )?(?:latest|furthest|farthest))\b")
 _DANS_N_JOURS = Motif(r"\bdans les (\d{1,3}) (?:prochains |prochaines )?jours\b",
                       r"\b(?:within|in|over)(?: the)? (?:next |coming )?(\d{1,3}) days\b")
 _AUCUN = Motif(r"\b(?:aucun|aucune|rien|pas de|personne|ne \w+ (?:pas|jamais))\b",

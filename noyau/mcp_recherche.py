@@ -13,6 +13,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from reseau import adresse_locale as _adresse_locale
+import langue
 from langue import t as tr
 import etiquettes
 
@@ -26,7 +27,7 @@ DOCKER_ETEINT = (etiquettes.tete(etiquettes.ERREUR) + tr("mcp_recherche.erreur_l
 @serveur.tool(annotations=LECTURE, description=tr("outil.recherche.rechercher_web"))
 def rechercher_web(question: str, nombre: int = 6) -> str:
     try:
-        r = httpx.get(SEARXNG, params={"q": question, "format": "json", "language": "fr"},
+        r = httpx.get(SEARXNG, params={"q": question, "format": "json", "language": langue.code()},
                       timeout=httpx.Timeout(45, connect=5))
         r.raise_for_status()
     except httpx.ConnectError:

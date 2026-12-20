@@ -2124,8 +2124,8 @@ class Agent:
                         f"{l} ({x['repere']})" if x["repere"] else l
                 elements.append(f"{l} ({d})" if d else l)
             if elements:
-                lignes.append(f"{titre} : " + " ; ".join(elements[:5])
-                              + (f" … et {len(elements) - 5} autre(s)" if len(elements) > 5 else "") + "."
+                lignes.append(titre + tr("agent.deux_points") + " ; ".join(elements[:5])
+                              + (tr("agent.et_n_autres", v1=len(elements) - 5) if len(elements) > 5 else "") + "."
                               + (tr("agent.je_ne_le_referai_qu") if etat == "a_confirmer" else ""))
         return "\n".join(lignes)
 
@@ -2552,7 +2552,7 @@ class Agent:
             morceaux.append(tr("agent.attente_de_ta_reponse", v1=s(attente)))
         if chauffe_s >= 0.5:
             morceaux.append(tr("agent.pauses_de_chauffe", v1=s(chauffe_s)))
-        return temps, f"⏱ {s(total)} : " + ", ".join(morceaux) + "."
+        return temps, f"⏱ {s(total)}" + tr("agent.deux_points") + ", ".join(morceaux) + "."
 
     def _noter_bilan(self, reponse, question, restantes, hors):
         """Une ligne « mission__bilan » au journal (8h) : le resultat de la mission, que rien n'enregistrait, pour le
@@ -3583,14 +3583,14 @@ class Agent:
                 self._manques = manques
                 if restantes or manques:
                     message["content"] += (tr("agent.agent_local_mission_inachevee")
-                                           + " ; ".join([f"étape du plan « {t} » non faite" for t in restantes]
-                                                        + [f"manque {m}" for m in manques]) + ".)")
+                                           + " ; ".join([tr("agent.etape_non_faite", v1=t) for t in restantes]
+                                                        + [tr("agent.manque_x", v1=m) for m in manques]) + ".)")
                     self._alertes.append(etiquettes.ALERTE_INACHEVEE)
                     if any(getattr(m, "vide", False) for m in manques):
                         self._alertes.append(etiquettes.ALERTE_FICHIER_VIDE)
                 if prouvees or doutes:   # 8u : quand le programme doute, il le dit sans affirmer
                     message["content"] += (tr("agent.agent_local_a_verifier")
-                                           + " ; ".join([f"étape du plan « {t} » non cochée ({p})"
+                                           + " ; ".join([tr("agent.etape_non_cochee", v1=t, v2=p)
                                                          for t, p in prouvees.items()] + doutes) + ".)")
                     self._alertes.append(etiquettes.ALERTE_A_VERIFIER)
                 if hors:   # un fichier ecrit que la demande ne prevoit pas : signale, sans accord (decision de l'utilisateur)

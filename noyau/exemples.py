@@ -315,9 +315,9 @@ def annonce(e, moteur):
     if not durees:
         return None
     mediane = statistics.median(durees)
-    texte = f"environ {ecrire_duree(mediane)}"
+    texte = tr("exemples.environ", v1=ecrire_duree(mediane))
     if len(durees) >= 3 and max(durees) >= 2 * min(durees) and ecrire_duree(min(durees)) != ecrire_duree(max(durees)):
-        texte = f"entre {ecrire_duree(min(durees))} et {ecrire_duree(max(durees))}"
+        texte = tr("exemples.entre", v1=ecrire_duree(min(durees)), v2=ecrire_duree(max(durees)))
     return tr("exemples.mission_longue", texte=texte) if mediane >= MISSION_LONGUE else f"⏱ {texte}"
 
 

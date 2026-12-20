@@ -58,7 +58,8 @@ def _trouver(nom):
 
 
 def _powershell(script):
-    r = processus.lancer(["powershell", "-NoProfile", "-Command", script], 30)
+    r = processus.lancer(["powershell", "-NoProfile", "-Command",
+                          "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + script], 30)
     return r.stdout.strip()
 
 
