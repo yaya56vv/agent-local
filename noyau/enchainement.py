@@ -22,6 +22,7 @@ import re
 import competences
 import etiquettes
 from motifs import Motif
+from langue import t as tr
 
 FICHIER = "etapes.json"
 REFUS_MAX = 3   # puis le modele reprend la main (L'utilisateur)
@@ -108,14 +109,13 @@ class Suivi:
         i = self._etape(cle, arguments)
         manque = None
         if bloquant:
-            message = (f"{PREFIXE} (fiche {self.fiche}) : « {bloquant['titre']} ». Cet outil ne sert qu'apres la "
-                       "reponse de l'utilisateur : termine maintenant par ta reponse, sans le lancer.")
+            message = (tr("enchainement.fiche_cet_outil_ne_sert", PREFIXE=PREFIXE, v1=self.fiche, v2=bloquant['titre']))
         elif i is not None and self.etapes[i].get("ordre", True) and i not in self.faites \
                 and (manque := self._manquante(i)) is not None:
             e = self.etapes[manque]
             message = (f"{PREFIXE} (fiche {self.fiche}) : d'abord l'etape {manque + 1}, « {e['titre']} »"
                        + (f" (outil {' ou '.join(e['outils'])})" if e.get("outils") else "")
-                       + ". Fais-la, puis reprends ce geste. Rien n'a ete lance.")
+                       + tr("enchainement.fais_la_puis_reprends_ce"))
         else:
             return None
         self.refus += 1
@@ -147,18 +147,17 @@ class Suivi:
         manque = self._manquante(len(self.etapes))
         if manque is not None:
             e = self.etapes[manque]
-            message = (f"(Verification interne, l'utilisateur ne la lit pas.) {PREFIXE} (fiche {self.fiche}) : il reste l'etape "
-                       f"{manque + 1}, « {e['titre']} »" + (f" (outil {' ou '.join(e['outils'])})" if e.get("outils")
+            message = (tr("enchainement.verification_interne_l_utilisateur_ne", PREFIXE=PREFIXE, v1=self.fiche, v2=manque + 1, v3=e['titre']) + (f" (outil {' ou '.join(e['outils'])})" if e.get("outils")
                                                             else "")
-                       + ". Fais-la maintenant, puis redonne ta reponse ; si tu ne peux pas, dis a l'utilisateur pourquoi.")
+                       + tr("enchainement.fais_la_maintenant_puis_redonne"))
         elif (q := next((e for e in self.etapes if e.get("reponse") == "question"), None)) \
                 and not _questions_posees(q, reponse):
             voulues = q.get("questions") or []
-            message = (f"(Verification interne, l'utilisateur ne la lit pas.) {PREFIXE} (fiche {self.fiche}) : ta reponse doit "
-                       + ("se terminer par les questions de la fiche, mot pour mot : "
-                          + " ".join(f"« {x} »" for x in voulues) + " ; ne propose ni explication ni choix. "
-                          if voulues else "se terminer par une ou deux questions a l'utilisateur, sans rien expliquer ; ")
-                       + "L'explication viendra apres sa reponse. Redonne ta reponse ainsi, complete.")
+            message = (tr("enchainement.verification_interne_l_utilisateur_ne_2", PREFIXE=PREFIXE, v1=self.fiche)
+                       + (tr("enchainement.se_terminer_par_les_questions")
+                          + " ".join(f"« {x} »" for x in voulues) + tr("enchainement.ne_propose_ni_explication_ni")
+                          if voulues else tr("enchainement.se_terminer_par_une_ou"))
+                       + tr("enchainement.l_explication_viendra_apres_sa"))
         else:
             return None
         self.rappel = True
@@ -171,7 +170,7 @@ class Suivi:
         manque = self._manquante(len(self.etapes)) if self.rappel else None
         if manque is None:
             return None
-        return f"\n\n(Attention, Agent Local : l'étape « {self.etapes[manque]['titre']} » n'a pas été faite.)"
+        return tr("enchainement.attention_agent_local_l_etape", v1=self.etapes[manque]['titre'])
 
     def contexte(self):
         """La ligne de la fin du fil : ou en sont les etapes obligatoires (change a chaque etape, sans toucher au
@@ -180,5 +179,4 @@ class Suivi:
         lignes = [f"{i}. {e['titre']}" + (" (faite)" if i - 1 in self.faites else
                                           " <- MAINTENANT" if i - 1 == prochaine else "")
                   for i, e in enumerate(self.etapes, 1)]
-        return (f"\nETAPES OBLIGATOIRES DE LA FICHE {self.fiche} (dans cet ordre ; le programme les coche lui-meme "
-                "quand leur outil a reussi, n'appelle pas etape_faite pour elles) :\n" + "\n".join(lignes))
+        return (tr("enchainement.etapes_obligatoires_de_la_fiche", v1=self.fiche) + "\n".join(lignes))

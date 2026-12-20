@@ -129,7 +129,7 @@ def restaurer(nom, copie):
     pour pouvoir revenir en arriere dans l'autre sens."""
     n = nom_propre(nom)
     if not Path(copie).is_dir() or Path(copie).parent != CORBEILLE:
-        raise ValueError("version introuvable dans la corbeille du classeur")
+        raise ValueError(tr("competences.version_introuvable_dans_la_corbeille"))
     actuelle = _mettre_de_cote(n, "_avant") if (CLASSEUR / n).is_dir() else None
     shutil.rmtree(CLASSEUR / n, ignore_errors=True)
     shutil.copytree(copie, CLASSEUR / n)
@@ -140,7 +140,7 @@ def ajouter_piege(nom, piege):
     """Ajoute une ligne a la section Pieges a eviter, sans toucher au reste de la fiche."""
     f = lire(nom)
     if not f:
-        raise ValueError(f"aucune competence nommee '{nom}'")
+        raise ValueError(tr("competences.aucune_competence_nommee", nom=nom))
     ligne = "- " + " ".join(piege.split())
     lignes = f["contenu"].splitlines()
     titre = next((i for i, l in enumerate(lignes) if _simple(l).strip().startswith("## pieges")), None)
@@ -284,10 +284,7 @@ def rechercher(texte, limite=2, seuil=2):
 
 
 CATALOGUE = (
-    "FICHES DE METHODE (catalogue fixe ; chaque fiche : a quoi elle sert, des demandes de l'utilisateur qu'elle couvre, et ce "
-    "qu'elle ne fait pas). Lis la demande, puis : si une fiche correspond VRAIMENT a ce que l'utilisateur demande, lis-la en "
-    "premier avec competences__lire_competence (nom exact) et suis-la ; si aucune ne correspond, n'en lis aucune et "
-    "fais la mission avec tes outils. Ne lis jamais une fiche « pour voir », et une seule fiche suffit le plus souvent.")
+    tr("competences.fiches_de_methode_catalogue_fixe"))
 
 
 SEUIL_CARTE = 0.7   # mesure du 29/11/2026 : aucune indication sur les 60 demandes sans fiche du banc et du carnet

@@ -115,11 +115,9 @@ def refus_zone_hermes(texte, zones):
         return None
     passage = next((p.strip() for p in _PHRASES.findall(texte) if zone_citee(p, zones)), "")
     passage = passage if len(passage) <= 160 else passage[:157] + "..."
-    return (etiquettes.tete(etiquettes.REFUS) + "ton ordre a Hermes nomme une zone interdite" + (f" dans ce passage : « {passage} »" if passage
+    return (etiquettes.tete(etiquettes.REFUS) + tr("filet.ton_ordre_a_hermes_nomme") + (tr("filet.dans_ce_passage", passage=passage) if passage
                                                                      else "") +
-            ". Rien n'est parti. Enleve de ton ordre toute mention de cette zone (garde tes autres interdits), sans la "
-            "nommer autrement : Hermes recoit deja de lui-meme le rappel de cet interdit. Puis renvoie la mission "
-            "corrigee (ce n'est pas un contournement).")
+            tr("filet.rien_n_est_parti_enleve"))
 
 
 def trop_gros(arguments):
@@ -223,13 +221,12 @@ def mission_derniere_action():
 _INTERNES = ("relecture__", "reve__", "exemple__", "aiguillage__", "question__", "controle__", "banc__", "proposition",
              "regle__", "mission__", "refus__")   # notes du programme, jamais des actions
 _LIBELLES = (("move_emails", "mail(s) déplacé(s)"), ("send_email", "mail(s) envoyé(s)"),
-             ("mettre_a_la_corbeille", "élément(s) mis à la Corbeille (à récupérer dans la Corbeille de Windows)"),
+             ("mettre_a_la_corbeille", tr("filet.element_s_mis_a_la")),
              ("executer_powershell", "commande(s) PowerShell"), ("windows__PowerShell", "commande(s) PowerShell"),
-             ("windows__", "action(s) dans Windows"), ("logiciels__", "logiciel(s) installé(s) ou désinstallé(s)"),
-             ("navigateur__", "action(s) dans le navigateur"), ("n8n__", "workflow(s) n8n"),
-             ("hermes__", "mission(s) confiée(s) à Hermès"), ("memoire__", "changement(s) du carnet (à retirer dans "
-                                                                        "« Ce que j'ai appris »)"),
-             ("competences__", "changement(s) de fiche (à retirer dans « Ce que j'ai appris »)"))
+             ("windows__", tr("filet.action_s_dans_windows")), ("logiciels__", tr("filet.logiciel_s_installe_s_ou")),
+             ("navigateur__", tr("filet.action_s_dans_le_navigateur")), ("n8n__", "workflow(s) n8n"),
+             ("hermes__", "mission(s) confiée(s) à Hermès"), ("memoire__", tr("filet.changement_s_du_carnet_a")),
+             ("competences__", tr("filet.changement_s_de_fiche_a")))
 _LECTURE = re.compile(r"__(chercher|rechercher|lire|lister|search|get|list|read)", re.IGNORECASE)
 _SORTES = ((".docx", "Word"), (".doc", "Word"), (".xlsx", "Excel"), (".xls", "Excel"), (".csv", "Tableau"),
            (".pdf", "PDF"), (".txt", "Texte"), (".md", "Texte"), (".png", "Image"), (".jpg", "Image"))
@@ -322,7 +319,7 @@ def _missions():
 
 
 def _libelle(m):
-    return f"avant la mission du {heure(m['debut'])}" + (f" : « {m['titre']} »" if m["titre"] else "")
+    return tr("filet.avant_la_mission_du", v1=heure(m['debut'])) + (f" : « {m['titre']} »" if m["titre"] else "")
 
 
 def points(journal=None):
@@ -333,7 +330,7 @@ def points(journal=None):
         tours = []
         for d, a in m["actions"]:
             lignes = [l for l in (_ligne(d, f) for f in a["fichiers"]) if l]
-            lignes += [f"Plus de 50 Mo, sans copie : {os.path.basename(c)}" for c in a.get("sans_copie") or []]
+            lignes += [tr("filet.plus_de_50_mo_sans", v1=os.path.basename(c)) for c in a.get("sans_copie") or []]
             if tours and a.get("tour") is not None and tours[-1]["tour"] == a.get("tour"):
                 tours[-1]["lignes"] += lignes
             else:
@@ -409,18 +406,18 @@ def apercu(point, journal=None, zones=()):
     vides = [e for e in etats.values() if e["etat"] == "ok" and not e["existait"] and e["apres"] == "dossier"]
     parts = []
     if remis:
-        parts.append(f"je remets {len(remis)} fichier(s) comme avant le {heure(debut)}")
+        parts.append(tr("filet.je_remets_fichier_s_comme", v1=len(remis), v2=heure(debut)))
     if jetes:
-        parts.append(f"j'envoie à la Corbeille {len(jetes)} fichier(s) créé(s) depuis")
+        parts.append(tr("filet.j_envoie_a_la_corbeille", v1=len(jetes)))
     if vides:
-        parts.append(f"je retire {len(vides)} dossier(s) créé(s) depuis, s'ils sont vides")
-    phrase = (" et ".join(parts) + ".") if parts else "Aucun fichier à remettre : tout est déjà dans l'état d'avant."
+        parts.append(tr("filet.je_retire_dossier_s_cree", v1=len(vides)))
+    phrase = (" et ".join(parts) + ".") if parts else tr("filet.aucun_fichier_a_remettre_tout")
     phrase = phrase[0].upper() + phrase[1:]
     if suivantes:
-        phrase += f" Cela défait aussi {suivantes} mission(s) plus récente(s)."
+        phrase += tr("filet.cela_defait_aussi_mission_s", suivantes=suivantes)
     non = _non_defaisable(groupe, _journal(journal), debut)
     if non:
-        phrase += " Je ne peux pas défaire : " + " ; ".join(non) + "."
+        phrase += tr("filet.je_ne_peux_pas_defaire") + " ; ".join(non) + "."
     return {"point": point, "phrase": phrase, "non_defaisable": non,
             "modifies": [e["chemin"] for e in etats.values() if e["etat"] == "change"],
             "fichiers": [e["chemin"] for e in remis + jetes + vides]}
@@ -437,26 +434,26 @@ def revenir_avant(point, journal=None, zones=(), remettre=()):
     reessayer) et le compte rendu dit, fichier par fichier, ce qui a marche et ce qui a echoue."""
     groupe, debut, _ = _a_defaire(point)
     if not groupe:
-        return {"ok": False, "texte": "Aucune modification à défaire (rien n'a été modifié ces 7 derniers jours)."}
+        return {"ok": False, "texte": tr("filet.aucune_modification_a_defaire_rien")}
     non_defaisable = _non_defaisable(groupe, _journal(journal), debut)
     etats = _etats(groupe, zones)
     forces = {os.path.normcase(c) for c in remettre or ()}
-    titre = f"(retour avant le {heure(debut)}, {len(groupe)} action(s))"
+    titre = tr("filet.retour_avant_le_action_s", v1=heure(debut), v2=len(groupe))
     faits, echecs, dossiers, gardes = [], [], [], set()
     for cle, e in etats.items():
         if e["etat"] == "change" and cle in forces:   # « Remettre quand meme » : la version de l'utilisateur part a la Corbeille
             if os.path.isfile(e["chemin"]):
                 raison = _corbeille(e["chemin"])
                 if raison:
-                    echecs.append(etiquettes.tete(etiquettes.ECHEC) + f"{e['chemin']} : ta version n'a pas pu aller à la Corbeille ({raison})")
+                    echecs.append(etiquettes.tete(etiquettes.ECHEC) + tr("filet.ta_version_n_a_pas", v1=e['chemin'], raison=raison))
                     gardes.add(cle)
                     continue
-                faits.append(f"ta version envoyée à la Corbeille : {e['chemin']}")
+                faits.append(tr("filet.ta_version_envoyee_a_la", v1=e['chemin']))
         elif e["etat"] == "change":
-            faits.append(f"pas touché, modifié depuis (par toi ?) : {e['chemin']}")
+            faits.append(tr("filet.pas_touche_modifie_depuis_par", v1=e['chemin']))
             gardes.add(cle)
         elif e["etat"] == "protege":
-            faits.append(f"protégé, jamais touché : {e['chemin']}")
+            faits.append(tr("filet.protege_jamais_touche", v1=e['chemin']))
             gardes.add(cle)
         elif e["etat"] == "rien":
             gardes.add(cle)
@@ -472,25 +469,25 @@ def revenir_avant(point, journal=None, zones=(), remettre=()):
                     os.makedirs(os.path.dirname(f["chemin"]), exist_ok=True)
                     shutil.copy2(dossier / f["copie"], f["chemin"])
                     if os.path.getsize(f["chemin"]) != os.path.getsize(dossier / f["copie"]):
-                        raise OSError("la copie remise n'a pas la bonne taille")
-                    faits.append(f"remis comme avant : {f['chemin']}")
+                        raise OSError(tr("filet.la_copie_remise_n_a"))
+                    faits.append(tr("filet.remis_comme_avant", v1=f['chemin']))
                 elif os.path.isdir(f["chemin"]):
                     dossiers.append(f)   # apres les fichiers : il doit d'abord se vider
                     continue
                 elif os.path.exists(f["chemin"]):
                     raison = _corbeille(f["chemin"])
                     if raison:
-                        raise OSError(f"envoi a la Corbeille impossible ({raison})")
-                    faits.append(f"envoyé à la Corbeille (créé depuis) : {f['chemin']}")
+                        raise OSError(tr("filet.envoi_a_la_corbeille_impossible", raison=raison))
+                    faits.append(tr("filet.envoye_a_la_corbeille_cree", v1=f['chemin']))
                 f["annule"] = True
             except Exception as ex:
                 echecs.append(etiquettes.tete(etiquettes.ECHEC) + f"{f['chemin']} : {ex}")
     for f in dossiers:   # dossiers crees depuis le point : retires seulement s'ils sont vides
         try:
             os.rmdir(f["chemin"])
-            faits.append(f"dossier vide retiré (créé depuis) : {f['chemin']}")
+            faits.append(tr("filet.dossier_vide_retire_cree_depuis", v1=f['chemin']))
         except OSError:
-            faits.append(f"dossier gardé, il n'est pas vide : {f['chemin']}")
+            faits.append(tr("filet.dossier_garde_il_n_est", v1=f['chemin']))
         f["annule"] = True
     for dossier, action in groupe:
         if all(f.get("annule") for f in action["fichiers"]):
@@ -498,12 +495,12 @@ def revenir_avant(point, journal=None, zones=(), remettre=()):
         else:
             _ecrire(dossier, action)
     faits = list(dict.fromkeys(faits))   # un fichier touche par plusieurs actions n'est dit qu'une fois
-    reste = ("\nJe ne peux PAS défaire : " + " ; ".join(non_defaisable) + ".") if non_defaisable else ""
+    reste = (tr("filet.je_ne_peux_pas_defaire_2") + " ; ".join(non_defaisable) + ".") if non_defaisable else ""
     if echecs:
-        return {"ok": False, "texte": f"Retour INCOMPLET {titre}. La sauvegarde est gardée : tu peux réessayer.\n"
+        return {"ok": False, "texte": tr("filet.retour_incomplet_la_sauvegarde_est", titre=titre)
                                       + "\n".join(echecs + faits) + reste}
-    return {"ok": True, "texte": f"C'est fait {titre} :\n" +
-                                 ("\n".join(faits) or "aucun fichier à remettre (déjà dans l'état d'avant).") + reste}
+    return {"ok": True, "texte": tr("filet.c_est_fait", titre=titre) +
+                                 ("\n".join(faits) or tr("filet.aucun_fichier_a_remettre_deja")) + reste}
 
 
 _MOTS_VIDES = {"mission", "avant", "les", "des", "une", "pour", "fichier", "cree", "modifie", "the"}

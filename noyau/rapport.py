@@ -27,6 +27,7 @@ import moteurs
 import reglages
 from competences import _simple
 from mcp_cloud import _masquer
+from langue import t as tr
 
 HEURE = (21, 30)
 JOURS_RATTRAPES = 7   # au lancement : les soirs manques de la semaine
@@ -72,7 +73,7 @@ def categorie_personnelle(demande, outils=()):
         if motif.search(s):
             return nom
     if memoire.personnel(demande):
-        return "santé, identité ou banque"
+        return tr("rapport.sante_identite_ou_banque")
     return None
 
 
@@ -93,7 +94,7 @@ def neutre(texte, limite=140):
 def demande_neutre(demande, outils=()):
     cat = categorie_personnelle(demande, outils)
     if cat:
-        return f"(demande personnelle : {cat})"
+        return tr("rapport.demande_personnelle", cat=cat)
     texte = re.sub(r"^\[(Tache planifiee|Mission automatique lancee par n8n)[^\]]*\]\s*", "", str(demande or ""))
     premier, _, reste = texte.strip().partition(" ")
     return neutre(premier.lower() + " " + reste, 120)   # le premier mot est un verbe (« Crée ») : jamais un nom
@@ -102,38 +103,42 @@ def demande_neutre(demande, outils=()):
 # ---------- les missions du jour ----------
 # Seance 6f : le symptome vient du genre que le programme a enregistre (alertes de mission__bilan), jamais du texte
 # des notes, qui change avec la langue. Les missions d'avant la 6f n'ont pas ces genres : leurs symptomes manquent.
-_PISTE_FAUX_SUCCES = "le modèle annonce avant de vérifier : voir la fiche suivie ou le détecteur de faux succès"
+_PISTE_FAUX_SUCCES = tr("rapport.le_modele_annonce_avant_de")
 _ALERTES = {   # genre : (symptome, piste)
-    etiquettes.ALERTE_FAUX_ACTION: ("faux succès attrapé (action annoncée sans preuve)", _PISTE_FAUX_SUCCES),
-    etiquettes.ALERTE_FAUX_FICHIER: ("fichier annoncé qui n'existait pas", None),
-    etiquettes.ALERTE_FAUX_CARNET: ("carnet annoncé sans écriture", None),
-    etiquettes.ALERTE_FAUX_PROMESSE: ("geste promis sans outil appelé (rappel du programme)", None),
-    etiquettes.ALERTE_FAUX_REGLE: ("règle durable non notée au carnet (rappel du programme)", None),
-    etiquettes.ALERTE_REDITE: ("réponse qui redisait la mission précédente", None),
-    etiquettes.ALERTE_ETAPE_OUBLIEE: ("étape de fiche oubliée (rappel du programme)", None),
-    etiquettes.ALERTE_PLAN: ("plan non terminé (rappel du programme)", None),
-    etiquettes.ALERTE_HORS_SUJET: ("réponse hors sujet (rappel du programme)",
-                              "relire le contrat de la mission ; la fiche lue correspondait-elle ?"),
-    etiquettes.ALERTE_RELECTEUR: ("contradiction relevée par le relecteur", None),
-    etiquettes.ALERTE_REGLE_RELUE: ("règle durable non respectée (relecture)", None),
-    etiquettes.ALERTE_DONNEES: ("données sans source (relecture ciblée)", None),
+    etiquettes.ALERTE_FAUX_ACTION: (tr("rapport.faux_succes_attrape_action_annoncee"), _PISTE_FAUX_SUCCES),
+    etiquettes.ALERTE_FAUX_FICHIER: (tr("rapport.fichier_annonce_qui_n_existait"), None),
+    etiquettes.ALERTE_FAUX_CARNET: (tr("rapport.carnet_annonce_sans_ecriture"), None),
+    etiquettes.ALERTE_FAUX_PROMESSE: (tr("rapport.geste_promis_sans_outil_appele"), None),
+    etiquettes.ALERTE_FAUX_REGLE: (tr("rapport.regle_durable_non_notee_au"), None),
+    etiquettes.ALERTE_REDITE: (tr("rapport.reponse_qui_redisait_la_mission"), None),
+    etiquettes.ALERTE_ETAPE_OUBLIEE: (tr("rapport.etape_de_fiche_oubliee_rappel"), None),
+    etiquettes.ALERTE_PLAN: (tr("rapport.plan_non_termine_rappel_du"), None),
+    etiquettes.ALERTE_HORS_SUJET: (tr("rapport.reponse_hors_sujet_rappel_du"),
+                              tr("rapport.relire_le_contrat_de_la")),
+    etiquettes.ALERTE_RELECTEUR: (tr("rapport.contradiction_relevee_par_le_relecteur"), None),
+    etiquettes.ALERTE_REGLE_RELUE: (tr("rapport.regle_durable_non_respectee_relecture"), None),
+    etiquettes.ALERTE_DONNEES: (tr("rapport.donnees_sans_source_relecture_ciblee"), None),
     etiquettes.ALERTE_INACHEVEE: ("mission inachevée", None),
-    etiquettes.ALERTE_A_VERIFIER: ("point laissé « à vérifier » par le programme (8u)", None),
-    etiquettes.ALERTE_FICHIER_VIDE: ("fichier attendu vide ou factice (8v)", None),
-    etiquettes.ALERTE_BOUCLE: ("boucle arrêtée par le programme", None),
-    etiquettes.ALERTE_PROMESSE: ("geste promis jamais fait (8m)", None),
-    etiquettes.ALERTE_CLOUD: ("relecture du cloud non suivie (8w)", None),
-    etiquettes.ALERTE_CONTREDITE: ("contradiction maintenue après relecture", None),
-    etiquettes.ALERTE_CORRIGE: ("faux succès corrigé par le programme", None),
-    etiquettes.ALERTE_CONTREDIT: ("faux succès contredit", None),
-    etiquettes.ALERTE_NEGATION: ("constat négatif faux corrigé", None),
-    etiquettes.ALERTE_NON_VERIFIE: ("donnée sans source laissée (non vérifié)", None),
-    etiquettes.ALERTE_HORS_SUJET_MAINTENU: ("réponse hors sujet", None),
-    etiquettes.ALERTE_PANNE: ("panne répétée (réparation ciblée à sa limite)", None),
-    etiquettes.ALERTE_REGLE: ("règle durable non respectée", None),
-    etiquettes.ALERTE_EN_ATTENTE: ("action restée en attente de ton accord", None),
-    etiquettes.ALERTE_IMAGE: ("valeurs d'une image non retrouvées par la lecture du texte (8l)", None),
+    etiquettes.ALERTE_A_VERIFIER: (tr("rapport.point_laisse_a_verifier_par"), None),
+    etiquettes.ALERTE_FICHIER_VIDE: (tr("rapport.fichier_attendu_vide_ou_factice"), None),
+    etiquettes.ALERTE_BOUCLE: (tr("rapport.boucle_arretee_par_le_programme"), None),
+    etiquettes.ALERTE_PROMESSE: (tr("rapport.geste_promis_jamais_fait_8m"), None),
+    etiquettes.ALERTE_CLOUD: (tr("rapport.relecture_du_cloud_non_suivie"), None),
+    etiquettes.ALERTE_CONTREDITE: (tr("rapport.contradiction_maintenue_apres_relecture"), None),
+    etiquettes.ALERTE_CORRIGE: (tr("rapport.faux_succes_corrige_par_le"), None),
+    etiquettes.ALERTE_CONTREDIT: (tr("rapport.faux_succes_contredit"), None),
+    etiquettes.ALERTE_NEGATION: (tr("rapport.constat_negatif_faux_corrige"), None),
+    etiquettes.ALERTE_NON_VERIFIE: (tr("rapport.donnee_sans_source_laissee_non"), None),
+    etiquettes.ALERTE_HORS_SUJET_MAINTENU: (tr("rapport.reponse_hors_sujet"), None),
+    etiquettes.ALERTE_PANNE: (tr("rapport.panne_repetee_reparation_ciblee_a"), None),
+    etiquettes.ALERTE_REGLE: (tr("rapport.regle_durable_non_respectee"), None),
+    etiquettes.ALERTE_EN_ATTENTE: (tr("rapport.action_restee_en_attente_de"), None),
+    etiquettes.ALERTE_IMAGE: (tr("rapport.valeurs_d_une_image_non"), None),
 }
+
+# genres apres lesquels la fiche suivie est a revoir (faux succes, etape de fiche oubliee, reponse hors sujet)
+_FICHE_A_REVOIR = {etiquettes.ALERTE_FAUX_ACTION, etiquettes.ALERTE_CORRIGE, etiquettes.ALERTE_CONTREDIT,
+                   etiquettes.ALERTE_ETAPE_OUBLIEE, etiquettes.ALERTE_HORS_SUJET, etiquettes.ALERTE_HORS_SUJET_MAINTENU}
 
 
 def _extra(ligne):
@@ -163,6 +168,7 @@ def _missions(messages):
 def _examiner(mi, journal, chauffes):
     """(symptomes, lignes de journal, pistes, outils) d'une mission : textes du programme seulement."""
     appels, symptomes, lignes, pistes, accords = {}, [], [], [], Counter()
+    revoir_fiche, erreurs = False, Counter()   # decides a l'ajout du symptome, jamais en relisant son texte
     for m, extra in mi["messages"]:
         for a in extra.get("tool_calls") or []:
             appels[a["id"]] = a["function"]["name"]
@@ -179,20 +185,23 @@ def _examiner(mi, journal, chauffes):
                 etats.cause(message))
             if etiquette:
                 symptomes.append(f"{etiquette} ({nom})")
+                revoir_fiche |= etats.cause(message) == "etape" and etats.etat(message) != "a_confirmer"
+                if etats.cause(message) == "erreur" and etats.etat(message) != "a_confirmer":
+                    erreurs[symptomes[-1]] += 1
                 lignes.append(f"`{nom}` → {neutre((m['contenu'] or '').strip(), 110)}")
     for nom, n in accords.items():
         if n >= 2:
-            symptomes.append(f"accord demandé {n} fois ({nom})")
+            symptomes.append(tr("rapport.accord_demande_fois", n=n, nom=nom))
     for e in journal:
         if mi["debut"] <= e.get("quand", "") < mi["fin"] or (mi["debut"] <= e.get("quand", "") and mi["fin"] == mi["debut"]):
             outil = str(e.get("outil", ""))
             if outil == "relecture__ecartee":
-                symptomes.append("relecture écartée (réponse d'avant gardée)")
+                symptomes.append(tr("rapport.relecture_ecartee_reponse_d_avant"))
                 lignes.append(f"`relecture__ecartee` → {neutre(str((e.get('arguments') or {}).get('raison', '')))}")
             elif outil == "mission__bilan":
                 a = e.get("arguments") or {}
                 for manque in a.get("manques") or []:
-                    symptomes.append(f"contrat non tenu : {neutre(manque, 80)}")
+                    symptomes.append(tr("rapport.contrat_non_tenu", v1=neutre(manque, 80)))
                 for g, _, o in a.get("relecteur") or []:
                     symptomes.append(f"relecteur : phrase {g.replace('_', ' ')}" + (f" ({o})" if o else ""))
                 for alerte in a.get("alertes") or []:
@@ -200,28 +209,28 @@ def _examiner(mi, journal, chauffes):
                     symptome, piste = _ALERTES.get(genre, (None, None))
                     if symptome:
                         symptomes.append(symptome)
+                        revoir_fiche |= genre in _FICHE_A_REVOIR
                     if piste:
                         pistes.append(piste)
                 if a.get("hors_contrat"):
-                    symptomes.append("fichier écrit hors contrat")
+                    symptomes.append(tr("rapport.fichier_ecrit_hors_contrat"))
             elif outil == "mission__arretee":
-                symptomes.append("mission arrêtée par toi")
+                symptomes.append(tr("rapport.mission_arretee_par_toi"))
             elif outil == "moteur__relance":
-                symptomes.append("moteur relancé pendant la mission")
+                symptomes.append(tr("rapport.moteur_relance_pendant_la_mission"))
     for c in chauffes:
         if mi["debut"] <= c["quand"] < mi["fin"] and (c["pauses"] or 0) > 0:
-            symptomes.append(f"pause de chauffe ({round(c['pauses'])} s, mémoire à {round(c['memoire'] or 0)} °C)")
-            pistes.append("mission lourde pour la carte graphique : réflexion plus courte ou travail découpé")
+            symptomes.append(tr("rapport.pause_de_chauffe_s_memoire", v1=round(c['pauses']), v2=round(c['memoire'] or 0)))
+            pistes.append(tr("rapport.mission_lourde_pour_la_carte"))
     fiches = [json.loads(a.get("function", {}).get("arguments") or "{}").get("nom")
               for m, extra in mi["messages"] for a in extra.get("tool_calls") or []
               if a["function"]["name"] == "competences__lire_competence"]
     fiches = [f for f in fiches if f and re.fullmatch(r"[a-z0-9-]{3,60}", f)]
-    if fiches and any(s.startswith(("faux succès", "étape de fiche", "réponse hors sujet")) for s in symptomes):
-        pistes.append(f"fiche suivie : « {fiches[-1]} » (à revoir)")
-    erreurs = Counter(s for s in symptomes if s.startswith("outil en erreur"))
+    if fiches and revoir_fiche:
+        pistes.append(tr("rapport.fiche_suivie_a_revoir", v1=fiches[-1]))
     for s, n in erreurs.items():
         if n >= 2:
-            pistes.append(f"{s} {n} fois : vérifier les paramètres donnés à l'outil")
+            pistes.append(tr("rapport.fois_verifier_les_parametres_donnes", s=s, n=n))
     return list(dict.fromkeys(symptomes)), lignes[:3], list(dict.fromkeys(pistes)), outils
 
 
@@ -266,13 +275,13 @@ def ligne_reprise(jour, journal=None):
     groupes = [f"{len(t)} {'avec' if reprise else 'sans'} reprise ({median(t):.2f} s)"
                for reprise, t in delais.items() if t]
     if groupes:
-        return ("- ninfer, journaux disponibles, essais inclus. Délai médian jusqu'au premier jeton, "
-                + ", ".join(groupes) + f". Points de reprise non conservés : {refus}.")
+        return (tr("rapport.ninfer_journaux_disponibles_essais_inclus")
+                + ", ".join(groupes) + tr("rapport.points_de_reprise_non_conserves", refus=refus))
 
 
-_SORTES_DE_TOURS = (("depart", "départ"), ("apres_outil", "après un outil"), ("rattrapage", "après une erreur ou un refus"),
-                    ("relance", "relance du programme"), ("relecture", "relecture"), ("image", "après une image"),
-                    ("consigne", "après un message de l'utilisateur"))
+_SORTES_DE_TOURS = (("depart", "départ"), ("apres_outil", tr("rapport.apres_un_outil")), ("rattrapage", tr("rapport.apres_une_erreur_ou_un")),
+                    ("relance", tr("rapport.relance_du_programme")), ("relecture", "relecture"), ("image", tr("rapport.apres_une_image")),
+                    ("consigne", tr("rapport.apres_un_message_de_l")))
 
 
 def _s(x):
@@ -289,33 +298,28 @@ def ou_part_le_temps(journal):
         total = sum(t.get("total", 0) for _, t in mesures) or 1
         parts = {k: sum(t.get(k, 0) for _, t in mesures) for k in
                  ("modele", "outils", "programme", "attente_utilisateur", "pauses_chauffe")}
-        lignes.append(f"- {len(mesures)} mission(s) mesurée(s), {_s(total)} en tout : modèle {_s(parts['modele'])} "
-                      f"({100 * parts['modele'] / total:.0f} %), outils {_s(parts['outils'])} "
-                      f"({100 * parts['outils'] / total:.0f} %), programme {_s(parts['programme'])} "
-                      f"({100 * parts['programme'] / total:.0f} %), attente de l'utilisateur {_s(parts['attente_utilisateur'])}, "
-                      f"pauses de chauffe {_s(parts['pauses_chauffe'])}")
+        lignes.append(tr("rapport.mission_s_mesuree_s_en", v1=len(mesures), v2=_s(total), v3=_s(parts['modele']), v4=100 * parts['modele'] / total, v5=_s(parts['outils']), v6=100 * parts['outils'] / total, v7=_s(parts['programme']), v8=100 * parts['programme'] / total, v9=_s(parts['attente_utilisateur']), v10=_s(parts['pauses_chauffe'])))
         tours = Counter(), Counter()
         for _, t in mesures:
             for sorte, (n, s) in (t.get("tours") or {}).items():
                 tours[0][sorte] += n
                 tours[1][sorte] += s
         if tours[0]:
-            lignes.append("- Tours du modèle : " + " ; ".join(
+            lignes.append(tr("rapport.tours_du_modele") + " ; ".join(
                 f"{nom} {tours[0][k]} ({_s(tours[1][k])})" for k, nom in _SORTES_DE_TOURS if tours[0][k]))
         outils = Counter()
         for _, t in mesures:
             outils.update(t.get("par_outil") or {})
         if outils:
-            lignes.append("- Outils les plus longs : " + ", ".join(f"`{o}` {_s(s)}" for o, s in outils.most_common(5)))
+            lignes.append(tr("rapport.outils_les_plus_longs") + ", ".join(f"`{o}` {_s(s)}" for o, s in outils.most_common(5)))
         relances = Counter()
         for _, t in mesures:
             relances.update(t.get("relances") or {})
         ecarts = {k: sum(t.get(k, 0) for _, t in mesures) for k in ("refus", "deja_fait", "erreurs")}
         if relances or any(ecarts.values()):
-            lignes.append("- Relances du programme : " + (" ; ".join(f"{k} × {n}" for k, n in relances.most_common())
+            lignes.append(tr("rapport.relances_du_programme") + (" ; ".join(f"{k} × {n}" for k, n in relances.most_common())
                                                          or "aucune")
-                          + f" ; résultats REFUS {ecarts['refus']}, DEJA FAIT {ecarts['deja_fait']}, "
-                            f"ERREUR {ecarts['erreurs']}")
+                          + tr("rapport.resultats_refus_deja_fait_erreur", v1=ecarts['refus'], v2=ecarts['deja_fait'], v3=ecarts['erreurs']))
         if (directes := [t for voie, t in mesures if voie == "directe"]):
             lignes.append(f"- Réponses directes (sans le modèle) : {len(directes)}, "
                           f"{max(t.get('total', 0) for t in directes):.1f} s au plus".replace(".", ","))
@@ -323,8 +327,8 @@ def ou_part_le_temps(journal):
         if e.get("outil") == "demarrage__branchement":
             a = e.get("arguments") or {}
             lents = sorted((a.get("serveurs") or {}).items(), key=lambda x: -x[1])[:3]
-            lignes.append(f"- Démarrage de {e['quand'][11:16]} : serveurs branchés en {_s(a.get('total', 0))}"
-                          + (" ; les plus lents : " + ", ".join(f"{n} {_s(s)}" for n, s in lents) if lents else ""))
+            lignes.append(tr("rapport.demarrage_de_serveurs_branches_en", v1=e['quand'][11:16], v2=_s(a.get('total', 0)))
+                          + (tr("rapport.les_plus_lents") + ", ".join(f"{n} {_s(s)}" for n, s in lents) if lents else ""))
     return lignes
 
 
@@ -350,16 +354,14 @@ def contenu(jour):
             sortes.update(s.split(" (")[0].split(" :")[0] for s in symptomes)
     chauffe_max = max((c["memoire"] or 0 for c in chauffes), default=0)
     j = datetime.strptime(jour, "%Y-%m-%d")
-    sortie = [f"# Rapport de défauts d'Agent Local — {j:%d/%m/%Y}", "",
-              "Écrit par le programme, sans le modèle. Aucun contenu de mail, de courrier ni de fichier ; les "
-              "demandes personnelles sont remplacées par leur catégorie.", "",
+    sortie = [tr("rapport.rapport_de_defauts_d_agent", j=j), "",
+              tr("rapport.ecrit_par_le_programme_sans"), "",
               "## Résumé", "",
-              f"- Missions : {len(missions)} ; sans problème relevé : {len(missions) - len(problemes)} ; "
-              f"avec problème : {len(problemes)}",
-              f"- Chauffe maximale de la mémoire de la carte graphique : {round(chauffe_max)} °C" if chauffe_max else
-              "- Chauffe : aucune mesure ce jour-là"]
+              tr("rapport.missions_sans_probleme_releve_avec", v1=len(missions), v2=len(missions) - len(problemes), v3=len(problemes)),
+              tr("rapport.chauffe_maximale_de_la_memoire", v1=round(chauffe_max)) if chauffe_max else
+              tr("rapport.chauffe_aucune_mesure_ce_jour")]
     if sortes:
-        sortie.append("- Problèmes par sorte : " + " ; ".join(f"{s} × {n}" for s, n in sortes.most_common()))
+        sortie.append(tr("rapport.problemes_par_sorte") + " ; ".join(f"{s} × {n}" for s, n in sortes.most_common()))
     gestes = Counter()   # 8q : l'etat de chaque geste, compte par la ligne mission__bilan de chaque mission
     for e in journal:
         if e.get("outil") == "mission__bilan":
@@ -369,19 +371,17 @@ def contenu(jour):
     refus = Counter(str(e["outil"])[7:].replace("_", " ") for e in journal   # 8t (Q8) : refus decides par Agent Local
                     if str(e.get("outil", "")).startswith("refus__") and e.get("mission") != "temoin")
     if refus:
-        sortie.append("- Refus du programme : " + " ; ".join(f"{s} × {n}" for s, n in refus.most_common()))
+        sortie.append(tr("rapport.refus_du_programme") + " ; ".join(f"{s} × {n}" for s, n in refus.most_common()))
     if reprise := ligne_reprise(jour):
         sortie.append(reprise)
     verifs = [e.get("arguments") or {} for e in journal if e.get("outil") == "mission__verif_cloud"]
     if verifs:   # 8w : la verification finale par le cloud des missions importantes
         faites = [v for v in verifs if v.get("issue") == "fait"]
-        sortie.append(f"- Vérifications par le cloud : {len(faites)} faite(s), "
-                      f"{sum(int(v.get('points') or 0) for v in faites)} point(s) relevé(s), coût "
-                      f"{sum(float(v.get('cout') or 0) for v in verifs):.3f} $"
-                      + (f", {len(verifs) - len(faites)} non faite(s)" if len(verifs) > len(faites) else ""))
+        sortie.append(tr("rapport.verifications_par_le_cloud_faite", v1=len(faites), v2=sum(int(v.get('points') or 0) for v in faites), v3=sum(float(v.get('cout') or 0) for v in verifs))
+                      + (tr("rapport.non_faite_s", v1=len(verifs) - len(faites)) if len(verifs) > len(faites) else ""))
     if (temps := ou_part_le_temps(journal)):   # 9M (Q1.1)
-        sortie += ["", "## Où part le temps", ""] + temps
-    sortie += ["", "## Missions à problème", ""] if problemes else ["", "Aucune mission à problème."]
+        sortie += ["", tr("rapport.ou_part_le_temps"), ""] + temps
+    sortie += ["", "## Missions à problème", ""] if problemes else ["", tr("rapport.aucune_mission_a_probleme")]
     for mi, symptomes, lignes, pistes, outils in problemes:
         sortie.append(f"### {mi['debut'][11:16]} — {demande_neutre(mi['demande'], outils)}")
         sortie.append("")

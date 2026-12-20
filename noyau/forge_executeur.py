@@ -16,6 +16,7 @@ que forge.verifier_code refuse les fonctions de fichier de numpy, et que l'outil
 import json
 import os
 import sys
+from langue import t as tr
 
 # Bibliotheques permises a un outil forge (liste unique, reprise par forge.verifier_code)
 MODULES_PERMIS = {
@@ -50,23 +51,23 @@ def _armer(dossiers_permis):
             if exec_permis[0]:
                 exec_permis[0] -= 1
                 return
-            raise PermissionError("execution de code refusee")
+            raise PermissionError(tr("forge_executeur.execution_de_code_refusee"))
         if evenement == "open":
             chemin, mode = args[0], args[1] if len(args) > 1 else "r"
             if isinstance(chemin, int) or any(c in str(mode or "r") for c in "wax+"):
-                raise PermissionError("un outil forge n'ouvre aucun fichier")
+                raise PermissionError(tr("forge_executeur.un_outil_forge_n_ouvre"))
             reel = os.path.normcase(os.path.realpath(os.fspath(chemin)))
             if not (reel.endswith(EXTENSIONS_CODE) and any(reel.startswith(d) for d in dossiers_permis)):
-                raise PermissionError("un outil forge n'ouvre aucun fichier")
+                raise PermissionError(tr("forge_executeur.un_outil_forge_n_ouvre"))
             return
         if evenement == "import":
             racine = str(args[0]).split(".")[0]
             if racine in INTERNES_REFUSES or not (racine in MODULES_PERMIS or racine in sys.modules
                                                   or racine.startswith("_")):
-                raise PermissionError(f"bibliotheque non permise : {racine}")
+                raise PermissionError(tr("forge_executeur.bibliotheque_non_permise", racine=racine))
             return
         if evenement.startswith(EVENEMENTS_REFUSES):
-            raise PermissionError(f"action refusee a un outil forge : {evenement}")
+            raise PermissionError(tr("forge_executeur.action_refusee_a_un_outil", evenement=evenement))
 
     sys.addaudithook(vigile)
 
@@ -87,7 +88,7 @@ def principal():
     try:
         exec(code, espace)
         if not callable(espace.get("executer")):
-            raise ValueError("le code doit definir une fonction executer(...)")
+            raise ValueError(tr("forge_executeur.le_code_doit_definir_une"))
         resultat = espace["executer"](**arguments)
         texte = json.dumps({"ok": True, "resultat": resultat}, ensure_ascii=False, default=str)
     except BaseException as e:   # tout finit en message lisible, jamais en plantage silencieux

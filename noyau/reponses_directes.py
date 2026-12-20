@@ -4,6 +4,7 @@ le modele. Chaque gabarit rend (texte de la fenetre, texte pour Telegram), ou No
 erreur ou d'une forme inattendue : la mission continue alors avec le modele, comme avant (jamais pire)."""
 import re
 import etiquettes
+from langue import t as tr
 
 _FAUTE = re.compile("^(" + "|".join(map(re.escape, (etiquettes.ERREUR, etiquettes.REFUS, "Impossible",
                                                       etiquettes.DEJA_FAIT))) + ")", re.M)
@@ -50,26 +51,25 @@ def temperatures(resultats):
         n = c["nom"].lower()
         if "gpu" in c["appareil"].lower() or "geforce" in c["appareil"].lower():
             sorte = "puce" if n == "gpu core" else "mémoire" if "memory junction" in n else \
-                "point chaud" if "hot spot" in n else None
+                tr("reponses_directes.point_chaud") if "hot spot" in n else None
             if sorte:
                 cartes.setdefault(_carte(c["appareil"]), {})[sorte] = c
     if not processeur or not cartes:
         return None
-    lignes = [f"- Processeur : {_nombre(processeur['valeur'])} °C (au plus {_nombre(processeur['max'])} °C "
-              "depuis le démarrage)"]
+    lignes = [tr("reponses_directes.processeur_c_au_plus_c", v1=_nombre(processeur['valeur']), v2=_nombre(processeur['max']))]
     for nom, parts in sorted(cartes.items()):
         morceaux = [f"{s} {_nombre(parts[s]['valeur'])} °C" for s in ("puce", "point chaud", "mémoire") if s in parts]
         if "mémoire" in parts:
-            morceaux[-1] += f" (au plus {_nombre(parts['mémoire']['max'])} °C)"
+            morceaux[-1] += tr("reponses_directes.au_plus_c", v1=_nombre(parts['mémoire']['max']))
         lignes.append(f"- {nom} : " + ", ".join(morceaux))
     if (vive := [float(c["valeur"]) for c in temp if c["nom"].lower().startswith("dimm")]):
-        lignes.append(f"- Mémoire vive : {_nombre(max(vive))} °C")
+        lignes.append(tr("reponses_directes.memoire_vive_c", v1=_nombre(max(vive))))
     for c in temp:
         if c["nom"].lower() == "composite temperature":
             lignes.append(f"- Disque {c['appareil'].strip()} : {_nombre(c['valeur'])} °C")
     signales = [f"{_carte(c['appareil'])} {c['nom']} : {_verdict(c['verdict'])}" for c in temp if c["verdict"]]
-    fin = ("Tout est dans les normes." if not signales else "⚠ À signaler : " + " ; ".join(signales) + ".")
-    texte = "Températures de ton PC, relevées à l'instant :\n" + "\n".join(lignes) + "\n\n" + fin
+    fin = (tr("reponses_directes.tout_est_dans_les_normes") if not signales else "⚠ À signaler : " + " ; ".join(signales) + ".")
+    texte = tr("reponses_directes.temperatures_de_ton_pc_relevees") + "\n".join(lignes) + "\n\n" + fin
     return texte, texte
 
 
@@ -85,9 +85,9 @@ def espace_disques(resultats):
     if not volumes:
         return None
     lignes = [f"- {v['lettre']}" + (f" « {v['nom']} »" if v["nom"] not in ("sans nom", "") else "")
-              + f" : {_nombre(v['libre'])} Go libres sur {_nombre(v['taille'])} Go ({v['pour']} % libres)"
+              + tr("reponses_directes.go_libres_sur_go_libres", v1=_nombre(v['libre']), v2=_nombre(v['taille']), v3=v['pour'])
               for v in volumes]
-    texte = "Place sur tes disques, relevée à l'instant :\n" + "\n".join(lignes)
+    texte = tr("reponses_directes.place_sur_tes_disques_relevee") + "\n".join(lignes)
     return texte, texte
 
 
@@ -100,7 +100,7 @@ def programmes_ouverts(resultats):
         return None
     brut = resultats[0].strip()
     if brut.startswith("Rien de correspondant"):
-        texte = "Aucun programme n'a de fenêtre ouverte en ce moment."
+        texte = tr("reponses_directes.aucun_programme_n_a_de")
         return texte, texte
     ouverts = [m.groupdict() for l in brut.splitlines() if (m := _PROGRAMME.match(l.strip()))]
     if not ouverts:
@@ -109,8 +109,8 @@ def programmes_ouverts(resultats):
     fenetre = [f"- {p['nom']}" + (f" : {p['titre']}" if p["titre"] and p["titre"] != "[arriere-plan]" else "")
                for p in ouverts]
     # Q2.4 de l'utilisateur : un titre de fenetre peut nommer un document personnel ; sur Telegram, le nom du programme seul
-    return (f"Programmes ouverts en ce moment ({len(noms)}) :\n" + "\n".join(fenetre),
-            f"Programmes ouverts en ce moment ({len(noms)}) : " + ", ".join(noms) + ".")
+    return (tr("reponses_directes.programmes_ouverts_en_ce_moment", v1=len(noms)) + "\n".join(fenetre),
+            tr("reponses_directes.programmes_ouverts_en_ce_moment_2", v1=len(noms)) + ", ".join(noms) + ".")
 
 
 GABARITS = {"temperatures": temperatures, "espace_disques": espace_disques, "programmes_ouverts": programmes_ouverts}

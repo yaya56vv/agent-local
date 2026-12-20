@@ -15,6 +15,7 @@ from datetime import date, timedelta
 
 import motifs
 from motifs import Motif
+from langue import t as tr
 
 MOIS = {m: i for i, m in enumerate("janvier fevrier mars avril mai juin juillet aout septembre octobre novembre "
                                    "decembre".split(), 1)}
@@ -29,8 +30,8 @@ MOIS_EN.update({"jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6, "jul": 7, "aug
 _NOMS_MOIS_EN = "|".join(sorted(MOIS_EN, key=len, reverse=True))
 JOURS_EN = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _EME = r"(?:st|nd|rd|th)?"
-REPERE = " (non vérifié)"
-REPERE_MAIN = " (écrit à la main, à vérifier)"   # 8g, libelle choisi par l'utilisateur le 30/11/2026
+REPERE = tr("controle.non_verifie")
+REPERE_MAIN = tr("controle.ecrit_a_la_main_a")   # 8g, libelle choisi par l'utilisateur le 30/11/2026
 # taille en Mo selon l'unite (base 1000 ; la base 1024 est essayee aussi a la comparaison)
 _UNITES = {"o": 1e-6, "octets": 1e-6, "bytes": 1e-6, "ko": 1e-3, "kb": 1e-3, "kio": 1e-3, "mo": 1, "mb": 1, "mio": 1,
            "go": 1e3, "gb": 1e3, "gio": 1e3, "to": 1e6, "tb": 1e6, "tio": 1e6}
@@ -386,18 +387,15 @@ def absences(texte, sources):
 
 def liste(manques, faux_absents, dates=(), recopies=()):
     """Le texte donne au modele pour la relecture ciblee (vide = rien a signaler)."""
-    lignes = [f"- {brut} ({genre}) : absent de tout ce que tu as lu pendant cette mission"
-              + (" ; « fait bien connu » n'est pas une source : retire l'attribution, ou dis que ce texte n'a pas ete "
-                 "lu" if genre == "référence" else "") + "." for genre, brut, *_ in manques]
-    lignes += [f"- tu dis « {phrase} », or un resultat lu donne : « {extrait} »." for phrase, extrait in faux_absents]
+    lignes = [tr("controle.absent_de_tout_ce_que", brut=brut, genre=genre)
+              + (tr("controle.fait_bien_connu_n_est") if genre == "référence" else "") + "." for genre, brut, *_ in manques]
+    lignes += [tr("controle.tu_dis_or_un_resultat", phrase=phrase, extrait=extrait) for phrase, extrait in faux_absents]
     lignes += [f"- « {brut} » : {explication}." for _, brut, _, _, explication in dates]
-    lignes += [f"- « {l.strip()[:120]} » : texte recopie d'AELF, protege. Retire-le : d'AELF, seules les references "
-               "se donnent." for l in recopies]
+    lignes += [tr("controle.texte_recopie_d_aelf_protege", v1=l.strip()[:120]) for l in recopies]
     if not lignes:
         return ""
-    return ("\nDONNEES A VERIFIER (controle d'Agent Local, fait par le programme) :\n" + "\n".join(dict.fromkeys(lignes))
-            + "\nPour chacune : corrige-la d'apres le resultat brut qui la donne, ou retire-la si aucun resultat ne la "
-              "donne. Un calcul de ta part est permis s'il est ecrit dans la phrase (« 10 jours apres le 14/11 »).")
+    return (tr("controle.donnees_a_verifier_controle_d") + "\n".join(dict.fromkeys(lignes))
+            + tr("controle.pour_chacune_corrige_la_d"))
 
 
 def marquer(reponse, manques, repere=REPERE):
@@ -461,8 +459,7 @@ def _incoherences_en(texte, maintenant):
         if jour and jour.group(1) != JOURS_EN[attendu.weekday()]:
             fin = m.end() + jour.end()
             res.append(("jour", texte[m.start():fin].strip(), m.start(), fin,
-                        f"today is {JOURS_EN[maintenant.weekday()].capitalize()}, {mois[maintenant.month - 1].capitalize()} "
-                        f"{maintenant.day}: {m.group(1)} is {JOURS_EN[attendu.weekday()].capitalize()}"))
+                        tr("controle.today_is_is", v1=JOURS_EN[maintenant.weekday()].capitalize(), v2=mois[maintenant.month - 1].capitalize(), v3=maintenant.day, v4=m.group(1), v5=JOURS_EN[attendu.weekday()].capitalize())))
     return res
 
 
@@ -475,7 +472,7 @@ def _incoherences_fr(texte, maintenant):
         d = _date_du_texte(m.group(2), m.group(3), m.group(4), maintenant)
         if d and JOURS[d.weekday()] != m.group(1):
             res.append(("jour", texte[m.start():m.end()], m.start(), m.end(),
-                        f"le {d.day} {list(MOIS)[d.month - 1]} {d.year} est un {JOURS[d.weekday()]}, pas un {m.group(1)}"))
+                        tr("controle.le_est_un_pas_un", v1=d.day, v2=list(MOIS)[d.month - 1], v3=d.year, v4=JOURS[d.weekday()], v5=m.group(1))))
     for m in _RE_RELATIF.finditer(t):
         attendu = maintenant.date() + timedelta(days=_DECALAGES[m.group(1)])
         suite = t[m.end():m.end() + 40]
@@ -491,12 +488,11 @@ def _incoherences_fr(texte, maintenant):
             g = date_m.groups()
             d = _date_du_texte(g[1], g[2], g[3], maintenant) if len(g) == 4 else _date_du_texte(g[0], g[1], None, maintenant)
             if d and d != attendu:
-                faux.append(f"{m.group(1)}, c'est le {attendu.day} {list(MOIS)[attendu.month - 1]}")
+                faux.append(tr("controle.c_est_le", v1=m.group(1), v2=attendu.day, v3=list(MOIS)[attendu.month - 1]))
                 fin = max(fin, m.end() + date_m.end())
         if faux:
             res.append(("jour", texte[m.start():fin].strip(), m.start(), fin,
-                        f"nous sommes le {JOURS[maintenant.weekday()]} {maintenant.day} "
-                        f"{list(MOIS)[maintenant.month - 1]} : {faux[0]}"))
+                        tr("controle.nous_sommes_le", v1=JOURS[maintenant.weekday()], v2=maintenant.day, v3=list(MOIS)[maintenant.month - 1], v4=faux[0])))
     return res
 
 
@@ -565,7 +561,7 @@ def classements(texte, maintenant):
             for (a, _, _), (b, _, fin_b) in zip(dates, dates[1:]):
                 if (b - a).days * sens < 0:
                     res.append(("ordre", texte[dates[0][1]:fin_b], dates[0][1], fin_b,
-                                f"ordre faux : le {_ecrite(min(a, b))} vient avant le {_ecrite(max(a, b))}"))
+                                tr("controle.ordre_faux_le_vient_avant", v1=_ecrite(min(a, b)), v2=_ecrite(max(a, b)))))
                     break
         n = _DANS_N_JOURS.search(phrase)
         if n and dates:
@@ -575,12 +571,11 @@ def classements(texte, maintenant):
                 dedans = aujourd_hui <= d <= limite
                 if aucun and dedans:
                     res.append(("ordre", texte[debut:fin], debut, fin,
-                                f"le {_ecrite(d)} tombe dans les {n.group(1)} prochains jours (jusqu'au {_ecrite(limite)})"))
+                                tr("controle.le_tombe_dans_les_prochains", v1=_ecrite(d), v2=n.group(1), v3=_ecrite(limite))))
                     break
                 if not aucun and not dedans and not _CROISSANT.search(phrase) and d >= aujourd_hui:
                     res.append(("ordre", texte[debut:fin], debut, fin,
-                                f"le {_ecrite(d)} ne tombe pas dans les {n.group(1)} prochains jours (jusqu'au "
-                                f"{_ecrite(limite)})"))
+                                tr("controle.le_ne_tombe_pas_dans", v1=_ecrite(d), v2=n.group(1), v3=_ecrite(limite))))
                     break
         if _MONTANT_DECROISSANT.search(phrase) or _MONTANT_CROISSANT.search(phrase):
             montants = [(_nombre_lu(m.group(0)), m.start(), m.end()) for m in _RE["montant"].finditer(t, p.start(), p.end())]
@@ -628,5 +623,4 @@ def retirer_proteges(reponse, lignes):
     if not lignes:
         return reponse
     garde = [l for l in reponse.splitlines() if l not in set(lignes)]
-    return "\n".join(garde).rstrip() + "\n\n(Agent Local : texte d'AELF retiré, il est protégé — seules les " \
-                                      "références d'AELF peuvent être données.)"
+    return "\n".join(garde).rstrip() + tr("controle.agent_local_texte_d_aelf")

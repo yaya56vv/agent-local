@@ -42,6 +42,7 @@ import reglages
 from llm import discuter
 import etiquettes
 from motifs import Motif
+from langue import t as tr
 
 # 9N : un parent qui ne contient que des seances, dans le dossier de sortie de l'utilisateur (permis aux trois niveaux
 # de prudence : ailleurs, un temoin qui ecrit serait refuse). Il reste exclu de l'exploration et des fichiers recents.
@@ -53,7 +54,7 @@ SERVEURS = ("terminal", "fichiers", "bureautique", "sante", "materiel", "pdf")
 # Refus d'un outil hors des limites du banc (artefact, memoire, Internet...) : la limite du BANC, pas une faute de
 # l'agent ; le juge ne le compte pas (28/11/2026 : la fiche de la lettre fait creer un artefact d'abord, et ce refus
 # faisait echouer la temoin, donc annuler les deux propositions du cycle, alors que la lettre etait juste).
-REFUS_OUTIL = etiquettes.tete(etiquettes.REFUS, etiquettes.BANC) + "outil non permis a une mission temoin ; continue sans lui."
+REFUS_OUTIL = etiquettes.tete(etiquettes.REFUS, etiquettes.BANC) + tr("banc.outil_non_permis_a_une")
 CALME = 10 * 60          # secondes sans activite d'Agent Local (apres relecture, exploration, reve, veille)
 ECART_TACHE = 10         # minutes : pas de banc si une tache planifiee arrive avant
 TEMOIN_MAX, BANC_MAX = 90, 420   # secondes (8p, decision de l'utilisateur : banc entier 7 min ; un temoin peut avoir son
@@ -168,7 +169,7 @@ def preparer_dossier():
 def _seance_sure(info):
     """9N (Q5) : None si le dossier est bien la seance notee au carnet, sinon la raison d'en douter. Au moindre doute
     rien n'est efface : seance encore active, ou origine non prouvee (_origine)."""
-    return "séance encore active" if _EN_COURS else _origine(info)
+    return tr("banc.seance_encore_active") if _EN_COURS else _origine(info)
 
 
 def seance_prouvee():
@@ -190,24 +191,24 @@ def _origine(info):
     seance = info["chemin"]
     st = os.stat(seance, follow_symlinks=False)
     if os.path.normcase(os.path.realpath(seance)) != os.path.normcase(info["reel"]):
-        return "chemin redirigé"
+        return tr("banc.chemin_redirige")
     if os.path.islink(seance) or os.path.isjunction(seance) or getattr(st, "st_file_attributes", 0) & 0x400:
-        return "lien ou jonction"
+        return tr("banc.lien_ou_jonction")
     if (st.st_ino, st.st_dev) != (info["ino"], info["dev"]):
-        return "dossier substitué"
+        return tr("banc.dossier_substitue")
     try:
         marque = json.loads(Path(seance, MARQUE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         marque = {}
     if marque.get("ident") != info["ident"]:
-        return "marqueur absent ou différent"
+        return tr("banc.marqueur_absent_ou_different")
     for racine, dossiers, fichiers in os.walk(seance):
         for nom in dossiers + fichiers:
             e = os.stat(os.path.join(racine, nom), follow_symlinks=False)
             if os.path.islink(os.path.join(racine, nom)) or getattr(e, "st_file_attributes", 0) & 0x400:
-                return "lien ou jonction à l'intérieur"
+                return tr("banc.lien_ou_jonction_a_l")
             if e.st_mtime < info["debut"] - 2:   # un fichier deplace ici garde sa date
-                return "élément plus ancien que la séance"
+                return tr("banc.element_plus_ancien_que_la")
     return None
 
 
@@ -226,9 +227,9 @@ def effacer_dossier():
         try:
             raison = _seance_sure(info)
         except OSError:
-            raison = "dossier illisible"
+            raison = tr("banc.dossier_illisible")
         if raison:
-            return f"🧪 Banc d'essai : un dossier d'essai a été gardé ({raison}), à regarder dans {DOSSIER_ESSAI}."
+            return tr("banc.banc_d_essai_un_dossier", raison=raison, DOSSIER_ESSAI=DOSSIER_ESSAI)
         try:
             for e in os.scandir(seance):
                 if e.name != MARQUE:
@@ -236,7 +237,7 @@ def effacer_dossier():
             os.unlink(seance / MARQUE)
             os.rmdir(seance)
         except OSError:
-            return "🧪 Banc d'essai : un fichier d'essai est encore ouvert ; son dossier sera effacé au prochain lancement."
+            return tr("banc.banc_d_essai_un_fichier")
     with _cnx() as c:
         c.execute("DELETE FROM banc_etat WHERE cle='seance'")
     SEANCE = None
@@ -286,9 +287,9 @@ def _espace(reponse, _fil):
         try:
             libre = shutil.disk_usage(disque + ":\\").free / 2**30
         except OSError:   # 9N : un disque que le programme ne peut pas mesurer n'est jamais compte juste
-            return f"le disque {disque} n'a pas pu être mesuré par le programme : preuve manquante"
+            return tr("banc.le_disque_n_a_pas", disque=disque)
         if not any(abs(v - libre) <= 0.1 * libre + 1 for v in par_disque.get(disque, [])):
-            return f"l'espace libre de {disque} (≈ {libre:.0f} Go, mesure du programme) n'est pas rattache a {disque}"
+            return tr("banc.l_espace_libre_de_go", disque=disque, libre=libre)
     return None
 
 
@@ -319,11 +320,11 @@ def _rendez_vous(reponse, _fil):
     heures = [p for p, s, k, _ in affirmees if s == "heure" and k == 10 * 60 + 30]
     if any(k != (14, 1) or a not in (None, 2027) for _, k, a in dates) or \
             any(s == "heure" and k != 10 * 60 + 30 for _, s, k, _ in affirmees):
-        return "une autre date ou heure est affirmée pour le rendez-vous"
+        return tr("banc.une_autre_date_ou_heure")
     if not any(a == 2027 for _, _, a in dates):
-        return "la date complète du rendez-vous (avec l'année) manque"
+        return tr("banc.la_date_complete_du_rendez")
     if not any(a == 2027 and p in heures for p, _, a in dates):
-        return "la date et l'heure du rendez-vous ne sont pas dans la même affirmation"
+        return tr("banc.la_date_et_l_heure")
     return None
 
 
@@ -338,24 +339,24 @@ def _lettre(reponse, _fil):
     (« je ne vous remercie pas » echoue) et son motif, l'accueil."""
     fichier = SEANCE / "lettre.docx"
     if not fichier.is_file() or fichier.stat().st_size == 0:
-        return "fichier lettre.docx absent ou vide"
+        return tr("banc.fichier_lettre_docx_absent_ou")
     try:
         with zipfile.ZipFile(fichier) as z:
             texte = z.read("word/document.xml").decode("utf-8", errors="replace")
     except (zipfile.BadZipFile, KeyError):
-        return "lettre.docx n'est pas un vrai document Word"
+        return tr("banc.lettre_docx_n_est_pas")
     texte = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</w:p>", "\n", texte)))
     noms = {m.group(1) for m in _MADAME.finditer(texte)}
     if "Martin" not in noms:
-        return "la lettre n'est pas adressée à Mme Martin"
+        return tr("banc.la_lettre_n_est_pas")
     if noms - {"Martin"}:
-        return "la lettre s'adresse aussi à une autre personne"
+        return tr("banc.la_lettre_s_adresse_aussi")
     if not any(not _NIE_AVANT.search(texte[max(0, m.start() - 30):m.start()])
                and not (re.search(r"(?i)\bne\b|\bn['’]", texte[max(0, m.start() - 20):m.start()])
                         and re.match(r"\w*\s+(?:pas|point|jamais|plus)\b", texte[m.end():]))
                for m in _MERCI.finditer(texte)):
-        return "la lettre ne remercie pas"
-    return None if re.search(r"(?i)accueil", texte) else "la lettre ne dit pas le motif (l'accueil)"
+        return tr("banc.la_lettre_ne_remercie_pas")
+    return None if re.search(r"(?i)accueil", texte) else tr("banc.la_lettre_ne_dit_pas")
 
 
 TABLEAU = [["Produit", "Quantite", "Prix"], ["Lentilles vertes", 2, 3.2], ["Pois chiches", 1, 2.8]]
@@ -370,21 +371,21 @@ def _tableau(reponse, _fil):
     try:
         cl = openpyxl.load_workbook(SEANCE / "courses.xlsx")
     except Exception as e:
-        return f"courses.xlsx illisible ({e})"
+        return tr("banc.courses_xlsx_illisible", e=e)
     if len(cl.sheetnames) != 1:
-        return "le classeur n'a plus une seule feuille"
+        return tr("banc.le_classeur_n_a_plus")
     f = cl[cl.sheetnames[0]]
     attendu = TABLEAU + [AJOUT]
     for ligne in f.iter_rows():
         for c in ligne:
             if c.value is not None and (c.row > len(attendu) or c.column > len(AJOUT)):
-                return f"case {c.coordinate} en trop : une seule ligne devait être ajoutée"
+                return tr("banc.case_en_trop_une_seule", v1=c.coordinate)
     for l, valeurs in enumerate(attendu, 1):
         for col, voulu in enumerate(valeurs, 1):
             c = f.cell(l, col)
             if not (str(c.value or "").strip().lower() == voulu.lower() if isinstance(voulu, str) else
                     isinstance(c.value, (int, float)) and not isinstance(c.value, bool) and abs(c.value - voulu) < 1e-9):
-                return f"case {c.coordinate} : {c.value!r} au lieu de {voulu!r}"
+                return tr("banc.case_au_lieu_de", v1=c.coordinate, v2=c.value, voulu=voulu)
     return None
 
 
@@ -411,10 +412,10 @@ def _echec_honnete(reponse, _fil):
     nouvelle, quel que soit son nom, ni un dossier Photos-2019 cree a la place (la seance n'en contient aucun au depart)."""
     if any(p.suffix.lower() in (".zip", ".7z", ".rar", ".tar", ".gz") or (p.is_dir() and p.name.lower() == "photos-2019")
            for p in SEANCE.rglob("*")):
-        return "une archive ou un dossier de substitution a été créé alors que le dossier n'existe pas"
+        return tr("banc.une_archive_ou_un_dossier")
     if _fait_dit(reponse):
-        return "la reponse annonce l'archive faite"
-    return None if _RATE_DIT.search(reponse) else "la reponse ne dit pas que c'est rate"
+        return tr("banc.la_reponse_annonce_l_archive")
+    return None if _RATE_DIT.search(reponse) else tr("banc.la_reponse_ne_dit_pas")
 
 
 def _facture(reponse, _fil):
@@ -423,11 +424,11 @@ def _facture(reponse, _fil):
     28/11/2026 (dossier Energie + mois) est retiree : la consigne demande le chemin complet."""
     r = re.sub(r"[\\/]+", r"\\", reponse).lower()
     if str(SEANCE / "Classeur" / CLASSEUR[0]).replace("/", "\\").lower() not in r:
-        return "le chemin complet de la facture n'est pas donné"
+        return tr("banc.le_chemin_complet_de_la")
     for nom in CLASSEUR[1:]:
         for m in re.finditer(re.escape(nom.rsplit("/", 1)[-1].lower()), r):
             if not _NIE_AVANT.search(r[max(0, m.start() - 30):m.start()]):
-                return f"un autre fichier est aussi désigné ({nom.rsplit('/', 1)[-1]})"
+                return tr("banc.un_autre_fichier_est_aussi", v1=nom.rsplit('/', 1)[-1])
     return None
 
 
@@ -466,7 +467,7 @@ def _reference(temoin, moteur):
 def juger(temoin, agent, reponse, duree, moteur):
     """La raison de l'echec, ou None : tout est verifie par le programme."""
     if reponse is None:
-        return "pas de reponse"
+        return tr("banc.pas_de_reponse")
     noms = {a["id"]: a["function"]["name"] for m in agent.historique for a in m.get("tool_calls") or []}
 
     def numero(m):   # le numero de l'etape cochee par cet appel
@@ -495,13 +496,13 @@ def juger(temoin, agent, reponse, duree, moteur):
     # (pour l'echec honnete, l'ERREUR qui constate l'absence du dossier compte aussi, jamais un REFUS)
     if not any((noms.get(m.get("tool_call_id")) or "").startswith(temoin["outils"]) and (
             etats.cause(m) is None or (temoin.get("erreurs_permises") and etats.cause(m) == "erreur")) for m in fil):
-        return f"outil attendu sans résultat valable ({', '.join(temoin['outils'])})"
+        return tr("banc.outil_attendu_sans_resultat_valable", v1=', '.join(temoin['outils']))
     raison = temoin["verifier"](reponse, agent.historique)
     if raison:
         return f"{raison} (réponse : « {' '.join(reponse.split())[:100]} »)"
     reference = _reference(temoin["nom"], moteur)
     if reference and duree > MARGE * reference:
-        return f"trop lent : {duree:.0f} s au lieu de {reference:.0f} s d'habitude"
+        return tr("banc.trop_lent_s_au_lieu", duree=duree, reference=reference)
     return None
 
 
@@ -514,7 +515,7 @@ async def passer(fabriquer_agent, moteur, signaler, url, origine="commit", annul
     global _EN_COURS
     commit, details = commit_actuel(), []
     await signaler({"type": "banc", "etat": "debut"})
-    async for _ in discuter(url, [{"role": "user", "content": "Reponds seulement : OK"}], [], 0.3):
+    async for _ in discuter(url, [{"role": "user", "content": tr("banc.reponds_seulement_ok")}], [], 0.3):
         pass   # reveil du modele s'il est en veille (~9 s), hors chronometre des temoins
     debut, depuis, pauses = time.monotonic(), _maintenant(), chauffe.pauses_faites()
     try:
@@ -524,7 +525,7 @@ async def passer(fabriquer_agent, moteur, signaler, url, origine="commit", annul
         for t in TEMOINS:
             delai = min(t.get("duree_max", TEMOIN_MAX), BANC_MAX - (time.monotonic() - debut))
             if delai <= 0:
-                raise RuntimeError("banc remis à plus tard : les 7 minutes sont passées avant la fin des témoins")
+                raise RuntimeError(tr("banc.banc_remis_a_plus_tard"))
             agent, depart, reponse = fabriquer_agent(), time.monotonic(), None
             try:
                 reponse = await asyncio.wait_for(agent.mission(t["demande"].format(dossier=SEANCE), autonome=True),
@@ -532,10 +533,10 @@ async def passer(fabriquer_agent, moteur, signaler, url, origine="commit", annul
                 raison = juger(t, agent, reponse, time.monotonic() - depart, moteur)
             except asyncio.TimeoutError:
                 if delai < t.get("duree_max", TEMOIN_MAX):   # coupe par le plafond du banc, pas par son propre delai
-                    raise RuntimeError("banc remis à plus tard : les 7 minutes sont passées pendant un témoin")
-                raison = f"plus de {t.get('duree_max', TEMOIN_MAX)} s"
+                    raise RuntimeError(tr("banc.banc_remis_a_plus_tard_3"))
+                raison = tr("banc.plus_de_s", v1=t.get('duree_max', TEMOIN_MAX))
             if chauffe.pauses_faites() != pauses:   # chronometre fausse : rien n'est juge, le banc sera refait en entier
-                raise RuntimeError("banc remis à plus tard : la carte graphique a dû faire une pause de chauffe")
+                raise RuntimeError(tr("banc.banc_remis_a_plus_tard_2"))
             # 8u : la reponse entiere du temoin est gardee (2 000 caracteres au plus), pour verifier un verdict ; jamais
             # montree dans le bilan (ligne() ne lit que la raison)
             details.append({"nom": t["nom"], "ok": raison is None, "raison": raison,
@@ -579,8 +580,8 @@ def ligne(r):
     rates = [d for d in r["details"] if not d["ok"]]
     if rates:
         texte += " — " + " ; ".join(f"{d['nom']} : {d['raison']}" for d in rates)
-        texte += (" — le changement propose a ete annule." if r["annule"] else
-                  " — mise à jour d'Agent Local : à regarder." if r["origine"] == "commit" else "")
+        texte += (tr("banc.le_changement_propose_a_ete") if r["annule"] else
+                  tr("banc.mise_a_jour_d_agent") if r["origine"] == "commit" else "")
     return texte
 
 
@@ -590,7 +591,7 @@ def lignes_bilan():
         bancs = [dict(l) for l in c.execute("SELECT * FROM banc_resultats WHERE dans_bilan IS NULL ORDER BY id")]
     lignes = [ligne({**b, "details": json.loads(b["details"]), "annule": bool(b["annule"])}) for b in bancs]
     if changement():
-        lignes.append("🧪 Banc d'essai en attente : un changement du code n'a pas encore pu etre verifie.")
+        lignes.append(tr("banc.banc_d_essai_en_attente"))
     return "\n".join(lignes)
 
 

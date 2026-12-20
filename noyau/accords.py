@@ -14,6 +14,7 @@ from datetime import datetime
 
 import filet
 import memoire
+from langue import t as tr
 
 # n8n : un accord permanent sur un test ou une modification resterait valable apres un changement du workflow
 JAMAIS = ("hermes__", "terminal__executer_en_administrateur", "reparation__", "n8n__publish_workflow",
@@ -48,7 +49,7 @@ def cible(cle, arguments, infos):
         return "commande : " + " ".join(str(commande or "").split()) if commande else None
     if cle.endswith("__move_emails"):
         expediteurs = sorted({m.group(1).strip().lower() for l in motif.splitlines() if (m := _EXPEDITEUR.match(l))})
-        return (f"mails de {', '.join(expediteurs)} vers {arguments.get('destination_mailbox')}"
+        return (tr("accords.mails_de_vers", v1=', '.join(expediteurs), v2=arguments.get('destination_mailbox'))
                 if expediteurs else None)
     if cle == "n8n__execute_workflow":
         return f"workflow {arguments.get('workflowId') or arguments.get('workflow_id')}"

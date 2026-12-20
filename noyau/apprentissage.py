@@ -24,6 +24,7 @@ import competences
 import memoire
 import reglages
 from motifs import Motif
+from langue import t as tr
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS lecons (
   id INTEGER PRIMARY KEY, quand TEXT NOT NULL, sorte TEXT NOT NULL, origine TEXT NOT NULL, cible TEXT NOT NULL,
@@ -64,35 +65,35 @@ def libelle(l):
     if l["sorte"] in ("fait", "choix") and l["etat"] == "gardee":   # souvenirs dates : plus presente comme vrai
         s = memoire.lire(l["cible"])
         if s and s["vrai_jusqu"]:
-            return f"{l['texte']} (remplacé depuis)"
+            return tr("apprentissage.remplace_depuis", v1=l['texte'])
         import regles   # regle durable que le programme verifie avant de rendre (28/11/2026)
         return l["texte"] + (regles.libelle(s["categorie"], s["texte"]) if s else "")
     if l["sorte"] == "piege":
         return f"(fiche {l['cible']}) {l['texte']}"
     if l["sorte"] == "methode":
-        return f"Nouvelle fiche : {l['texte']}"
+        return tr("apprentissage.nouvelle_fiche_2", v1=l['texte'])
     if l["sorte"] == "fiche":
-        return f"Fiche améliorée : {l['texte']}"
+        return tr("apprentissage.fiche_amelioree", v1=l['texte'])
     d = json.loads(l.get("detail") or "{}")
     if l["sorte"] == "fusion":
         if d.get("objet") == "souvenirs":
-            return f"{len(d['origines'])} souvenirs fusionnés en : {l['texte']}"
+            return tr("apprentissage.souvenirs_fusionnes_en_2", v1=len(d['origines']), v2=l['texte'])
         if d.get("objet") == "pieges":
-            return f"(fiche {l['cible']}) pièges fusionnés en : {l['texte']}"
+            return tr("apprentissage.fiche_pieges_fusionnes_en_2", v1=l['cible'], v2=l['texte'])
         if d.get("objet") == "exemples":
-            return f"{len(d['autres']) + 1} exemples fusionnés en : « {l['texte']} »"
-        return f"Fiches fusionnées : {l['texte']}"
+            return tr("apprentissage.exemples_fusionnes_en_2", v1=len(d['autres']) + 1, v2=l['texte'])
+        return tr("apprentissage.fiches_fusionnees_2", v1=l['texte'])
     if l["sorte"] == "remplacement":
         return f"Remplacé : « {d.get('ancien', '')} » → « {l['texte']} »"
     if l["sorte"] == "oubli":
-        return (f"Oublié à ta demande : « {l['texte']} » (Retirer le fait revenir)" if l["etat"] == "gardee" else
-                f"Revenu dans le carnet : « {l['texte']} »")
+        return (tr("apprentissage.oublie_a_ta_demande_retirer", v1=l['texte']) if l["etat"] == "gardee" else
+                tr("apprentissage.revenu_dans_le_carnet", v1=l['texte']))
     if l["sorte"] == "lien":   # memoire a dependances : trouve par le bibliothecaire pendant le reve
-        return f"🧷 « {l['texte']} » repose sur « {d.get('socle_texte', '')} »"
+        return tr("apprentissage.repose_sur", v1=l['texte'], v2=d.get('socle_texte', ''))
     if l["sorte"] == "a_revoir":
-        etat = ("en attente de ta décision (Garder ou Retirer)" if d.get("en_attente") else
-                "revenu de lui-même (le fait d'origine a été remis)" if d.get("revenu") else "gardé")
-        return f"⏸ À revoir : « {l['texte']} » — il reposait sur « {d.get('socle_texte', '')} », qui a changé ; {etat}"
+        etat = (tr("apprentissage.en_attente_de_ta_decision") if d.get("en_attente") else
+                tr("apprentissage.revenu_de_lui_meme_le") if d.get("revenu") else "gardé")
+        return tr("apprentissage.a_revoir_il_reposait_sur", v1=l['texte'], v2=d.get('socle_texte', ''), etat=etat)
     if l["sorte"] == "signalement":
         quoi = {"souvenir": "Souvenir", "piege": f"Piège de la fiche {d['element'].split('|')[0]}", "fiche": "Fiche",
                 "exemple": "Exemple", "outil": "Outil forgé"}.get(d.get("pile"), "Élément")
@@ -104,8 +105,8 @@ def libelle(l):
         return f"{'Outil amélioré' if d.get('action') == 'amelioration' else 'Nouvel outil'} : {l['texte']}"
     if l["sorte"] == "exemple":
         if d.get("action") == "maj":
-            return f"Exemple mis à jour (nouveau chemin) : « {l['texte']} »"
-        return f"Exemple gardé : « {l['texte']} » ({d.get('etapes', '?')} outils, {d.get('duree', 0):.0f} s)"
+            return tr("apprentissage.exemple_mis_a_jour_nouveau", v1=l['texte'])
+        return tr("apprentissage.exemple_garde_outils_s", v1=l['texte'], v2=d.get('etapes', '?'), v3=d.get('duree', 0))
     return l["texte"]
 
 
@@ -142,7 +143,7 @@ def semblable(a, b, seuil=0.6):
 def _propre(valeur, minimum=10, maximum=400):
     texte = " ".join(str(valeur or "").split())
     if not minimum <= len(texte) <= maximum:
-        raise ValueError(f"texte de {len(texte)} caracteres (attendu {minimum} a {maximum})")
+        raise ValueError(tr("apprentissage.texte_de_caracteres_attendu_a", v1=len(texte), minimum=minimum, maximum=maximum))
     return texte
 
 
@@ -156,7 +157,7 @@ def _deja_retire(texte):
             "SELECT texte FROM lecons WHERE (etat='retiree' AND sorte NOT IN ('lien', 'oubli')) "
             "OR (etat='gardee' AND sorte='oubli')")]
     if any(semblable(texte, r) for r in retirees):
-        raise ValueError("L'utilisateur l'a retiré : cela ne revient pas tout seul")
+        raise ValueError(tr("apprentissage.l_utilisateur_l_a_retire"))
 
 
 def dit_par_utilisateur(texte, paroles):
@@ -172,8 +173,7 @@ def dit_par_utilisateur(texte, paroles):
     dit = competences._simple(" ".join(paroles))
     absents = [m for m in distinctifs if not re.search(rf"(?<!\w){re.escape(competences._simple(m))}(?!\w)", dit)]
     if absents:
-        raise ValueError(f"L'utilisateur ne l'a pas dit (absent de ses messages : {', '.join(sorted(absents))}) : "
-                         "une deduction n'est pas un souvenir")
+        raise ValueError(tr("apprentissage.l_utilisateur_ne_l_a", v1=', '.join(sorted(absents))))
 
 
 # Une preference ne s'apprend que si l'utilisateur l'a dite DURABLE (reparation 8b, 29/11/2026 : « sans phrase de regle » et
@@ -192,8 +192,7 @@ def _fait(l, origine, paroles=None):
     categorie = categorie if categorie in CATEGORIES else "divers"
     if categorie == "preferences" and paroles is not None and not _DIT_DURABLE.search(
             competences._simple(" ".join(paroles))):
-        raise ValueError("consigne donnee pour une demande, pas une preference durable : l'utilisateur ne l'a pas dite pour "
-                         "toujours (« a partir de maintenant », « toujours », « je prefere »...)")
+        raise ValueError(tr("apprentissage.consigne_donnee_pour_une_demande"))
     dit_par_utilisateur(texte, paroles)
     _deja_retire(texte)
     _, ancien = ranger_fait(texte, categorie, origine)   # jamais essentiel : rappele quand il touche a la demande
@@ -226,18 +225,16 @@ def ranger_fait(texte, categorie, origine, essentiel=False):
     import bibliotheque
     import regles
     if regles.contre_securite(texte):   # renforcement (28/11/2026) : une regle ne peut pas affaiblir une protection
-        raise ValueError("Refusé : ce souvenir affaiblirait une protection d'Agent Local (accord, garde-fou, zone "
-                         "interdite). Seul Claude Code peut changer une protection, avec l'accord de l'utilisateur")
+        raise ValueError(tr("apprentissage.refuse_ce_souvenir_affaiblirait_une"))
     if memoire.personnel(texte):   # documents personnels (29/11/2026) : jamais gardes au carnet
-        raise ValueError("Refusé : ce souvenir cite des documents personnels (santé, identité, banque ou codes). "
-                         "Ils ne sont jamais notés au carnet (règle 53), ni leur nom, ni leur contenu")
+        raise ValueError(tr("apprentissage.refuse_ce_souvenir_cite_des"))
     categorie = categorie.strip().lower() or "divers"
     if categorie == "terrain":   # une note de lieu n'est jamais essentielle : rappelee seulement quand on en parle
         essentiel = False
     proches =[s for s in memoire.rechercher(texte, 10) if semblable(texte, s["texte"], SEUIL_PROCHE)]
     for s in proches:   # « Firefox » devenu « Chrome » n'est pas un doublon : c'est peut-etre un fait qui a change
         if _mots(texte) == _mots(s["texte"]) and _chiffres(texte) == _chiffres(s["texte"]):
-            raise ValueError(f"Deja dans le carnet (souvenir {s['id']}) : {s['texte'].rstrip('.')}")
+            raise ValueError(tr("apprentissage.deja_dans_le_carnet_souvenir", v1=s['id'], v2=s['texte'].rstrip('.')))
     mots = _sans_chiffres(texte)
     sur = next((s for s in proches if competences._simple(s["categorie"]) == competences._simple(categorie)
                 and not s["essentiel"] and len(mots) >= 3 and _sans_chiffres(s["texte"]) == mots
@@ -255,11 +252,11 @@ def ranger_fait(texte, categorie, origine, essentiel=False):
 def _piege(l, origine):
     fiche = competences.lire(str(l.get("fiche") or ""))
     if not fiche:
-        raise ValueError(f"fiche inconnue : {l.get('fiche')}")
+        raise ValueError(tr("apprentissage.fiche_inconnue", v1=l.get('fiche')))
     texte = _propre(l.get("texte"))
     _deja_retire(texte)
     if any(semblable(texte, ligne) for ligne in fiche["contenu"].splitlines() if len(ligne.strip()) > 10):
-        raise ValueError(f"deja dans la fiche {fiche['nom']}")
+        raise ValueError(tr("apprentissage.deja_dans_la_fiche", v1=fiche['nom']))
     n, _, precedente = competences.ajouter_piege(fiche["nom"], texte)
     noter("piege", texte, n, origine, precedente=precedente)
     return f"(fiche {n}) {texte}"
@@ -270,15 +267,15 @@ def _methode(l, origine):
     description = _propre(l.get("description"), 15, 300)
     etapes = [str(e) for e in l.get("etapes") or [] if str(e).strip()]
     if len(etapes) < 2:
-        raise ValueError("une methode a au moins 2 etapes")
+        raise ValueError(tr("apprentissage.une_methode_a_au_moins"))
     _deja_retire(description)
     if competences.lire(nom) or any(semblable(description, f["description"]) for f in competences.lister()):
-        raise ValueError("une fiche proche existe deja")
+        raise ValueError(tr("apprentissage.une_fiche_proche_existe_deja"))
     pieges = [str(p) for p in l.get("pieges") or [] if str(p).strip()]
     n, _, _ = competences.ecrire(nom, description,
                                  competences.assembler(_propre(l.get("quand"), 5, 400), etapes, pieges))
     noter("methode", f"{n} : {description}", n, origine)
-    return f"Nouvelle fiche : {n}"
+    return tr("apprentissage.nouvelle_fiche", n=n)
 
 
 def appliquer(lecons, origine="relecture", maximum=MAX_PAR_MISSION, paroles=None):
@@ -303,9 +300,9 @@ def appliquer(lecons, origine="relecture", maximum=MAX_PAR_MISSION, paroles=None
 def _souvenir_modifiable(id_s):
     s = memoire.lire(id_s)
     if not s or s["vrai_jusqu"]:
-        raise ValueError(f"souvenir {id_s} introuvable (ou deja remplace)")
+        raise ValueError(tr("apprentissage.souvenir_introuvable_ou_deja_remplace", id_s=id_s))
     if s["essentiel"]:
-        raise ValueError(f"souvenir {id_s} essentiel : il ne change qu'avec l'accord de l'utilisateur (oublier, puis retenir)")
+        raise ValueError(tr("apprentissage.souvenir_essentiel_il_ne_change", id_s=id_s))
     return s
 
 
@@ -313,7 +310,7 @@ def fusionner_souvenirs(ids, texte):
     """Le premier souvenir prend le texte fusionne, les autres quittent le carnet (textes gardes ici)."""
     ids = list(dict.fromkeys(int(i) for i in ids))
     if len(ids) < 2:
-        raise ValueError("une fusion réunit au moins 2 souvenirs")
+        raise ValueError(tr("apprentissage.une_fusion_reunit_au_moins"))
     origines = [_souvenir_modifiable(i) for i in ids]
     texte = _propre(texte)
     _deja_retire(texte)
@@ -323,25 +320,25 @@ def fusionner_souvenirs(ids, texte):
         memoire.oublier(s["id"])
     noter("fusion", texte, ids[0], "reve", objet="souvenirs",
           origines=[{"id": s["id"], "texte": s["texte"], "categorie": s["categorie"]} for s in origines])
-    return f"{len(ids)} souvenirs fusionnés en : {texte}"
+    return tr("apprentissage.souvenirs_fusionnes_en", v1=len(ids), texte=texte)
 
 
 def fusionner_pieges(nom, lignes, texte):
     """Plusieurs pieges d'une meme fiche deviennent une seule ligne (la fiche garde sa version precedente)."""
     f = competences.lire(nom)
     if not f:
-        raise ValueError(f"fiche inconnue : {nom}")
+        raise ValueError(tr("apprentissage.fiche_inconnue_2", nom=nom))
     contenu = f["contenu"].splitlines()
     lignes = list(dict.fromkeys("- " + " ".join(str(l).strip().lstrip("-").split()) for l in lignes))
     if len(lignes) < 2 or any(l not in contenu for l in lignes):
-        raise ValueError(f"pièges introuvables dans la fiche {f['nom']}")
+        raise ValueError(tr("apprentissage.pieges_introuvables_dans_la_fiche", v1=f['nom']))
     texte = _propre(texte)
     _deja_retire(texte)
     premier = contenu.index(lignes[0])
     nouveau = ["- " + texte if i == premier else l for i, l in enumerate(contenu) if i == premier or l not in lignes]
     n, _, precedente = competences.ecrire(f["nom"], f["description"], "\n".join(nouveau))
     noter("fusion", texte, n, "reve", objet="pieges", precedente=precedente)
-    return f"(fiche {n}) pièges fusionnés en : {texte}"
+    return tr("apprentissage.fiche_pieges_fusionnes_en", n=n, texte=texte)
 
 
 def fusionner_fiches(garde, autre, description):
@@ -349,14 +346,14 @@ def fusionner_fiches(garde, autre, description):
     perdu, c'est le programme qui assemble), puis part a la corbeille."""
     a, b = competences.lire(garde), competences.lire(autre)
     if not a or not b or a["nom"] == b["nom"]:
-        raise ValueError("fiches introuvables")
+        raise ValueError(tr("apprentissage.fiches_introuvables"))
     description = _propre(description, 15, 300)
-    contenu = f"{a['contenu']}\n\n## Complements (ancienne fiche {b['nom']} : {b['description']})\n{b['contenu']}"
+    contenu = tr("apprentissage.complements_ancienne_fiche", v1=a['contenu'], v2=b['nom'], v3=b['description'], v4=b['contenu'])
     n, _, precedente = competences.ecrire(a["nom"], description, contenu)
     copie_autre = competences.supprimer(b["nom"])
-    texte = f"« {b['nom']} » réunie dans « {n} »"
+    texte = tr("apprentissage.reunie_dans", v1=b['nom'], n=n)
     noter("fusion", texte, n, "reve", objet="fiches", precedente=precedente, autre=b["nom"], copie_autre=copie_autre)
-    return f"Fiches fusionnées : {texte}"
+    return tr("apprentissage.fiches_fusionnees", texte=texte)
 
 
 def fusionner_exemples(ids):
@@ -365,7 +362,7 @@ def fusionner_exemples(ids):
     import exemples
     tous = [e for e in (exemples._lire(i) for i in dict.fromkeys(int(i) for i in ids)) if e and e["etat"] == "en_place"]
     if len(tous) < 2:
-        raise ValueError("une fusion réunit au moins 2 exemples en place")
+        raise ValueError(tr("apprentissage.une_fusion_reunit_au_moins_2"))
     garde = max(tous, key=lambda e: (e["maj"], e["id"]))   # le plus recent ; meme seconde : le dernier cree
     autres = [e for e in tous if e["id"] != garde["id"]]
     precedente = exemples._version(garde)
@@ -375,7 +372,7 @@ def fusionner_exemples(ids):
         exemples.changer_etat(e["id"], "fusionne")
     noter("fusion", garde["demande"], garde["id"], "reve", objet="exemples", precedente=precedente,
           autres=[e["id"] for e in autres])
-    return f"{len(tous)} exemples fusionnés en : « {garde['demande']} »"
+    return tr("apprentissage.exemples_fusionnes_en", v1=len(tous), v2=garde['demande'])
 
 
 def oublier_souvenir(id_s):
@@ -399,8 +396,7 @@ def remplacer_souvenir(id_s, texte, origine, preuves=(), id_nouveau=None, voisin
     if id_nouveau is None:
         import regles
         if regles.contre_securite(texte):   # comme ranger_fait (28/11/2026)
-            raise ValueError("Refusé : ce souvenir affaiblirait une protection d'Agent Local. Seul Claude Code peut "
-                             "changer une protection, avec l'accord de l'utilisateur")
+            raise ValueError(tr("apprentissage.refuse_ce_souvenir_affaiblirait_une_2"))
         texte = _propre(texte)
         _deja_retire(texte)
         id_nouveau = memoire.retenir(texte, s["categorie"])
@@ -424,13 +420,13 @@ def retirer(id_lecon):
     """Renvoie la phrase a montrer a l'utilisateur. Un souvenir retire garde son texte ici, pour pouvoir le remettre."""
     l = _lire(id_lecon)
     if not l or l["etat"] != "gardee":
-        raise ValueError("cette leçon n'est plus en place")
+        raise ValueError(tr("apprentissage.cette_lecon_n_est_plus"))
     d = json.loads(l["detail"] or "{}")
     if l["sorte"] in ("fait", "choix"):   # choix : question unique (questions.py), un souvenir comme un fait
         memoire.oublier(int(l["cible"]))
     elif l["sorte"] == "piege":
         if not competences.retirer_piege(l["cible"], l["texte"]):
-            raise ValueError(f"la ligne n'est plus dans la fiche {l['cible']}")
+            raise ValueError(tr("apprentissage.la_ligne_n_est_plus", v1=l['cible']))
     elif l["sorte"] == "methode":
         d["copie"] = competences.supprimer(l["cible"])
     elif l["sorte"] == "oubli":   # retirer un oubli = le souvenir revient
@@ -483,7 +479,7 @@ def retirer(id_lecon):
 def remettre(id_lecon):
     l = _lire(id_lecon)
     if not l or l["etat"] != "retiree":
-        raise ValueError("cette leçon n'a pas été retirée")
+        raise ValueError(tr("apprentissage.cette_lecon_n_a_pas"))
     d, cible = json.loads(l["detail"] or "{}"), l["cible"]
     if l["sorte"] in ("fait", "choix"):
         cible = memoire.retenir(l["texte"], d.get("categorie", "divers"))
@@ -491,7 +487,7 @@ def remettre(id_lecon):
         competences.ajouter_piege(l["cible"], l["texte"])
     elif l["sorte"] == "methode":
         if not d.get("copie"):
-            raise ValueError("la fiche n'avait pas de copie dans la corbeille")
+            raise ValueError(tr("apprentissage.la_fiche_n_avait_pas"))
         competences.restaurer(l["cible"], d["copie"])
     elif l["sorte"] == "oubli":
         memoire.clore(int(cible))
@@ -527,7 +523,7 @@ def remettre(id_lecon):
             d["precedente"] = forge.restaurer(l["cible"], d["apres"])
         else:
             if not d.get("copie"):
-                raise ValueError("l'outil n'avait pas de copie dans la corbeille")
+                raise ValueError(tr("apprentissage.l_outil_n_avait_pas"))
             forge.restaurer(l["cible"], d["copie"])
     elif d.get("objet") == "souvenirs":
         _remettre_texte(l["cible"], l["texte"])
@@ -578,7 +574,7 @@ def garder(id_lecon):
     l = _lire(id_lecon)
     d = json.loads((l or {}).get("detail") or "{}")
     if not l or l["sorte"] != "a_revoir" or l["etat"] != "gardee" or not d.get("en_attente"):
-        raise ValueError("ce souvenir n'est plus en attente de ta décision")
+        raise ValueError(tr("apprentissage.ce_souvenir_n_est_plus"))
     memoire.remettre_en_service(l["cible"])
     memoire.delier(l["cible"], d["socle"])
     d["en_attente"] = False
@@ -588,7 +584,7 @@ def garder(id_lecon):
 
 def _remettre_texte(id_s, texte):
     if memoire.modifier(int(id_s), texte) is None:
-        raise ValueError(f"le souvenir {id_s} n'est plus dans le carnet")
+        raise ValueError(tr("apprentissage.le_souvenir_n_est_plus", id_s=id_s))
 
 
 # ---------- le cycle (decision du 28/11/2026, remplace le bilan du dimanche) ----------
@@ -640,23 +636,23 @@ def preparer_bilan():
     # la ligne du banc d'essai, puis celle de la chauffe de la carte (travail le plus chaud, 29/11/2026)
     essai = "\n".join(l for l in (banc.lignes_bilan(), chauffe.ligne_bilan()) if l)
     if not lignes and not ecartes:
-        return "📘 Rien de nouveau appris depuis le dernier bilan." + (f"\n\n{essai}" if essai else ""), []
-    texte = (f"📘 Depuis le dernier bilan, j'ai retenu {len(appris)} chose{'s' if len(appris) > 1 else ''} :\n"
+        return tr("apprentissage.rien_de_nouveau_appris_depuis") + (f"\n\n{essai}" if essai else ""), []
+    texte = (tr("apprentissage.depuis_le_dernier_bilan_j", v1=len(appris), v2='s' if len(appris) > 1 else '')
              + "\n".join(f"{i}. {libelle(l)[:300]}" for i, l in enumerate(appris, 1)) if appris
-             else "📘 Rien de nouveau appris depuis le dernier bilan.")
+             else tr("apprentissage.rien_de_nouveau_appris_depuis"))
     if signales:
-        texte += ("\n\n🔎 À regarder (je ne retire rien sans toi) :\n"
+        texte += (tr("apprentissage.a_regarder_je_ne_retire")
                   + "\n".join(f"{i}. {libelle(l)[:400]}" for i, l in enumerate(signales, len(appris) + 1)))
     if proposees:
-        texte += ("\n\n💡 Propositions (le conseiller décide, le banc d'essai vérifie) :\n"
+        texte += (tr("apprentissage.propositions_le_conseiller_decide_le")
                   + "\n".join(f"{i}. {libelle(l)[:450]}"
                               for i, l in enumerate(proposees, len(appris) + len(signales) + 1)))
     if ecartes:
-        texte += ("\n\n🧭 Limite de 200 exemples atteinte, mis de côté (ceux qui servaient le moins) : "
+        texte += (tr("apprentissage.limite_de_200_exemples_atteinte")
                   + " ; ".join(f"« {d[:80]} »" for d in ecartes[:10]))
     if essai:
         texte += f"\n\n{essai}"
-    texte += "\n\nPour en retirer, réponds par exemple « retire 2 ». Sans réponse, je garde tout."
+    texte += tr("apprentissage.pour_en_retirer_reponds_par")
     return texte, [l["id"] for l in appris + signales + proposees]
 
 
@@ -689,7 +685,7 @@ def retirer_du_bilan(numeros):
     lignes = []
     for n in numeros:
         try:
-            lignes.append(f"{n}. " + (retirer(ids[n]) if n in ids else "ce numéro n'est pas dans le dernier bilan"))
+            lignes.append(f"{n}. " + (retirer(ids[n]) if n in ids else tr("apprentissage.ce_numero_n_est_pas")))
         except (ValueError, OSError) as e:
             lignes.append(f"{n}. {e}")
     return "\n".join(lignes)

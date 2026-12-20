@@ -18,6 +18,7 @@ import re
 from collections import Counter
 from datetime import datetime, timezone
 import etiquettes
+from langue import t as tr
 
 # premiers mots d'un resultat qui n'a pas abouti, et leur cause : la seule liste du noyau
 # (etiquettes.py : les etiquettes ne se traduisent jamais, seul le texte qui les suit)
@@ -43,7 +44,7 @@ _ECHECS = (
     (re.compile(r"planificateur__"), re.compile(re.escape(etiquettes.AUCUNE_TACHE)), "planificateur"),
     (re.compile(r"windows__"), re.compile(r"(Failed|Error|Invalid)\b"), "Windows-MCP"),
     (re.compile(r"windows__App$"), re.compile(r".+ not found in start menu\.$"), "programme introuvable"),
-    (re.compile(r"windows__App$"), re.compile(r"No "), "Windows-MCP : la fenêtre n'est pas passée devant"),
+    (re.compile(r"windows__App$"), re.compile(r"No "), tr("etats.windows_mcp_la_fenetre_n")),
     (re.compile(r"navigateur__"), re.compile(r"(### Error|Error:)"), "navigateur"),
 )
 _WINGET_COUPE = re.compile(re.escape(etiquettes.WINGET_COUPE))
@@ -58,9 +59,7 @@ def code_de_sortie(texte):
 
 def a_confirmer(raison, texte):
     """Le texte vu par le modele pour un geste parti sans recu : il ne doit ni le dire fait, ni le refaire."""
-    return (f"{A_CONFIRMER} : {raison} ; ce geste a peut-être été fait. Ne le présente jamais comme fait. Ne le refais "
-            "pas de toi-même : le programme cherche sa preuve, et le refaire demande l'accord de l'utilisateur. Dis-lui ce qui "
-            f"est à vérifier.\n{texte}")
+    return (tr("etats.ce_geste_a_peut_etre", A_CONFIRMER=A_CONFIRMER, raison=raison, texte=texte))
 
 
 def _n8n(texte):
@@ -91,29 +90,27 @@ def juger(cle, texte, modifie):
     t = str(texte or "")
     debut = t.lstrip()
     if modifie and _DELAI.match(debut):   # 8q, decision 6 : il a pu agir avant d'etre arrete
-        return a_confirmer("le délai est dépassé et aucun reçu n'est revenu", t)
+        return a_confirmer(tr("etats.le_delai_est_depasse_et"), t)
     if cause(t):
         return t
     code = code_de_sortie(t)
     if modifie and code == "timed out":
-        return a_confirmer("la commande a dépassé son délai, elle a pu agir en partie", t)
+        return a_confirmer(tr("etats.la_commande_a_depasse_son"), t)
     if modifie and code not in (None, "0"):
-        return (etiquettes.tete(etiquettes.ERREUR, f"{etiquettes.CODE_DE_SORTIE} {code}") + f"la commande n'a pas abouti ; rien ne prouve qu'elle a fait son "
-                f"effet. Ne dis pas que c'est fait.\n{t}")
+        return (etiquettes.tete(etiquettes.ERREUR, f"{etiquettes.CODE_DE_SORTIE} {code}") + tr("etats.la_commande_n_a_pas", t=t))
     if cle.startswith("logiciels__") and _WINGET_COUPE.search(t):
-        return a_confirmer("winget n'a pas terminé dans son délai", t)
+        return a_confirmer(tr("etats.winget_n_a_pas_termine"), t)
     if cle in ("n8n__execute_workflow", "n8n__test_workflow") and modifie:
         numero, statut = _n8n(debut)
         if statut in ("error", "crashed", "canceled"):
-            return etiquettes.tete(etiquettes.ERREUR, f"n8n : exécution {numero} en « {statut} »") + f"le workflow n'a pas abouti.\n{t}"
+            return etiquettes.tete(etiquettes.ERREUR, f"n8n : exécution {numero} en « {statut} »") + tr("etats.le_workflow_n_a_pas", t=t)
         # 8x (veille du 06/12 : quatre tests « error » notes reussis) : un test rend sa fin dans sa reponse ; seul son
         # echec change d'etat, la fin inconnue (a confirmer) ne vaut que pour un lancement
         if cle == "n8n__execute_workflow" and (not numero or statut not in ("success",)):
-            return a_confirmer(f"l'exécution n8n {numero or 'sans numéro'} est « {statut or 'inconnue'} », sa fin "
-                               "n'est pas connue", t)
+            return a_confirmer(tr("etats.l_execution_n8n_est_sa", v1=numero or 'sans numéro', v2=statut or 'inconnue'), t)
     for outil, motif, nom in _ECHECS:
         if outil.match(cle) and motif.match(debut):
-            return etiquettes.tete(etiquettes.ERREUR, f"{nom}") + f"ce geste n'a pas abouti. Ne dis pas que c'est fait.\n{t}"
+            return etiquettes.tete(etiquettes.ERREUR, f"{nom}") + tr("etats.ce_geste_n_a_pas_2", t=t)
     return t
 
 
@@ -175,7 +172,7 @@ def en_mots(n):
     """« 3 faits, 1 raté, 1 à vérifier » (ce que voit l'utilisateur)."""
     return ", ".join(f"{v} {mot}{'s' if v > 1 and mot != 'à vérifier' else ''}"
                      for v, mot in ((n.get("reussi", 0), "fait"), (n.get("echoue", 0), "raté"),
-                                    (n.get("a_confirmer", 0), "à vérifier")) if v) or "aucun geste"
+                                    (n.get("a_confirmer", 0), "à vérifier")) if v) or tr("etats.aucun_geste")
 
 
 # --- La recherche d'une preuve, sans le modele et sans rien refaire (une seule lecture par famille) ------------------
@@ -241,17 +238,17 @@ async def confirmer(pupitre, cle, arguments, texte, depuis):
                                                                   "executionId": numero})
                 statut = str(((json.loads(lu) if not cause(lu) else {}).get("execution") or {}).get("status") or "")
                 if statut == "success":
-                    return "reussi", f"l'exécution n8n {numero} a fini en « success »"
+                    return "reussi", tr("etats.l_execution_n8n_a_fini", numero=numero)
                 if statut in ("error", "crashed", "canceled"):
-                    return "echoue", f"l'exécution n8n {numero} a fini en « {statut} »"
+                    return "echoue", tr("etats.l_execution_n8n_a_fini_2", numero=numero, statut=statut)
             return None
         if famille == "logiciels" and a.get("identifiant") and "installer" in cle:
             lu = await pupitre.appeler("logiciels__logiciels_installes", {"filtre": str(a["identifiant"]).split(".")[-1]})
             present = str(a["identifiant"]).lower() in lu.lower()
             if cle.endswith("desinstaller_logiciel"):
-                return ("reussi", "le logiciel n'est plus dans la liste des logiciels installés") if not present else \
-                    ("echoue", "le logiciel est toujours installé")
-            return ("reussi", "le logiciel est dans la liste des logiciels installés") if present else None
+                return ("reussi", tr("etats.le_logiciel_n_est_plus")) if not present else \
+                    ("echoue", tr("etats.le_logiciel_est_toujours_installe"))
+            return ("reussi", tr("etats.le_logiciel_est_dans_la")) if present else None
         if cle in RELUS:   # 9G : le contenu relu par la lecture de son serveur ; jamais la seule date du fichier
             return await RELUS[cle](pupitre, a, str(texte or ""))
         if cle == "windows__Type":   # 9H : apres coup, sans le texte d'avant la frappe, la fenetre ne prouve rien
@@ -260,7 +257,7 @@ async def confirmer(pupitre, cle, arguments, texte, depuis):
         for c in list(chemins(a))[:3]:   # fichiers vises : ecrits depuis le depart du geste
             if os.path.isfile(c) and os.path.getmtime(c) >= depuis - 1:
                 quand = datetime.fromtimestamp(os.path.getmtime(c))
-                return "reussi", f"le fichier {os.path.basename(c)} a été écrit à {quand:%H h %M}"
+                return "reussi", tr("etats.le_fichier_a_ete_ecrit", v1=os.path.basename(c), quand=quand)
     except Exception:
         return None   # une lecture ratee ne decide rien
     return None
@@ -271,7 +268,7 @@ async def confirmer(pupitre, cle, arguments, texte, depuis):
 # ("reussi" | "echoue", phrase courte) ou None (rien de lisible : le geste reste a confirmer). Le contenu relu ne sort
 # jamais d'ici : seule la phrase est montree.
 
-_COUPE = ("[... coupe]", "[... lignes suivantes non affichees]")
+_COUPE = ("[... coupe]", tr("etats.lignes_suivantes_non_affichees"))
 _RENDU = re.compile("(?:" + "|".join(re.escape(e) for e in (etiquettes.WORD_CREE, etiquettes.WORD_MODIFIE,
                                                                etiquettes.EXCEL_CREE, etiquettes.EXCEL_MODIFIE))
                     + r") : (.+?\.(?:docx|xlsx))\b", re.IGNORECASE)
@@ -354,15 +351,15 @@ def _ecart_word(voulu, relu, coupe):
     for k, p in enumerate(vp):
         j = next((j for j in range(i, len(rp)) if rp[j] == p), None)
         if j is None:
-            return "?" if coupe else f"« {p[:80]} » n'y est pas" + (" autant de fois que demandé" if p in vp[:k] else "")
+            return "?" if coupe else tr("etats.n_y_est_pas", v1=p[:80]) + (tr("etats.autant_de_fois_que_demande") if p in vp[:k] else "")
         i = j + 1
     for n, tableau in enumerate(vt):
         if n >= len(rt):
-            return "?" if coupe else f"le tableau {n + 1} n'y est pas"
+            return "?" if coupe else tr("etats.le_tableau_n_y_est", v1=n + 1)
         lignes, dernier = rt[n], coupe and n == len(rt) - 1   # le dernier tableau visible peut etre coupe
         for l, ligne in enumerate(tableau):
             if l >= len(lignes):
-                return "?" if dernier else f"tableau {n + 1} : la ligne {l + 1} n'y est pas"
+                return "?" if dernier else tr("etats.tableau_la_ligne_n_y", v1=n + 1, v2=l + 1)
             vue = lignes[l]
             for c, case in enumerate(ligne):
                 if (lue := vue[c] if c < len(vue) else "") != case:
@@ -370,9 +367,9 @@ def _ecart_word(voulu, relu, coupe):
                         f"tableau {n + 1}, ligne {l + 1}, colonne {c + 1} : attendu « {case[:40]} », "
                         f"relu « {lue[:40] or 'vide'} »")
             if any(vue[len(ligne):]):
-                return f"tableau {n + 1}, ligne {l + 1} : une case de plus que demandé"
+                return tr("etats.tableau_ligne_une_case_de", v1=n + 1, v2=l + 1)
         if len(lignes) > len(tableau):
-            return f"tableau {n + 1} : une ligne de plus que demandé"
+            return tr("etats.tableau_une_ligne_de_plus", v1=n + 1)
     return ""
 
 
@@ -396,11 +393,11 @@ async def _relire_word(pupitre, a, texte):
     manquent = [n for n in nouveau if not _contient(relu, n)]
     reste = bool(ancien) and not _contient(" ".join(nouveau), ancien) and _contient(relu, ancien)
     if not manquent and not reste:
-        return "reussi", f"{nom} relu, le nouveau texte y est et l'ancien n'y est plus"
+        return "reussi", tr("etats.relu_le_nouveau_texte_y", nom=nom)
     if coupe:
         return None
-    return "echoue", (f"{nom} relu : « {manquent[0][:80]} » n'y est pas{_et_autres(manquent)}" if manquent
-                      else f"{nom} relu : l'ancien texte « {ancien[:80]} » y est encore")
+    return "echoue", (tr("etats.relu_n_y_est_pas", nom=nom, v1=manquent[0][:80], v2=_et_autres(manquent)) if manquent
+                      else tr("etats.relu_l_ancien_texte_y", nom=nom, v1=ancien[:80]))
 
 
 def _lettre(colonne):
@@ -474,7 +471,7 @@ async def _relire_excel(pupitre, a, texte):
             elif not pareil:
                 ecarts.append((l, f"{_lettre(c)}{l} : attendu {voulu}, relu {relu.strip() or 'vide'}"))
     if not ecarts:
-        return None if doute else ("reussi", f"{nom} relu, les {cases} case(s) écrites ont la bonne valeur")
+        return None if doute else ("reussi", tr("etats.relu_les_case_s_ecrites", nom=nom, cases=cases))
     if coupe and all(l not in lues for l, _ in ecarts):
         return None
     return "echoue", f"{nom} relu : {ecarts[0][1]}{_et_autres(ecarts)}"
@@ -496,9 +493,9 @@ async def _relire_formulaire(pupitre, a, texte):
             ecarts.append(f"champ « {nom} » introuvable")
         elif not any((v not in ("Off", "", "None", "False")) == (str(voulu).lower() in ("oui", "true", "1", "x"))
                      if "check" in t.lower() else v.strip() == str(voulu).strip() for t, v in champs[nom]):
-            ecarts.append(f"champ « {nom} » sans la valeur demandée")
+            ecarts.append(tr("etats.champ_sans_la_valeur_demandee", nom=nom))
     if not ecarts:
-        return "reussi", f"{os.path.basename(chemin)} relu, les {len(a.get('valeurs') or {})} champ(s) ont leur valeur"
+        return "reussi", tr("etats.relu_les_champ_s_ont", v1=os.path.basename(chemin), v2=len(a.get('valeurs') or {}))
     return "echoue", f"{os.path.basename(chemin)} relu : {ecarts[0]}{_et_autres(ecarts)}"
 
 
@@ -525,14 +522,14 @@ def preuve_saisie(a, recu, fenetre):
         return None
     motif = _motif(tape)
     if "Warning: focus moved" in recu:
-        return "echoue", "pendant la frappe, le clavier est passé ailleurs : le texte a pu partir dans une autre fenêtre"
+        return "echoue", tr("etats.pendant_la_frappe_le_clavier")
     if re.search(r"Warning: the field reads back '.*', not the typed text", recu, re.DOTALL):
-        return "echoue", "le champ relu ne contient pas le texte tapé"
+        return "echoue", tr("etats.le_champ_relu_ne_contient")
     if (m := re.search(r"Field reads back '(.*)'\.", recu, re.DOTALL)):
         if motif.search(_espaces(m.group(1))):
-            return "reussi", "le champ relu contient le texte tapé"
+            return "reussi", tr("etats.le_champ_relu_contient_le")
         if not m.group(1).endswith("…"):
-            return "echoue", "le champ relu ne contient pas le texte tapé"
+            return "echoue", tr("etats.le_champ_relu_ne_contient")
     avant = a.get("fenetre_avant")
     if not fenetre or not avant or _champ(avant, 2) != _champ(fenetre, 2):
         return None
@@ -553,19 +550,19 @@ def preuve_saisie(a, recu, fenetre):
         if efface:
             return None
         if _fois(zones, motif) > _fois(zones_avant, motif):
-            return "reussi", f"le texte tapé est apparu dans la fenêtre « {titre} »"
-        return "echoue", f"le texte tapé n'est pas apparu dans la fenêtre « {titre} »"
+            return "reussi", tr("etats.le_texte_tape_est_apparu_3", titre=titre)
+        return "echoue", tr("etats.le_texte_tape_n_est", titre=titre)
     apres, avant_vise = _espaces(zones[vise]), _espaces(zones_avant[vise])
     ailleurs = any(len(motif.findall(_espaces(z))) > len(motif.findall(_espaces(zones_avant[i])))
                    for i, z in enumerate(zones) if i != vise)
     if efface and apres == tape and avant_vise != apres:
-        return "reussi", f"le texte tapé est apparu dans la fenêtre « {titre} »"
+        return "reussi", tr("etats.le_texte_tape_est_apparu", titre=titre)
     if not efface and len(motif.findall(apres)) > len(motif.findall(avant_vise)):
-        return "reussi", f"le texte tapé est apparu dans la fenêtre « {titre} »"
+        return "reussi", tr("etats.le_texte_tape_est_apparu_2", titre=titre)
     if ailleurs or (efface and motif.search(apres)):
         return None   # apparu dans une autre zone que celle qui a le clavier, ou champ inchange : le doute
-    return "echoue", ("le champ visé ne contient pas le texte tapé" if efface
-                      else f"le texte tapé n'est pas apparu dans la fenêtre « {titre} »")
+    return "echoue", (tr("etats.le_champ_vise_ne_contient") if efface
+                      else tr("etats.le_texte_tape_n_est_2", titre=titre))
 
 
 def _champ(fenetre, i):
@@ -582,9 +579,9 @@ def fichier_lisible(chemin):
         f.seek(max(0, taille - 2048))
         fin = f.read()
     if ext not in (".html", ".htm") and re.search(rb"(?i)<!doctype html|<html", debut[:512]):
-        return "c'est une page web, pas le fichier attendu (le lien a sans doute rendu une page d'erreur)"
+        return tr("etats.c_est_une_page_web")
     if ext == ".pdf":
-        return None if debut.startswith(b"%PDF") and b"%%EOF" in fin else "le PDF est incomplet ou n'en est pas un"
+        return None if debut.startswith(b"%PDF") and b"%%EOF" in fin else tr("etats.le_pdf_est_incomplet_ou")
     if ext in (".docx", ".xlsx", ".pptx", ".odt", ".ods", ".zip"):
         import zipfile
         try:
@@ -594,16 +591,16 @@ def fichier_lisible(chemin):
                 elements = z.infolist()
                 total = sum(i.file_size for i in elements)
                 if len(elements) > 10000 or total > 200 * 2 ** 20 or total > 200 * max(1, taille):
-                    return "le document annonce une taille anormale une fois décompressé : il n'a pas été ouvert"
-                return None if z.testzip() is None else "le document est abîmé"
+                    return tr("etats.le_document_annonce_une_taille")
+                return None if z.testzip() is None else tr("etats.le_document_est_abime")
         except (zipfile.BadZipFile, OSError):
-            return "le document est incomplet ou n'en est pas un"
+            return tr("etats.le_document_est_incomplet_ou")
     if ext == ".png":
-        return None if debut.startswith(b"\x89PNG\r\n\x1a\n") and b"IEND" in fin else "l'image est incomplète"
+        return None if debut.startswith(b"\x89PNG\r\n\x1a\n") and b"IEND" in fin else tr("etats.l_image_est_incomplete")
     if ext in (".jpg", ".jpeg"):
-        return None if debut.startswith(b"\xff\xd8") and b"\xff\xd9" in fin else "l'image est incomplète"
+        return None if debut.startswith(b"\xff\xd8") and b"\xff\xd9" in fin else tr("etats.l_image_est_incomplete")
     if ext in (".txt", ".csv") and b"\x00" in debut:
-        return "ce n'est pas un fichier texte"
+        return tr("etats.ce_n_est_pas_un")
     return None
 
 
@@ -657,12 +654,10 @@ async def _pieces_du_mail(pupitre, famille, a, boite, mail, sujet):
     parties = Counter(os.path.basename(str(p.get("filename") or p.get("name") or "") if isinstance(p, dict) else str(p))
                       for p in detail.get("attachments") or [])
     if (manque := list((voulues - parties).elements())):
-        return "echoue", (f"le mail « {sujet[:60]} » est dans tes Envoyés, mais sans la pièce jointe "
-                          f"{manque[0]}{_et_autres(manque)}")
+        return "echoue", (tr("etats.le_mail_est_dans_tes_2", v1=sujet[:60], v2=manque[0], v3=_et_autres(manque)))
     if (trop := list((parties - voulues).elements())):
-        return "echoue", (f"le mail « {sujet[:60]} » est déjà parti, avec une pièce jointe non demandée : "
-                          f"{trop[0]}{_et_autres(trop)}")
-    return "reussi", f"le mail « {sujet[:60]} » est dans tes Envoyés"
+        return "echoue", (tr("etats.le_mail_est_deja_parti", v1=sujet[:60], v2=trop[0], v3=_et_autres(trop)))
+    return "reussi", tr("etats.le_mail_est_dans_tes", v1=sujet[:60])
 
 
 def apres_confirmation(nouvel, preuve, texte):
@@ -670,8 +665,8 @@ def apres_confirmation(nouvel, preuve, texte):
     « À CONFIRMER » ; la marque suit le texte."""
     brut = re.sub(rf"^{A_CONFIRMER}[^\n]*\n", "", str(texte or "").lstrip())
     if nouvel == "reussi":
-        return f"Fait, vérifié par Agent Local après coup : {preuve}.\n{brut}"
-    return etiquettes.tete(etiquettes.ERREUR, f"{etiquettes.VERIFIE} : {preuve}") + f"ce geste n'a pas abouti.\n{brut}"
+        return tr("etats.fait_verifie_par_agent_local", preuve=preuve, brut=brut)
+    return etiquettes.tete(etiquettes.ERREUR, f"{etiquettes.VERIFIE} : {preuve}") + tr("etats.ce_geste_n_a_pas", brut=brut)
 
 
 def depuis_journal(quand):

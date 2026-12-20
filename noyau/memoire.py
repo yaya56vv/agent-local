@@ -113,9 +113,9 @@ def prive(texte, valeurs=()):
     """Pourquoi ce texte ne part pas au cloud (sujet de la vie de l'utilisateur, adresse mail, valeur de son identite), ou None."""
     t = _sans_accents(_CHEMIN_COMPLET.sub(" ", str(texte or "")))
     if (m := SUJETS_PRIVES.search(t)):
-        return f"sujet personnel ({m.group(0)})"
+        return tr("memoire.sujet_personnel", v1=m.group(0))
     if _RE_MAIL.search(t):
-        return "adresse mail"
+        return tr("memoire.adresse_mail")
     if set(re.findall(r"\w+", t)) & set(valeurs):
         return "identite"
     return None

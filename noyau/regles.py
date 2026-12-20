@@ -12,6 +12,7 @@ from pathlib import Path
 import competences
 import llm
 from motifs import Motif
+from langue import t as tr
 
 _NOMBRES = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8,
             "neuf": 9, "dix": 10, "douze": 12, "quinze": 15, "vingt": 20}
@@ -105,14 +106,14 @@ def controles(texte):
         n, unite = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
         if (n := _nombre(n)):
             sortie.append(("lignes" if unite.startswith(("ligne", "line")) else "points", n,
-                           f"{n} {'lignes' if unite.startswith(('ligne', 'line')) else 'points'} au plus"))
+                           tr("regles.au_plus", n=n, v1='lignes' if unite.startswith(('ligne', 'line')) else 'points')))
     if _SOURCES.search(t):
-        sortie.append(("sources", None, "la liste des sources"))
+        sortie.append(("sources", None, tr("regles.la_liste_des_sources")))
     if _FRANCAIS.search(t):
         sortie.append(("francais", None, "en français"))
     if _ENREGISTRE.search(t) and (m := _DOSSIER.search(texte)):
         dossier = re.split(r"\)|\.\s", m.group(1))[0].strip().rstrip(".").strip()
-        sortie.append(("dossier", dossier, f"fichiers enregistrés dans {dossier}"))
+        sortie.append(("dossier", dossier, tr("regles.fichiers_enregistres_dans", dossier=dossier)))
     return sortie
 
 
@@ -198,15 +199,15 @@ def verifier(regles, reponse, fichiers_ecrits=(), outils_mission=()):
         for genre, valeur, libelle in ctl:
             ecart = None
             if genre == "points" and (n := _points(reponse)) > valeur:
-                ecart = f"ta réponse a {n} points, la règle en demande {valeur} au plus"
+                ecart = tr("regles.ta_reponse_a_points_la", n=n, valeur=valeur)
             elif genre == "lignes" and (n := len([l for l in reponse.splitlines() if l.strip()])) > valeur:
-                ecart = f"ta réponse a {n} lignes, la règle en demande {valeur} au plus"
+                ecart = tr("regles.ta_reponse_a_lignes_la", n=n, valeur=valeur)
             elif genre == "sources" and not _sources(reponse):
-                ecart = "ta réponse ne se termine pas par la liste des sources (adresses des sites lus)"
+                ecart = tr("regles.ta_reponse_ne_se_termine")
             elif genre == "francais" and llm.anglais_dominant(reponse):
-                ecart = "ta réponse contient un passage en anglais, la règle demande le français"
+                ecart = tr("regles.ta_reponse_contient_un_passage")
             elif genre == "dossier" and (hors := [c for c in fichiers_ecrits if not _sous(c, valeur)]):
-                ecart = f"le fichier {hors[0]} n'est pas dans {valeur}"
+                ecart = tr("regles.le_fichier_n_est_pas", v1=hors[0], valeur=valeur)
             if ecart:
                 ecarts.append((s["texte"], ecart, genre))
     return ecarts
@@ -228,4 +229,4 @@ def note(ecarts):
 def libelle(categorie, texte):
     """Pour « Ce que j'ai appris » : ce que le programme controle dans cette regle, ou ''."""
     ctl = controles(texte) if est_regle(categorie, texte) else None
-    return f" — contrôlée avant chaque réponse : {', '.join(l for *_, l in ctl)}" if ctl else ""
+    return tr("regles.controlee_avant_chaque_reponse", v1=', '.join(l for *_, l in ctl)) if ctl else ""

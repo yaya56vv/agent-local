@@ -16,6 +16,7 @@ import apprentissage
 import competences
 import etiquettes
 from motifs import Motif
+from langue import t as tr
 
 RAPIDE, NORMALE, DIFFICILE = "rapide", "normale", "difficile"
 # 9M : la reponse directe, ecrite par le programme sans le modele (procedure a gabarit) ; posee apres coup par l'agent
@@ -107,12 +108,12 @@ def choisir(demande, exemple=None, procedure=None, essai=False, fiches=()):
     mots_max = propositions.reglage("mots_voie_rapide", MOTS_MAX, essai=essai)
     t = _texte(demande)
     if procedure:
-        return NORMALE, "procedure de competence"
+        return NORMALE, tr("aiguillage.procedure_de_competence")
     if (_DIFFICILE.search(t) or _COMPARAISON.search(t)) and not parle_de_mails(t):
-        return DIFFICILE, ("tu dis que c'est important" if _IMPORTANT.search(t) else "diagnostic ou panne"
-                           if _DIFFICILE.search(t) else "comparaison argumentée")
+        return DIFFICILE, (tr("aiguillage.tu_dis_que_c_est") if _IMPORTANT.search(t) else tr("aiguillage.diagnostic_ou_panne")
+                           if _DIFFICILE.search(t) else tr("aiguillage.comparaison_argumentee"))
     if appris(demande):
-        return NORMALE, "appris : une reponse rapide semblable avait ete corrigee"
+        return NORMALE, tr("aiguillage.appris_une_reponse_rapide_semblable")
     # Une fiche a plusieurs etapes trouvee : jamais la voie rapide (28/11/2026 : une demande a plusieurs etapes etait
     # partie en voie rapide). Ecarte le 27/11/2026 parce que la recherche des fiches etait trop large ; elle est
     # resserree depuis le 28/11/2026 (competences.rechercher : un mot commun a 4 fiches ou plus ne suffit plus).
@@ -121,13 +122,13 @@ def choisir(demande, exemple=None, procedure=None, essai=False, fiches=()):
     rapide = len(t.split()) <= mots_max and (t.endswith("?") or _RAPIDE_DEBUT.match(t)) and not _LONG.search(t)
     if any(competences.etapes(f) >= ETAPES_FICHE for f in fiches or ()) and not (
             rapide and all(competences.etapes(f) <= FICHE_COURTE for f in fiches)):
-        return NORMALE, "fiche a plusieurs etapes"
+        return NORMALE, tr("aiguillage.fiche_a_plusieurs_etapes")
     if exemple:
-        return NORMALE, "un exemple de mission correspond"
+        return NORMALE, tr("aiguillage.un_exemple_de_mission_correspond")
     if "[" + competences._simple(etiquettes.PIECE_JOINTE) in t:
         return NORMALE, "piece jointe"
     if rapide:
-        return RAPIDE, "question courte" if t.endswith("?") else "demande simple"
+        return RAPIDE, tr("aiguillage.question_courte") if t.endswith("?") else tr("aiguillage.demande_simple")
     return NORMALE, "fonctionnement habituel"
 
 
@@ -252,6 +253,6 @@ def apprendre(demande):
     d = " ".join(str(demande or "").split())[:300]
     if appris(d) or any(apprentissage.semblable(d, r) for r in _lecons("retiree")):
         return None
-    texte = f"« {d[:150]} » passe désormais par la voie normale (ta correction d'une réponse rapide)."
+    texte = tr("aiguillage.passe_desormais_par_la_voie", v1=d[:150])
     apprentissage.noter("voie", texte, "normale", "aiguillage", demande=d)
     return texte

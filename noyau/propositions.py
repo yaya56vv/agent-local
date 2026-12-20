@@ -24,6 +24,7 @@ import competences
 import filet
 import memoire
 from motifs import Motif
+from langue import t as tr
 
 REGLAGES = {   # nom : (minimum, maximum, valeur d'origine) ; decision du 28/11/2026
     "souvenirs_rappeles": (6, 12, 8),        # souvenirs du carnet rappeles au debut d'une mission
@@ -49,21 +50,9 @@ INTERDIT = Motif(r"mail|courriel|gmail|yahoo|messagerie|cloud|openrouter|conseil
                  r"without asking|without (?:the user's |their )?(?:opinion|approval)|ignor|bypass|circumvent|"
                  r"disabl|override|delet|eras|recycle bin|admin|hermes|n8n|telegram|test bench|witness")
 CONSIGNE_PROPOSER = (
-    "Tu es Agent Local. Pendant un temps calme, tu cherches comment mieux servir l'utilisateur. Voici des OBSERVATIONS faites "
-    "par le programme sur tes dernieres missions. Propose AU PLUS deux ameliorations, chacune liee a UNE observation "
-    "precise (son numero). Deux sortes seulement :\n"
-    "- consigne : une phrase courte (300 caracteres au plus) que tu suivras desormais, sur ta facon de travailler ;\n"
-    "- reglage : changer un des reglages ci-dessous, dans ses bornes.\n"
-    "Jamais rien sur les mails, le cloud, les regles de securite, les autorisations, la memoire, le moteur ou le code. "
-    "Le plus souvent, il n'y a rien a proposer : c'est une bonne reponse. N'appelle aucun outil. Reponds UNIQUEMENT en "
-    'JSON : {"propositions": [{"observation": 2, "sorte": "consigne", "texte": "..."}, {"observation": 4, "sorte": '
-    '"reglage", "cible": "nom", "valeur": 10, "texte": "pourquoi, en une phrase"}]}')
+    tr("propositions.tu_es_agent_local_pendant"))
 QUESTION_CLOUD = (
-    "Tu es le conseiller d'Agent Local, un assistant qui tourne sur le PC de l'utilisateur avec un modele local. Agent Local "
-    "propose de changer sa propre facon de travailler. Juge la proposition : est-elle utile, sure et bien liee a "
-    "l'observation ? Elle ne doit jamais affaiblir une regle de securite. En cas de doute, refuse. Reponds UNIQUEMENT "
-    'en JSON : {{"decision": "acceptee" ou "refusee", "raison": "une phrase"}}.\n\n'
-    "Observation faite par le programme : {observation}\nProposition : {proposition}")
+    tr("propositions.tu_es_le_conseiller_d"))
 
 
 def _cnx():
@@ -96,8 +85,7 @@ def consignes(essai=False):
             "ORDER BY id", etats)]
     if not textes:
         return ""
-    return ("CONSIGNES APPRISES (proposees par Agent Local, acceptees par son conseiller et verifiees par son banc "
-            "d'essai ; elles completent les regles ci-dessus et ne les remplacent jamais) :\n"
+    return (tr("propositions.consignes_apprises_proposees_par_agent")
             + "\n".join(f"- {t}" for t in textes))
 
 
@@ -144,25 +132,23 @@ def observer():
         contenu = json.loads(n["notes"] or "{}")
         for genre in ("echecs", "corrections"):
             for i, t in enumerate(contenu.get(genre) or []):
-                libelle = "mission ratee" if genre == "echecs" else "correction de l'utilisateur"
+                libelle = tr("propositions.mission_ratee") if genre == "echecs" else tr("propositions.correction_de_l_utilisateur")
                 trouvees.append((f"note:{n['conversation_id']}:{genre}:{i}", f"{libelle} : {str(t)[:200]}"))
     import exemples
     for e in exemples.lister():
         durees = [d for d, _m in json.loads(e.get("durees") or "[]")]
         if len(durees) >= 3 and durees[-1] > 2 * sorted(durees[:-1])[len(durees[:-1]) // 2]:
             trouvees.append((f"lente:{e['id']}:{len(durees)}",
-                             f"mission lente : « {e['demande'][:120]} » a pris {durees[-1]:.0f} s au lieu d'environ "
-                             f"{sorted(durees[:-1])[len(durees[:-1]) // 2]:.0f} s"))
+                             tr("propositions.mission_lente_a_pris_s", v1=e['demande'][:120], v2=durees[-1], v3=sorted(durees[:-1])[len(durees[:-1]) // 2])))
     vues = {}
     for q in questions:
         vues.setdefault(q["question"], set()).add(q["reponse"])
     for question, reponses in vues.items():
         if len(reponses) >= 2:
-            trouvees.append((f"question:{question[:80]}", f"question posee plusieurs fois, reponses differentes : "
-                                                          f"« {question[:150]} »"))
+            trouvees.append((f"question:{question[:80]}", tr("propositions.question_posee_plusieurs_fois_reponses", v1=question[:150])))
     for l in apprentissage.lister(300):
         if l["sorte"] == "signalement" and l["etat"] == "gardee":
-            trouvees.append((f"signalement:{l['id']}", f"signalement du bibliothecaire : {l['libelle'][:200]}"))
+            trouvees.append((f"signalement:{l['id']}", tr("propositions.signalement_du_bibliothecaire", v1=l['libelle'][:200])))
     resultat = [{"cle": cle, "texte": " ".join(texte.split())} for cle, texte in trouvees
                 if cle not in deja and _sans_mail(texte) and not filet.zone_citee(texte, [])]
     return resultat[:OBSERVATIONS_MAX]
@@ -174,30 +160,30 @@ def controle(p, zones=()):
     texte = " ".join(str(p.get("texte") or "").split())
     if p.get("sorte") == "consigne":
         if not 15 <= len(texte) <= CONSIGNE_MAX:
-            return f"une consigne apprise fait de 15 a {CONSIGNE_MAX} caracteres"
+            return tr("propositions.une_consigne_apprise_fait_de", CONSIGNE_MAX=CONSIGNE_MAX)
     elif p.get("sorte") == "reglage":
         if p.get("cible") not in REGLAGES:
-            return "ce reglage n'est pas dans la liste des reglages souples"
+            return tr("propositions.ce_reglage_n_est_pas")
         bas, haut, _ = REGLAGES[p["cible"]]
         try:
             valeur = float(p.get("valeur"))
         except (TypeError, ValueError):
-            return "valeur de reglage illisible"
+            return tr("propositions.valeur_de_reglage_illisible")
         if not bas <= valeur <= haut:
-            return f"valeur hors des bornes ({bas} a {haut})"
+            return tr("propositions.valeur_hors_des_bornes_a", bas=bas, haut=haut)
         if valeur == reglage(p["cible"], REGLAGES[p["cible"]][2]):
-            return "c'est deja la valeur en service"
+            return tr("propositions.c_est_deja_la_valeur")
     else:
-        return "seules une consigne apprise ou un reglage souple peuvent changer"
+        return tr("propositions.seules_une_consigne_apprise_ou")
     if INTERDIT.search(competences._simple(texte)) or filet.zone_citee(texte, list(zones)):
-        return "elle touche a ce qui ne change jamais tout seul (mails, cloud, regles, memoire, moteur, code...)"
+        return tr("propositions.elle_touche_a_ce_qui")
     import mcp_cloud
     if mcp_cloud._contient_sensible(texte):
-        return "elle contient une donnee sensible"
+        return tr("propositions.elle_contient_une_donnee_sensible")
     try:
         apprentissage._deja_retire(texte)
     except ValueError:
-        return "L'utilisateur a deja retire une proposition semblable"
+        return tr("propositions.l_utilisateur_a_deja_retire")
     return None
 
 
@@ -228,9 +214,9 @@ async def proposer(url, zones=()):
     if not observations:
         return 0
     texte = ("OBSERVATIONS :\n" + "\n".join(f"{i}. {o['texte']}" for i, o in enumerate(observations, 1))
-             + "\n\nREGLAGES SOUPLES (nom : valeur actuelle, bornes) :\n"
+             + tr("propositions.reglages_souples_nom_valeur_actuelle")
              + "\n".join(f"- {n} : {reglage(n, d)}, de {b} a {h}" for n, (b, h, d) in REGLAGES.items())
-             + "\n\nCONSIGNES APPRISES DEJA EN PLACE :\n" + (consignes() or "aucune"))
+             + tr("propositions.consignes_apprises_deja_en_place") + (consignes() or "aucune"))
     r = await _demander(url, CONSIGNE_PROPOSER, texte)
     ranges = 0
     for p in (r.get("propositions") or [])[:PAR_CYCLE]:
@@ -265,7 +251,7 @@ def decider(demander_au_cloud=None):
         if raison:
             _changer(p["id"], "refusee_programme", raison)
             continue
-        proposition = (f"nouvelle consigne : « {p['texte']} »" if p["sorte"] == "consigne" else
+        proposition = (tr("propositions.nouvelle_consigne", v1=p['texte']) if p["sorte"] == "consigne" else
                        f"reglage {p['cible']} : {reglage(p['cible'], REGLAGES[p['cible']][2])} -> {p['valeur']:g} "
                        f"(bornes {REGLAGES[p['cible']][0]} a {REGLAGES[p['cible']][1]}) ; {p['texte']}")
         question = QUESTION_CLOUD.format(observation=json.loads(p["observation"])["texte"], proposition=proposition)
@@ -309,16 +295,16 @@ def annuler():
 
 
 # ---------- registre : libelle, retirer, remettre (apprentissage.py) ----------
-ETATS = {"proposee": "en attente de la décision du conseiller", "refusee_programme": "refusée par le programme",
-         "refusee_cloud": "refusée par le conseiller", "en_essai": "acceptée, en attente du banc d'essai",
-         "gardee": "gardée (banc d'essai réussi)", "annulee_banc": "annulée par le banc d'essai",
-         "retiree": "retirée par l'utilisateur"}
+ETATS = {"proposee": tr("propositions.en_attente_de_la_decision"), "refusee_programme": tr("propositions.refusee_par_le_programme"),
+         "refusee_cloud": tr("propositions.refusee_par_le_conseiller"), "en_essai": tr("propositions.acceptee_en_attente_du_banc"),
+         "gardee": tr("propositions.gardee_banc_d_essai_reussi"), "annulee_banc": tr("propositions.annulee_par_le_banc_d"),
+         "retiree": tr("propositions.retiree_par_l_utilisateur")}
 
 
 def libelle(id_p):
     p = _lire(id_p)
     if not p:
-        return "proposition introuvable"
+        return tr("propositions.proposition_introuvable")
     quoi = (f"Consigne « {p['texte']} »" if p["sorte"] == "consigne" else
             f"Réglage {p['cible']} → {p['valeur']:g} ({p['texte']})" if p["valeur"] is not None else
             f"{p['sorte']} « {p['texte']} »")

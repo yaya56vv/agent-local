@@ -43,6 +43,9 @@ WORD_MODIFIE = "Document Word modifie"
 EXCEL_CREE = "Tableau Excel cree"
 EXCEL_MODIFIE = "Tableau Excel modifie"
 
+# un outil qui ne rend rien (pupitre_mcp) ; relu par agent (liste de dossier) et annonces._VIDE
+RESULTAT_VIDE = "(resultat vide)"
+
 # une page de PDF lue par reconnaissance de texte (mcp_pdf.lire_pdf) : « [FORMULAIRE SCANNE, page=2, OCR] ... »,
 # relue par annonces (formulaire a regarder), juge (l'OCR ne prouve rien) et agent (REPERE_MAIN)
 FORMULAIRE_SCANNE = "FORMULAIRE SCANNE"

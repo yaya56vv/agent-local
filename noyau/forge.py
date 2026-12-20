@@ -29,6 +29,7 @@ import filet
 import memoire
 from forge_executeur import MODULES_PERMIS
 import etiquettes
+from langue import t as tr
 
 ICI = Path(__file__).parent
 DOSSIER = ICI / "outils_forges"
@@ -61,29 +62,29 @@ PREFIXES_REFUSES = ("_", "f_", "gi_", "cr_", "ag_", "tb_", "co_", "func_")
 def verifier_code(code):
     """Leve ValueError avec la liste des problemes ; ne renvoie rien si le code est acceptable."""
     if len(code.splitlines()) > LIGNES_MAX:
-        raise ValueError(f"code trop long ({len(code.splitlines())} lignes, {LIGNES_MAX} au plus)")
+        raise ValueError(tr("forge.code_trop_long_lignes_au", v1=len(code.splitlines()), LIGNES_MAX=LIGNES_MAX))
     try:
         arbre = ast.parse(code)
     except SyntaxError as e:
-        raise ValueError(f"code invalide : {e}")
+        raise ValueError(tr("forge.code_invalide", e=e))
     problemes = []
     for n in ast.walk(arbre):
         if isinstance(n, ast.Import):
-            problemes += [f"importation non permise : {a.name}" for a in n.names
+            problemes += [tr("forge.importation_non_permise", v1=a.name) for a in n.names
                           if a.name.split(".")[0] not in MODULES_PERMIS]
         elif isinstance(n, ast.ImportFrom):
             if n.level or not n.module or n.module.split(".")[0] not in MODULES_PERMIS:
-                problemes.append(f"importation non permise : {n.module}")
-            problemes += [f"nom non permis : {a.name}" for a in n.names
+                problemes.append(tr("forge.importation_non_permise_2", v1=n.module))
+            problemes += [tr("forge.nom_non_permis", v1=a.name) for a in n.names
                           if a.name in ATTRIBUTS_REFUSES or a.name.startswith(PREFIXES_REFUSES) or a.name == "*"]
         elif isinstance(n, ast.Name) and (n.id in NOMS_REFUSES or n.id.startswith("__")):
-            problemes.append(f"fonction non permise : {n.id}")
+            problemes.append(tr("forge.fonction_non_permise", v1=n.id))
         elif isinstance(n, ast.Attribute) and (n.attr in ATTRIBUTS_REFUSES or n.attr.startswith(PREFIXES_REFUSES)):
-            problemes.append(f"attribut non permis : .{n.attr}")
+            problemes.append(tr("forge.attribut_non_permis", v1=n.attr))
     if not any(isinstance(n, ast.FunctionDef) and n.name == "executer" for n in arbre.body):
-        problemes.append("le code doit definir une fonction executer(...) au premier niveau")
+        problemes.append(tr("forge.le_code_doit_definir_une"))
     if problemes:
-        raise ValueError("code refuse : " + " ; ".join(dict.fromkeys(problemes)))
+        raise ValueError(tr("forge.code_refuse") + " ; ".join(dict.fromkeys(problemes)))
 
 
 def verifier_signature(code, entrees):
@@ -100,18 +101,15 @@ def verifier_signature(code, entrees):
     if not a.kwarg:
         manquants = [e for e in entrees if e not in noms]
         if manquants:
-            problemes.append("les arguments de executer doivent porter exactement le nom des parametres declares : "
-                             f"{', '.join(entrees)} (tu as ecrit : {', '.join(noms) or 'aucun'})")
+            problemes.append(tr("forge.les_arguments_de_executer_doivent", v1=', '.join(entrees), v2=', '.join(noms) or 'aucun'))
     inconnus = [n for n in sans_defaut if n not in entrees]
     if inconnus and not problemes:
-        problemes.append(f"executer attend {', '.join(inconnus)}, qui n'est pas un parametre declare : declare-le dans "
-                         "parametres ou donne-lui une valeur par defaut")
+        problemes.append(tr("forge.executer_attend_qui_n_est", v1=', '.join(inconnus)))
     modules = {(al.asname or al.name).split(".")[0] for n in ast.walk(arbre) if isinstance(n, (ast.Import, ast.ImportFrom))
                for al in n.names}
-    problemes += [f"le parametre {e} masque le module importe {e} : renomme-le (par exemple {e}_texte) dans parametres "
-                  "ET dans executer" for e in entrees if e in modules]
+    problemes += [tr("forge.le_parametre_masque_le_module", e=e) for e in entrees if e in modules]
     if problemes:
-        raise ValueError("code refuse : " + " ; ".join(problemes))
+        raise ValueError(tr("forge.code_refuse") + " ; ".join(problemes))
 
 
 # ---------- execution a part (le vigile) ----------
@@ -125,7 +123,7 @@ def _executer(code, arguments, delai):
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=delai,
                                cwd=travail, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except subprocess.TimeoutExpired:
-            return False, f"delai depasse ({delai:.0f} s)"
+            return False, tr("forge.delai_depasse_s", delai=delai)
     try:
         sortie = json.loads(r.stdout)
     except ValueError:
@@ -159,7 +157,7 @@ def tester(code, tests):
     for i, t in enumerate(tests, 1):
         reste = DELAI_TESTS - (time.monotonic() - debut)
         if reste <= 1:
-            echecs.append(f"test {i} : plus de temps ({DELAI_TESTS} s pour tous les tests)")
+            echecs.append(tr("forge.test_plus_de_temps_s", i=i, DELAI_TESTS=DELAI_TESTS))
             break
         ok, resultat = _executer(code, t["arguments"], min(DELAI_TEST, reste))
         if not ok:
@@ -174,17 +172,17 @@ def tester(code, tests):
 def _parametres(p):
     """Accepte un JSON Schema {"type": "object", "properties": ...} ou la forme courte {"nom": {"type": ...}}."""
     if not isinstance(p, dict):
-        raise ValueError("parametres : un objet JSON est attendu")
+        raise ValueError(tr("forge.parametres_un_objet_json_est"))
     proprietes = p.get("properties") if "properties" in p else p
     if not isinstance(proprietes, dict) or not proprietes:
-        raise ValueError("parametres : au moins un parametre est attendu")
+        raise ValueError(tr("forge.parametres_au_moins_un_parametre"))
     for nom, d in proprietes.items():
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", nom) or not isinstance(d, dict) or d.get("type") not in TYPES:
-            raise ValueError(f"parametre {nom} : nom en minuscules et type parmi {sorted(TYPES)}")
+            raise ValueError(tr("forge.parametre_nom_en_minuscules_et", nom=nom, v1=sorted(TYPES)))
         if d.get("x-fichier") not in (None, "lecture", "ecriture") or (d.get("x-fichier") and d["type"] != "string"):
-            raise ValueError(f"parametre {nom} : x-fichier vaut lecture ou ecriture, sur un parametre texte")
+            raise ValueError(tr("forge.parametre_x_fichier_vaut_lecture", nom=nom))
     if sum(d.get("x-fichier") == "ecriture" for d in proprietes.values()) > 1:
-        raise ValueError("un seul parametre x-fichier: ecriture")
+        raise ValueError(tr("forge.un_seul_parametre_x_fichier"))
     requis = p.get("required", list(proprietes)) if "properties" in p else list(proprietes)
     return {"type": "object", "properties": proprietes, "required": [r for r in requis if r in proprietes]}
 
@@ -236,7 +234,7 @@ def restaurer(nom, copie):
     """Remet une version de la corbeille ; la version actuelle y part a son tour (chemin renvoye)."""
     n = competences.nom_propre(nom)
     if not Path(copie).is_dir() or Path(copie).parent != CORBEILLE:
-        raise ValueError("version introuvable dans la corbeille des outils")
+        raise ValueError(tr("forge.version_introuvable_dans_la_corbeille"))
     actuelle = _mettre_de_cote(n, "_avant") if (DOSSIER / n).is_dir() else None
     shutil.rmtree(DOSSIER / n, ignore_errors=True)
     shutil.copytree(copie, DOSSIER / n)
@@ -269,10 +267,10 @@ def forger(nom, description, parametres, code, tests, origine="mission"):
     import apprentissage
     n = competences.nom_propre(str(nom or ""))
     if not competences.NOM_VALIDE.match(n):
-        raise ValueError("nom invalide (lettres, chiffres et tirets, 2 a 60 caracteres)")
+        raise ValueError(tr("forge.nom_invalide_lettres_chiffres_et"))
     description = " ".join(str(description or "").split())
     if not 15 <= len(description) <= 400:
-        raise ValueError("description de 15 a 400 caracteres : a quoi sert l'outil et quand l'utiliser")
+        raise ValueError(tr("forge.description_de_15_a_400"))
     schema = _parametres(parametres)
     verifier_code(str(code or ""))
     if not isinstance(tests, list) or not TESTS_MIN <= len(tests) <= TESTS_MAX:
@@ -282,30 +280,29 @@ def forger(nom, description, parametres, code, tests, origine="mission"):
     prets = []
     for t in tests:
         if not isinstance(t, dict) or not isinstance(t.get("arguments"), dict) or "attendu" not in t:
-            raise ValueError("chaque test : {\"arguments\": {...}, \"attendu\": resultat attendu}")
+            raise ValueError(tr("forge.chaque_test_arguments_attendu_resultat"))
         prets.append({"arguments": {k: v for k, v in t["arguments"].items() if k not in sorties}, "attendu": t["attendu"]})
     if len({json.dumps(t["arguments"], sort_keys=True, ensure_ascii=False) for t in prets}) < 2:
-        raise ValueError("au moins deux tests avec des entrees differentes")
+        raise ValueError(tr("forge.au_moins_deux_tests_avec"))
     existe = (DOSSIER / n / "outil.json").is_file()
     if existe:
         action = "amelioration"
         if _compte(action) >= AMELIORATIONS_SEMAINE:
-            raise ValueError(f"deja {AMELIORATIONS_SEMAINE} ameliorations d'outils cette semaine")
+            raise ValueError(tr("forge.deja_ameliorations_d_outils_cette", AMELIORATIONS_SEMAINE=AMELIORATIONS_SEMAINE))
     else:
         action = "creation"
         apprentissage._deja_retire(f"{n} : {description}")
         # seuil plus haut que pour les souvenirs : « fichier », « texte », « lignes » reviennent dans bien des outils
         proche = next((o for o in lister() if apprentissage.semblable(description, o["description"], 0.75)), None)
         if proche:
-            raise ValueError(f"un outil proche existe deja : {proche['nom']} ({proche['description']}). Ameliore-le "
-                             f"en le forgeant de nouveau sous le nom {proche['nom']}, sans creer de doublon.")
+            raise ValueError(tr("forge.un_outil_proche_existe_deja", v1=proche['nom'], v2=proche['description']))
         if len(lister()) >= OUTILS_MAX:
-            raise ValueError(f"deja {OUTILS_MAX} outils forges : ameliore un outil existant")
+            raise ValueError(tr("forge.deja_outils_forges_ameliore_un", OUTILS_MAX=OUTILS_MAX))
         if _compte(action) >= CREATIONS_SEMAINE:
-            raise ValueError(f"deja {CREATIONS_SEMAINE} nouveaux outils cette semaine")
+            raise ValueError(tr("forge.deja_nouveaux_outils_cette_semaine", CREATIONS_SEMAINE=CREATIONS_SEMAINE))
     echecs = tester(code, prets)
     if echecs:
-        raise ValueError("outil NON garde, des tests echouent : " + " | ".join(echecs))
+        raise ValueError(tr("forge.outil_non_garde_des_tests") + " | ".join(echecs))
     precedente = _mettre_de_cote(n, "_avant") if existe else None
     (DOSSIER / n).mkdir(parents=True, exist_ok=True)
     (DOSSIER / n / "outil.py").write_text(code, encoding="utf-8")
@@ -315,8 +312,7 @@ def forger(nom, description, parametres, code, tests, origine="mission"):
                   "version": (ancien.get("version") or 0) + 1, "cree": ancien.get("cree") or maintenant, "maj": maintenant,
                   "usages": 0, "echecs": 0, "echecs_de_suite": 0, "dernier_usage": None})
     apprentissage.noter("outil", f"{n} : {description}", n, origine, action=action, precedente=precedente)
-    return (f"Outil « {n} » {'ameliore' if existe else 'forge'} : {len(prets)} tests passes. Utilise-le avec "
-            f"forge__utiliser_outil(nom=\"{n}\", arguments={{...}}).")
+    return (tr("forge.outil_tests_passes_utilise_le", n=n, v1='ameliore' if existe else 'forge', v2=len(prets)))
 
 
 # ---------- utiliser ----------
@@ -328,18 +324,18 @@ def chemin_sur(chemin, zones, perimetre):
         raise ValueError(f"chemin complet attendu (ex. C:\\Users\\...\\fichier.csv), pas « {brut} »")
     reel = os.path.realpath(brut)
     if filet.zone_citee(brut, zones) or filet.zone_citee(reel, zones):
-        raise PermissionError(etiquettes.tete(etiquettes.REFUS) + f"{brut} est dans une zone interdite. N'y touche pas.")
+        raise PermissionError(etiquettes.tete(etiquettes.REFUS) + tr("forge.est_dans_une_zone_interdite", brut=brut))
     if not any(os.path.normcase(reel).startswith(os.path.normcase(p)) for p in perimetre):
-        raise PermissionError(etiquettes.tete(etiquettes.REFUS) + f"{brut} est hors des disques permis ({', '.join(perimetre)}).")
+        raise PermissionError(etiquettes.tete(etiquettes.REFUS) + tr("forge.est_hors_des_disques_permis", brut=brut, v1=', '.join(perimetre)))
     return reel
 
 
 def _lire_fichier(chemin, zones, perimetre):
     reel = chemin_sur(chemin, zones, perimetre)
     if not os.path.isfile(reel):
-        raise ValueError(f"le fichier {chemin} n'existe pas")
+        raise ValueError(tr("forge.le_fichier_n_existe_pas", chemin=chemin))
     if os.path.getsize(reel) > FICHIER_MAX:
-        raise ValueError(f"le fichier {chemin} depasse {FICHIER_MAX // 2**20} Mo")
+        raise ValueError(tr("forge.le_fichier_depasse_mo", chemin=chemin, v1=FICHIER_MAX // 2**20))
     brut = Path(reel).read_bytes()
     try:
         return brut.decode("utf-8-sig")
@@ -350,13 +346,13 @@ def _lire_fichier(chemin, zones, perimetre):
 def utiliser(nom, arguments, zones, perimetre):
     meta = lire(nom)
     if not meta:
-        raise ValueError(f"aucun outil forge nomme « {nom} » (vois forge__lister_outils_forges)")
+        raise ValueError(tr("forge.aucun_outil_forge_nomme_vois", nom=nom))
     arguments = arguments if isinstance(arguments, dict) else {}
     proprietes = meta["parametres"]["properties"]
     inconnus = [k for k in arguments if k not in proprietes]
     manquants = [k for k in meta["parametres"].get("required", []) if k not in arguments]
     if inconnus or manquants:
-        raise ValueError(f"arguments de « {meta['nom']} » : {json.dumps(proprietes, ensure_ascii=False)}"
+        raise ValueError(tr("forge.arguments_de", v1=meta['nom'], v2=json.dumps(proprietes, ensure_ascii=False))
                          + (f" ; inconnus : {inconnus}" if inconnus else "") + (f" ; manquants : {manquants}" if manquants else ""))
     appel, sortie = {}, None
     for k, v in arguments.items():
@@ -366,7 +362,7 @@ def utiliser(nom, arguments, zones, perimetre):
         elif genre == "ecriture":
             sortie = chemin_sur(v, zones, perimetre)
             if os.path.exists(sortie) or not os.path.isdir(os.path.dirname(sortie)):
-                raise ValueError(f"{v} : il faut un NOUVEAU fichier dans un dossier qui existe (jamais d'ecrasement)")
+                raise ValueError(tr("forge.il_faut_un_nouveau_fichier", v=v))
         else:
             appel[k] = v
     ok, resultat = _executer(meta["code"], appel, DELAI_EXECUTION)
@@ -375,12 +371,12 @@ def utiliser(nom, arguments, zones, perimetre):
     _ecrire_meta(meta)
     if not ok:
         # 8s (grande epreuve du 02/12 : « JSONDecodeError : Invalid \escape » sur un chemin outils\x.py dans un texte JSON)
-        aide = (" Dans un texte JSON passe en argument, ecris les chemins avec / (outils/x.py) ou double chaque \\."
+        aide = (tr("forge.dans_un_texte_json_passe")
                 if "JSONDecodeError" in str(resultat) and "escape" in str(resultat) else "")
         return etiquettes.tete(etiquettes.ERREUR) + f"l'outil « {meta['nom']} » a echoue : {resultat}{aide}"
     texte = resultat if isinstance(resultat, str) else json.dumps(resultat, ensure_ascii=False, indent=1)
     if sortie:
         with open(sortie, "x", encoding="utf-8") as f:   # "x" : creation seulement, jamais d'ecrasement
             f.write(texte)
-        return f"Resultat de « {meta['nom']} » enregistre dans {sortie} ({len(texte)} caracteres)."
+        return tr("forge.resultat_de_enregistre_dans_caracteres", v1=meta['nom'], sortie=sortie, v2=len(texte))
     return texte if len(texte) <= RESULTAT_MAX else texte[:RESULTAT_MAX] + "\n[... resultat coupe a 20 000 caracteres]"

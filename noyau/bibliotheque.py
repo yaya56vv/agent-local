@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 import apprentissage
 import competences
 import memoire
+from langue import t as tr
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS usages (id INTEGER PRIMARY KEY, quand TEXT NOT NULL, conversation INTEGER,
@@ -33,7 +34,7 @@ PAIRES_PAR_REVE, MOTS_COMMUNS = 10, 3
 # (« L'utilisateur cherche un appartement » / « Criteres pour choisir un appartement » n'ont que « appartement » en commun). Chaque paire n'est
 # jugee qu'une fois : 16 paires pour le carnet du 28/11 (25 souvenirs), deux reves.
 MOT_LONG = 5
-NOMS = {"souvenir": "le souvenir", "piege": "le piège", "fiche": "la fiche", "exemple": "l'exemple"}
+NOMS = {"souvenir": tr("bibliotheque.le_souvenir"), "piege": tr("bibliotheque.le_piege"), "fiche": tr("bibliotheque.la_fiche"), "exemple": "l'exemple"}
 
 
 def _cnx():
@@ -122,7 +123,7 @@ def signaler_contradiction(a, b, explication):
         return 0
     paire = sorted([(a, ea, eb), (b, eb, ea)], key=lambda x: x[1][1])
     suite = f" ({explication.strip()[:200]})" if explication and explication.strip() else ""
-    return sum(_signaler(x[0], x[1], "contradiction", f"se contredit avec « {autre[0][:150]} »{suite}")
+    return sum(_signaler(x[0], x[1], "contradiction", tr("bibliotheque.se_contredit_avec", v1=autre[0][:150], suite=suite))
                for x, _, autre in paire)
 
 
@@ -135,7 +136,7 @@ def signaler_voisins(ancien, nouveau, ids):
     mots = (apprentissage._mots(ancien), apprentissage._mots(nouveau))
     voisins = [s for s in memoire.lister() if s["id"] not in ids and s["categorie"] != exploration.CATEGORIE
                and any(len(m & apprentissage._mots(s["texte"])) >= MOTS_COMMUNS for m in mots)]
-    raison = f"peut-être dépassé depuis le changement « {nouveau.strip()[:150]} »"
+    raison = tr("bibliotheque.peut_etre_depasse_depuis_le", v1=nouveau.strip()[:150])
     return [(s["id"], s["texte"]) for s in voisins if _signaler("souvenir", str(s["id"]), "voisin", raison)]
 
 
@@ -154,7 +155,7 @@ def examiner():
     for s in stats:
         if s["n"] >= RAPPELS_MIN and s["ratees"] / s["n"] >= max(TAUX_ECHEC, FOIS_LA_MOYENNE * moyenne):
             nouveaux += _signaler(s["pile"], s["element"], "echec",
-                                  f"accompagne souvent un échec ({s['ratees']} missions ratées sur {s['n']})")
+                                  tr("bibliotheque.accompagne_souvent_un_echec_missions", v1=s['ratees'], v2=s['n']))
     if debut:   # rien n'est « inutilise » avant que le comptage ait commence
         derniers = {(s["pile"], s["element"]): s["dernier"] for s in stats}
         import exemples
@@ -164,18 +165,17 @@ def examiner():
         for pile, element, date in en_place:
             if max(derniers.get((pile, element)) or "", date, debut) < limite:
                 nouveaux += _signaler(pile, element, "inutile",
-                                      f"n'a servi à aucune mission depuis {JOURS_SANS_USAGE} jours")
+                                      tr("bibliotheque.n_a_servi_a_aucune", JOURS_SANS_USAGE=JOURS_SANS_USAGE))
     for s in memoire.lister():   # documents personnels gardes avant le 29/11/2026 : signales, jamais retires seuls
         if memoire.personnel(s["texte"]):
             nouveaux += _signaler("souvenir", str(s["id"]), "personnel",
-                                  "cite des documents personnels (santé, identité, banque ou codes) : un tel souvenir "
-                                  "n'est plus jamais gardé ; à retirer")
+                                  tr("bibliotheque.cite_des_documents_personnels_sante"))
     import forge   # outils forges : leurs propres compteurs (chaque vrai appel)
     for o in forge.lister():
         if o["echecs_de_suite"] >= ECHECS_DE_SUITE:
-            nouveaux += _signaler("outil", o["nom"], "echec", f"a échoué {o['echecs_de_suite']} fois de suite")
+            nouveaux += _signaler("outil", o["nom"], "echec", tr("bibliotheque.a_echoue_fois_de_suite", v1=o['echecs_de_suite']))
         elif (o["dernier_usage"] or o["cree"]) < limite:
-            nouveaux += _signaler("outil", o["nom"], "inutile", f"ne sert plus depuis {JOURS_SANS_USAGE} jours")
+            nouveaux += _signaler("outil", o["nom"], "inutile", tr("bibliotheque.ne_sert_plus_depuis_jours", JOURS_SANS_USAGE=JOURS_SANS_USAGE))
     return nouveaux
 
 
@@ -279,7 +279,7 @@ def relier(paire, socle):
 def retirer_element(pile, element):
     """Retire l'element signale, sans rien effacer ; renvoie ce qu'il faut pour le remettre."""
     if not _element(pile, element):
-        raise ValueError(f"{NOMS.get(pile, 'cet élément')} n'est plus en place")
+        raise ValueError(tr("bibliotheque.n_est_plus_en_place", v1=NOMS.get(pile, 'cet élément')))
     if pile == "souvenir":
         memoire.clore(element)
     elif pile == "piege":

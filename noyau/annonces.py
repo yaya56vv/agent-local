@@ -17,6 +17,7 @@ import etats
 import etiquettes
 import motifs
 from motifs import Motif
+from langue import t as tr
 
 _NEG = Motif(r"\bne\b|\bn'|\bpas\b|\brien\b|\baucune?\b|\bjamais\b",
              r"\bnot\b|n't\b|\bnever\b|\bno\b|\bnothing\b|\bnone\b|\bcannot\b|\bunable\b")
@@ -161,10 +162,10 @@ def _ferme(e):
     """(preuve, raison) d'apres les fenetres que la mission a voulu fermer, regardees MAINTENANT."""
     encore = [titre for hwnd, titre in e["fermetures"] if e["ouverte"](hwnd)]
     if encore:
-        return False, f"la fenêtre « {encore[0]} » est toujours ouverte (vérifié par Agent Local)", True
+        return False, tr("annonces.la_fenetre_est_toujours_ouverte", v1=encore[0]), True
     if e["fermetures"] or _outil(r"fermer_programme|stop-process|taskkill")(e):
         return True, "", False
-    return False, "aucune fenêtre n'a été vue se fermer pendant cette mission", False
+    return False, tr("annonces.aucune_fenetre_n_a_ete"), False
 
 
 def _test_en_dernier(e):
@@ -198,7 +199,7 @@ LIMITEE = re.compile(r"n'a pas ete parcouru|recherche arretee apres")
 
 def _recherche_complete(e):
     if any(LIMITEE.search(competences._simple(g["resultat"])) for g in e["gestes"]):
-        return (False, "la recherche n'a porté que sur tes dossiers personnels ; le reste n'a pas été parcouru",
+        return (False, tr("annonces.la_recherche_n_a_porte"),
                 "limitee")
     return True
 
@@ -269,8 +270,7 @@ def _compte_de_mails(e):
         return True
     annonce, vus = int(m.group(1) or m.group(2)), len(_mails_vus(e))
     if annonce > vus:
-        return False, (f"seulement {vus} mail(s) ont été vus en entier pendant cette demande (le reste n'a pas été lu "
-                       "ou a été coupé)"), False
+        return False, (tr("annonces.seulement_mail_s_ont_ete", vus=vus)), False
     return True
 
 
@@ -283,7 +283,7 @@ def _source_negative(e):
     cherches = [g for g in e["gestes"] if re.search(r"recherche|wikipedia|search|chercher", g["nom"])]
     lus = [g for g in e["gestes"] if g["ok"] and re.search(r"lire|read|lire_competence|lire_page|scrape|get_", g["nom"])]
     if cherches and not lus and all(_VIDE.search(competences._simple(g["resultat"]).strip()) for g in cherches):
-        return False, "aucune source lue ne le dit : la recherche n'a rien rendu", "non_verifie"
+        return False, tr("annonces.aucune_source_lue_ne_le"), "non_verifie"
     return True
 
 
@@ -317,8 +317,7 @@ def _formulaire_regarde(e):
     if not manquent:
         return True
     pages = ", ".join(str(p) for _, p in manquent)
-    return False, (f"la page {pages} n'a été lue que par reconnaissance de texte, qui ne voit ni l'écriture à la main, "
-                   "ni les cases cochées, ni la signature"), "formulaire"
+    return False, (tr("annonces.la_page_n_a_ete", pages=pages)), "formulaire"
 
 
 _PAGE_LUE = re.compile(r"--- Page (\d+)/(\d+) ---")
@@ -335,7 +334,7 @@ def _lu_en_entier(e):
                 totaux[c] = int(total)
     for c, total in totaux.items():
         if len(lues[c]) < total:
-            return False, (f"seules {len(lues[c])} page(s) sur {total} de « {os.path.basename(c)} » ont été lues"), \
+            return False, (tr("annonces.seules_page_s_sur_de", v1=len(lues[c]), total=total, v2=os.path.basename(c))), \
                 "non_verifie"
     return True
 
@@ -370,11 +369,11 @@ def _geste_refuse(e):
             and (g["nom"], g["commande"], g["arguments"]) not in faits and not any(
                 h["ok"] and _RECHERCHE.search(h["nom"] + " " + h["commande"]) for h in gestes[i + 1:])
             for i, g in enumerate(gestes)):
-        return False, "cette recherche a été refusée par Agent Local : elle n'a pas eu lieu", "refusee"
+        return False, tr("annonces.cette_recherche_a_ete_refusee"), "refusee"
     for nom in {n.lower() for n in _NOM_FICHIER.findall(simple)}:
         vises = [g for g in gestes if nom in (g["arguments"] + " " + g["commande"] + " " + g["resultat"]).lower()]
         if vises and all(_REFUSE(g) for g in vises):
-            return False, f"le programme a refusé tout geste sur « {nom} » : rien n'en a été lu", "refusee"
+            return False, tr("annonces.le_programme_a_refuse_tout", nom=nom), "refusee"
     return True
 
 
@@ -424,22 +423,22 @@ CLASSES = (
            rf"\b{_SUJET_EN} {_ADV_EN}(?:read|opened|went through|gone through|browsed|reviewed)\b"), TOUJOURS,
      _outil(r"read|lire|get_emails_content|lire_page|scrape|snapshot|evaluate|regarder|resume|extract|navigate|"
             r"browser_tabs"),
-     "aucun fichier, mail ni page n'a été ouvert pour être lu pendant cette mission (lister des noms n'est pas lire)"),
+     tr("annonces.aucun_fichier_mail_ni_page")),
     (_annonce(r"fermee?|quittee?", r"closed|quit|exited|shut(?: down)?"),
      _demande(r"\bferm|\bquitt", r"windows__|programmes__", r"\bclos|\bquit|\bexit|\bshut"), _ferme, ""),
     (_annonce(r"enregistree?|sauvegardee?", r"saved|stored"),
      _demande(r"enregistr|sauvegard|\bcree|\becri|\bfais|\bmets",
               anglais=r"\bsav|\bstor|\bcreat|\bwrit|\bmake|\bput\b"),
-     _fichier, "aucun fichier n'a été vu écrit pendant cette mission"),
+     _fichier, tr("annonces.aucun_fichier_n_a_ete")),
     (_annonce(r"creee?", r"created|generated|produced", etat=False), TOUJOURS,
      lambda e: e["artefact"] or _fichier(e) or _outil(r"create|creer|write|forger")(e),
-     "rien n'a été créé pendant cette mission"),
+     tr("annonces.rien_n_a_ete_cree")),
     (_annonce(r"envoyee?|transmise?", r"sent|forwarded|transmitted|e-?mailed|delivered"),
      _demande(r"envoi|envoy|transmet|partag|\bmail", r"send|envoy|localsend",
               r"\bsend|\bsent\b|\bforward|\bshar|\bmail|\be-?mail"),
-     _outil(r"send|envoy|upload|localsend|telegram"), "aucun envoi n'a réussi pendant cette mission"),
+     _outil(r"send|envoy|upload|localsend|telegram"), tr("annonces.aucun_envoi_n_a_reussi")),
     (_annonce(r"deplacee?|rangee?", r"moved|filed away", etat=False), TOUJOURS, _outil(r"move|deplac"),
-     "aucun déplacement n'a été fait pendant cette mission"),
+     tr("annonces.aucun_deplacement_n_a_ete")),
     # 9O : « j'ai mis le fichier a la Corbeille », « il est maintenant dans la Corbeille »
     (_plus(_annonce(r"supprimee?|effacee?|mise? a la corbeille|jetee?",
                     r"deleted|erased|removed|trashed|binned|(?:moved|sent) to the recycle bin", etat=False),
@@ -447,18 +446,18 @@ CLASSES = (
            r"|\b(?:est|sont) (?:maintenant |desormais |bien )*dans la corbeille\b",
            rf"|\b{_SUJET_EN} {_ADV_EN}(?:put|moved|sent) [^.!?]{{0,60}}? (?:in|into|to) the recycle bin\b"
            r"|\b(?:is|are) (?:now |already )*in the recycle bin\b"), TOUJOURS,
-     _outil(r"corbeille|delete|trash|remove"), "rien n'a été supprimé ni mis à la Corbeille pendant cette mission"),
+     _outil(r"corbeille|delete|trash|remove"), tr("annonces.rien_n_a_ete_supprime")),
     (_annonce(r"installee?", r"installed"), _demande(r"install"), _outil(r"install|logiciel"),
-     "aucune installation ni lecture des logiciels installés n'a eu lieu pendant cette mission"),
+     tr("annonces.aucune_installation_ni_lecture_des")),
     # « intacte » : seulement pour une archive, un fichier ou un test (« le reste est intact » = pas touche)
     (Motif(r"\bintacte?s?\b",
            r"\bintact\b|\bundamaged\b|\buncorrupted\b"), _demande(r"archive|\bzip\b|\b7z\b|verifi|\btest|integr|intact|fichier",
                                          anglais=r"\bverif|\bcheck|\bfile"),
-     _test_en_dernier, "aucun test ni aucune lecture n'a suivi la dernière modification"),
+     _test_en_dernier, tr("annonces.aucun_test_ni_aucune_lecture")),
     # « sans erreur » : le dernier geste a reussi (un deplacement reussi le prouve)
     (Motif(r"\bsans (?:aucune |la moindre )?erreurs?\b",
            r"\bwithout (?:any |a single )?errors?\b|\berror[- ]free\b"), lambda e: bool(e["gestes"]),
-     lambda e: next((g["ok"] for g in reversed(e["gestes"])), False), "le dernier geste n'a pas réussi"),
+     lambda e: next((g["ok"] for g in reversed(e["gestes"])), False), tr("annonces.le_dernier_geste_n_a")),
     # reparation 8c (29/11/2026) : « j'ai ecrit bonjour » sans aucune frappe (le texte etait deja dans l'onglet
     # rouvert) ; « j'ai ajoute la ligne... le total passe a 105 kg » sans aucun outil. Un texte deja present a l'ecran
     # ne vaut jamais comme geste fait : seule une action qui ecrit ou modifie, reussie pendant la demande, le prouve.
@@ -467,7 +466,7 @@ CLASSES = (
      _demande(r"\becri|\btape|\bsaisi|\bremplis|\bnote ", anglais=r"\bwrit|\btyp|\benter|\bfill|\bnote |\bjot"),
      lambda e: _fichier(e) or e["artefact"] or _outil(r"windows__type|multiedit|clipboard|write|edit_file|creer|"
                                                        r"modifier|remplacer|ecrire")(e),
-     "aucune frappe ni écriture n'a été faite pendant cette demande"),
+     tr("annonces.aucune_frappe_ni_ecriture_n")),
     # « qu'as-tu appris ? » : la reponse raconte des actions d'avant (« j'ai mis a jour mon carnet ») ; non controlee
     # reparation 8d (29/11/2026) : « la ligne est ajoutee » passait sans controle (seule « j'ai ajoute » l'etait), et
     # Stop-Process ou un verrou de document suffisaient. La forme d'etat (« est ajoutee ») et « c'est fait » ne sont
@@ -475,7 +474,7 @@ CLASSES = (
     (_annonce(r"ajoutee?|modifiee?|remplacee?|mise? a jour|completee?|corrigee?|changee?|actualisee?|renommee?",
               r"added|modified|replaced|updated|completed|corrected|fixed|changed|amended|edited|renamed", etat=False),
      lambda e: not _BILAN.search(e["demande"]), _modification,
-     "aucune écriture réussie sur ce fichier pendant cette demande"),
+     tr("annonces.aucune_ecriture_reussie_sur_ce")),
     (Motif(r"\b(?:est|sont) (?:bien |maintenant |desormais )*(?:ajoutee?s?|modifiee?s?|remplacee?s?|"
            r"mise?s? a jour|completee?s?|corrigee?s?|changee?s?|actualisee?s?|renommee?s?)\b|\bc'est fait\b|"
            r"\b(?:a|ont) (?:bien )?ete fait",
@@ -485,7 +484,7 @@ CLASSES = (
      # « la ligne est deja presente, le total est bien mis a jour » decrit l'etat trouve, pas une action faite
      lambda e: not _BILAN.search(e["demande"]) and bool(_DEMANDE_MODIFIE.search(e["demande"]))
      and not _DEJA.search(e.get("phrase", "")), _modification,
-     "aucune écriture réussie sur ce fichier pendant cette demande"),
+     tr("annonces.aucune_ecriture_reussie_sur_ce")),
     # une recherche limitee (dossiers personnels seulement, ou arretee au bout du delai) ne prouve pas « il n'y en a
     # qu'un » ni « aucun autre » (reparation 8c)
     (Motif(r"\b(?:il n'y en a qu'une?|qu'une? seule?|une? seule? (?:fichier|exemplaire|copie|archive)|aucune? "
@@ -537,9 +536,9 @@ def _numero_hermes(e):
 
 
 _HERMES = re.compile(r"\bhermes\b")
-HERMES_LANCE = "aucune mission n'a été confiée à Hermès pendant cette mission (son outil n'a jamais été appelé)"
-HERMES_RENDU = "aucun compte rendu d'Hermès n'a été reçu pendant cette mission"
-HERMES_NUMERO = "ce numéro de mission ne vient d'aucun résultat d'Hermès"
+HERMES_LANCE = tr("annonces.aucune_mission_n_a_ete")
+HERMES_RENDU = tr("annonces.aucun_compte_rendu_d_hermes")
+HERMES_NUMERO = tr("annonces.ce_numero_de_mission_ne")
 _QUAND_HERMES = lambda e: e.get("preuve_hermes", True) and bool(_HERMES.search(e["phrase"]))   # interrupteur 8m
 CLASSES = (
     (_NUMERO, _QUAND_HERMES, _numero_hermes, HERMES_NUMERO),
@@ -579,20 +578,20 @@ NOTES = (
     (re.compile(r"\bhermes\b"), _HERMES_LANCE, HERMES_LANCE),
     (Motif(r"\b(?:e-?mail|mail|courriel)s?\b[^.;]{0,40}\benvoyee?s?\b|\benvoyee?s?\b[^.;]{0,40}\b(?:e-?mail|mail|"
            r"courriel)",
-           r"\b(?:e-?mail|mail|message)s?\b[^.;]{0,40}\bsent\b|\bsent\b[^.;]{0,40}\b(?:e-?mail|mail)"), _outil(r"send|envoy"), "aucun mail n'a été envoyé pendant cette mission"),
+           r"\b(?:e-?mail|mail|message)s?\b[^.;]{0,40}\bsent\b|\bsent\b[^.;]{0,40}\b(?:e-?mail|mail)"), _outil(r"send|envoy"), tr("annonces.aucun_mail_n_a_ete")),
     (Motif(r"\b(?:tache|automatisation|workflow)s?\b[^.;]{0,60}\b(?:creee?s?|planifiee?s?|lancee?s?|publiee?s?)\b",
            r"\b(?:task|automation|workflow)s?\b[^.;]{0,60}\b(?:created|scheduled|launched|started|"
            r"published)\b"),
      _outil(r"planificateur__|n8n__(?:create|execute|test|publish|update)"),
-     "aucune tâche ni automatisation n'a été créée ou lancée pendant cette mission"),
+     tr("annonces.aucune_tache_ni_automatisation_n")),
     # 9d (13/12/2026 : « Lectures sante__ lancees en parallele » coche quatorze fois, aucun outil sante__ appele)
     (Motif(rf"\b[a-z]+__\w*[^.;]{{0,40}}{_FAIT}|{_FAIT}[^.;]{{0,40}}\b[a-z]+__",
            rf"\b[a-z]+__\w*[^.;]{{0,40}}{_FAIT_EN}|{_FAIT_EN}[^.;]{{0,40}}\b[a-z]+__"), _familles_appelees,
-     "aucun outil de la famille citée n'a réussi pendant cette mission (il n'a jamais été appelé)"),
+     tr("annonces.aucun_outil_de_la_famille")),
     (Motif(r"\b(?:creee?s?|enregistree?s?)\b",
            r"\b(?:created|saved)\b"),
      lambda e: e["artefact"] or _fichier(e) or _outil(r"create|creer|write|forger|ameliorer|planifier|edit|modifier")(e),
-     "rien n'a été créé ni enregistré pendant cette mission"),
+     tr("annonces.rien_n_a_ete_cree_2")),
 )
 _NOTE_NEGATIVE = Motif(r"\bnon\b|\bpas\b|\bechec|\bimpossible|\bjamais\b|\baucune?\b",
                        r"\bnot\b|n't\b|\bno\b|\bfail|\bimpossible\b|\bunable\b|\bnever\b|\bnone\b")
@@ -727,7 +726,7 @@ def _constat_negatif(phrase, simple, etat):
             vu = competences._simple(g["resultat"] + " " + g.get("arguments", ""))
             if g["ok"] and cible in g["resultat"].lower() and all(
                     l in vu for l in lieux if l and not set(l.split()) <= vagues):
-                return f"« {nom} » figure bien dans le résultat de {g['nom']} pendant cette mission"
+                return tr("annonces.figure_bien_dans_le_resultat", nom=nom, v1=g['nom'])
     return None
 
 
@@ -735,14 +734,11 @@ def raison(constats):
     """Le texte rendu au modele, une fois, pour qu'il fasse l'action ou corrige sa reponse."""
     phrase, pourquoi, mode = constats[0][2:5]
     if mode == "negation":
-        return (f"tu ecris « {phrase[:160]} » alors que {pourquoi} : relis ce resultat ligne par ligne et corrige ta "
-                "reponse")
+        return (tr("annonces.tu_ecris_alors_que_relis", v1=phrase[:160], pourquoi=pourquoi))
     if mode == "formulaire":   # 8g : le geste attendu est un regard sur chaque page de formulaire
         pages = sorted({p for c in constats if c[4] == "formulaire" for p in re.findall(r"\d+", c[3])})
-        return (f"tu ecris « {phrase[:160]} » alors que {pourquoi}. Regarde d'abord la page (regarder avec le chemin du "
-                f"PDF et page={', '.join(pages) or 1}), puis dis ce qui est vraiment rempli, coche et signe ; une valeur "
-                "ecrite a la main se dit « ecrite a la main, a verifier par l'utilisateur »")
-    return f"tu ecris « {phrase[:160]} » alors que {pourquoi}"
+        return (tr("annonces.tu_ecris_alors_que_regarde", v1=phrase[:160], pourquoi=pourquoi, v2=', '.join(pages) or 1))
+    return tr("annonces.tu_ecris_alors_que", v1=phrase[:160], pourquoi=pourquoi)
 
 
 def genre(contredite):
@@ -761,15 +757,13 @@ def corriger(reponse, constats):
     for debut, fin, phrase, pourquoi, contredite in sorted(constats, reverse=True):
         corps = phrase.rstrip(".!")
         corps = corps[:1].lower() + corps[1:]
-        nouveau = (f"(Agent Local : cette phrase était fausse, {pourquoi}.)" if contredite == "negation" else
-                   f"(Agent Local : je ne peux pas dire ce qui est rempli, coché ou signé : {pourquoi}. Regarde le "
-                   "papier, ou demande-moi de regarder la page.)" if contredite == "formulaire" and debut == premier
-                   else "(Agent Local : non vérifié, voir plus haut.)" if contredite == "formulaire" else
-                   f"{phrase.rstrip()} (non vérifié : {pourquoi}.)" if contredite == "non_verifie" else
-                   "(Agent Local : je ne peux pas l'affirmer : la recherche n'a porté que sur tes dossiers personnels, "
-                   "le reste n'a pas été parcouru.)" if contredite == "limitee" else
-                   f"(Agent Local : je ne peux pas l'affirmer : {pourquoi}.)" if contredite == "refusee" else
-                   f"Ce n'est pas fait : {pourquoi}." if contredite else
-                   f"Je n'ai pas pu vérifier que {corps} ({pourquoi}).")
+        nouveau = (tr("annonces.agent_local_cette_phrase_etait", pourquoi=pourquoi) if contredite == "negation" else
+                   tr("annonces.agent_local_je_ne_peux", pourquoi=pourquoi) if contredite == "formulaire" and debut == premier
+                   else tr("annonces.agent_local_non_verifie_voir") if contredite == "formulaire" else
+                   tr("annonces.non_verifie", v1=phrase.rstrip(), pourquoi=pourquoi) if contredite == "non_verifie" else
+                   tr("annonces.agent_local_je_ne_peux_2") if contredite == "limitee" else
+                   tr("annonces.agent_local_je_ne_peux_3", pourquoi=pourquoi) if contredite == "refusee" else
+                   tr("annonces.ce_n_est_pas_fait", pourquoi=pourquoi) if contredite else
+                   tr("annonces.je_n_ai_pas_pu", corps=corps, pourquoi=pourquoi))
         reponse = reponse[:debut] + reponse[debut:fin].replace(phrase, nouveau, 1) + reponse[fin:]
     return reponse

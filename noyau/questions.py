@@ -13,6 +13,7 @@ from datetime import datetime
 
 import apprentissage
 import memoire
+from langue import t as tr
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS questions (
   id INTEGER PRIMARY KEY, quand TEXT NOT NULL, conversation INTEGER, demande TEXT NOT NULL, question TEXT NOT NULL,
@@ -49,13 +50,13 @@ def valider(arguments):
     choix = [" ".join(str(c).split()) for c in brutes if str(c).strip()] if isinstance(brutes, list) else []
     pourquoi = " ".join(str(arguments.get("pourquoi") or "").split())[:POURQUOI_MAX]
     if not 5 <= len(question) <= QUESTION_MAX:
-        raise ValueError(f"la question doit faire 5 a {QUESTION_MAX} caracteres")
+        raise ValueError(tr("questions.la_question_doit_faire_5", QUESTION_MAX=QUESTION_MAX))
     if not 2 <= len(choix) <= 3:
-        raise ValueError("il faut 2 ou 3 choix, ton conseil en premier")
+        raise ValueError(tr("questions.il_faut_2_ou_3"))
     if any(len(c) > CHOIX_MAX for c in choix):
-        raise ValueError(f"chaque choix fait {CHOIX_MAX} caracteres au plus")
+        raise ValueError(tr("questions.chaque_choix_fait_caracteres_au", CHOIX_MAX=CHOIX_MAX))
     if len({c.casefold() for c in choix}) < len(choix):
-        raise ValueError("deux choix sont identiques")
+        raise ValueError(tr("questions.deux_choix_sont_identiques"))
     return question, choix, pourquoi
 
 
@@ -114,8 +115,7 @@ def apprendre(id_question):
     if any(_meme_question(q, l["d"]) and _meme_reponse(q["reponse"], l["d"]["reponse"])
            for l in _lecons_choix("retiree")):
         return None   # l'utilisateur l'a retire : cela ne revient jamais tout seul (il peut cliquer sur Remettre)
-    texte = (f"Quand une demande comme « {q['demande'][:120]} » laisse un doute (« {q['question'][:120]} »), "
-             f"L'utilisateur choisit : {q['reponse'][:150]}.")
+    texte = (tr("questions.quand_une_demande_comme_laisse", v1=q['demande'][:120], v2=q['question'][:120], v3=q['reponse'][:150]))
     id_s = memoire.retenir(texte, "preferences")   # rappele dans les missions semblables, jamais essentiel
     apprentissage.noter("choix", texte, id_s, "question", categorie="preferences", demande=q["demande"],
                         question=q["question"], reponse=q["reponse"])

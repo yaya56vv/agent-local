@@ -123,7 +123,7 @@ class Telegram:
 
     @staticmethod
     def _morceaux(texte):
-        texte = texte or "(reponse vide)"
+        texte = texte or tr("telegram_pont.reponse_vide")
         return [texte[i:i + LONGUEUR_MAX] for i in range(0, len(texte), LONGUEUR_MAX)]
 
     async def envoyer_texte(self, texte, boutons=None):
@@ -152,8 +152,8 @@ class Telegram:
         if infos.get("toujours"):   # filtre par accords.cible (sas exclu, mail : 8g)   # « Toujours pour ce geste » (29/11/2026)
             boutons.insert(1, {"text": "♾ Toujours", "callback_data": f"tjs:{infos['id']}"})
         if infos.get("mission"):   # 8w : « Autoriser toute la mission » (regle 6, decision du 06/12/2026)
-            boutons.insert(0, {"text": "🗂 Toute la mission", "callback_data": f"mis:{infos['id']}"})
-            texte += ("\n\n🗂 « Toute la mission » : plus aucun accord pour cette mission, sauf : "
+            boutons.insert(0, {"text": tr("telegram_pont.toute_la_mission"), "callback_data": f"mis:{infos['id']}"})
+            texte += (tr("telegram_pont.toute_la_mission_plus_aucun")
                       + " ; ".join(infos["mission"].get("a_part", [])) + ".")
         r = await self.envoyer_texte(texte, boutons=boutons)
         if r and r.get("ok"):
@@ -172,12 +172,12 @@ class Telegram:
         message = self._demandes.pop(id_appel, None)
         if message:
             self._en_file("editMessageReplyMarkup", json={"chat_id": self.proprietaire, "message_id": message})
-            self.notifier("⌛ Mission finie sans ta réponse : cette action n'a pas été faite. Redemande-la si tu le veux.")
+            self.notifier(tr("telegram_pont.mission_finie_sans_ta_reponse"))
 
     async def poser_question(self, infos):
         """La question unique : un bouton par choix (le conseil en premier), ou une reponse ecrite."""
         texte = (f"❓ {infos['question']}" + (f"\n{infos['pourquoi']}" if infos.get("pourquoi") else "")
-                 + "\n\nTouche un choix, ou réponds par écrit.")
+                 + tr("telegram_pont.touche_un_choix_ou_reponds"))
         boutons = [[{"text": c + (" (conseillé)" if i == 0 else ""), "callback_data": f"q:{infos['id']}:{i}"}]
                    for i, c in enumerate(infos["choix"])]
         r = await self.envoyer_texte(texte, boutons=boutons)
@@ -189,7 +189,7 @@ class Telegram:
         message, _ = self._questions.pop(id_question, (None, None))
         if message and self._client:
             await self._api("editMessageReplyMarkup", json={"chat_id": self.proprietaire, "message_id": message})
-            await self.envoyer_texte(f"⏱ Sans réponse, je prends : {reponse}" if source == "delai"
+            await self.envoyer_texte(tr("telegram_pont.sans_reponse_je_prends", reponse=reponse) if source == "delai"
                                      else f"✓ Réponse : {reponse}")
 
     # --- reception ---------------------------------------------------------

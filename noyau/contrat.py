@@ -16,6 +16,7 @@ import planificateur
 from motifs import Motif
 from apprentissage import _mots
 from competences import _simple
+from langue import t as tr
 
 # Les verbes qui font PRODUIRE un fichier (texte sans accents). « lis », « ouvre », « montre » n'en font pas.
 # (motifs.py : a cote de chaque motif francais, sa table anglaise, essayee seulement quand la langue n'est pas le francais)
@@ -77,23 +78,23 @@ _DEPLACER = Motif(r"\b(range|ranger|deplace|deplacer|classe|classer|trie|trier)\
 _ELEMENTS = Motif(r"\b(e-?mails?|mails?|courriels?|fichiers?|dossiers?|documents?|telechargements|photos?|images?)\b",
                   r"\b(e-?mails?|mails?|messages?|files?|folders?|documents?|downloads|photos?|pictures?|images?)\b")
 _NE_PAS = r"(?:do not|dont|don't|never)"
-_INTERDITS = (("envoi", "ne rien envoyer", Motif(
+_INTERDITS = (("envoi", tr("contrat.ne_rien_envoyer"), Motif(
                   r"\bsans (rien )?envoyer|\bn'envoie (rien|pas|aucun)|\bne (?:m'|me |l'|les |lui |nous )*envoie "
                   r"(pas|rien|aucun)|\bpas d'envoi",
                   rf"\bwithout (sending|send)\b|\b{_NE_PAS} (send|e-?mail)\b|\bsend nothing\b|\bno sending\b")),
-              ("deplacement", "ne rien déplacer", Motif(
+              ("deplacement", tr("contrat.ne_rien_deplacer"), Motif(
                   r"\bsans (rien )?(deplacer|ranger|bouger)|\bne (deplace|range|bouge) rien|\bne (les |le |la )?"
                   r"(deplace|range) pas|\bne touche a rien",
                   rf"\bwithout (moving|tidying|sorting)\b|\b{_NE_PAS} (move|tidy|sort)\b|\bmove nothing\b|"
                   rf"\b{_NE_PAS} touch anything\b")),
-              ("lancement", "ne rien lancer", Motif(
+              ("lancement", tr("contrat.ne_rien_lancer"), Motif(
                   r"\bne lance (rien|aucun)|\bsans (rien )?lancer|\bn'ouvre rien|\bsans rien ouvrir",
                   rf"\b{_NE_PAS} (launch|start|run|open) anything\b|\bwithout (launching|starting|running|opening)"
                   rf" anything\b|\b(launch|start|run|open) nothing\b")),
               # 8k (30/11/2026) : « ferme-le sans enregistrer » ne fait attendre aucun fichier ;
               # l'interdit n'est pas refuse (8d : seul « sans RIEN enregistrer » donne la lecture seule), un fichier
               # ecrit malgre lui est signale a la fin (fichier hors contrat)
-              ("enregistrement", "ne rien enregistrer", Motif(
+              ("enregistrement", tr("contrat.ne_rien_enregistrer"), Motif(
                   r"\bsans (rien |l'|le |la |les )?(enregistrer|sauvegarder|garder)|\bne (l'|le |la |les )?"
                   r"(enregistre|sauvegarde|garde)s? (rien|pas)|\bn'enregistre (rien|pas)|\bjuste l'ouvrir",
                   rf"\bwithout saving\b|\b{_NE_PAS} save\b|\bsave nothing\b|\bjust open it\b")))
@@ -102,8 +103,8 @@ _NIE = Motif(r"\b(sans|pas|ni|aucun|aucune|jamais)\b(?:[\s'-]+[\w-]+){0,2}[\s'-]
 _ENVOIS = re.compile(r"__send_email$|^n8n__execute_workflow$")
 _DEPLACEMENTS = re.compile(r"__move_emails$|^fichiers__move_file$")
 _LANCE = re.compile(r"(?i)(?<![\w-])(start-process|saps|start|invoke-item|ii)(?![\w-])")
-_TYPE_LIBELLE = {"docx": "un document Word", "xlsx": "un tableau Excel", "pdf": "un PDF", "txt": "un fichier texte",
-                 "zip": "une archive"}
+_TYPE_LIBELLE = {"docx": tr("contrat.un_document_word"), "xlsx": tr("contrat.un_tableau_excel"), "pdf": tr("contrat.un_pdf"), "txt": tr("contrat.un_fichier_texte"),
+                 "zip": tr("contrat.une_archive")}
 
 
 # 8v (decision du 04/12/2026, Q2) : la demande veut elle-meme un fichier vide, un modele vierge ou un fichier a
@@ -122,10 +123,8 @@ _SOURCE = Motif(r"(?i)\b(?:compress|zipp|archiv|convert|transform|export|copi)\w
                 r"(?i)\b(?:compress|zip|archiv|convert|transform|export|cop)\w*\b[^.;!?\n]{0,40}?"
                 r"\b(?:folder|file|document|table|workbook|directory)\s+(?:[«\"]\s*)?([A-Za-z]:\\.+?)"
                 r"(?=\s*[»\"]|\s+(?:in|into|to|as|under|and|for|then)\s|[,;!?]|\.(?:\s|$)|$)")
-IMPOSSIBLE = ("Si un livrable est impossible (source introuvable, outil refuse), ne cree jamais de fichier vide ou de "
-              "remplacement : dis l'echec a l'utilisateur. Un fichier vide compte comme rate.")
-IMPOSSIBLE_VIDE_VOULU = ("Si un livrable est impossible (source introuvable, outil refuse), ne cree jamais de fichier de "
-                         "remplacement : dis l'echec a l'utilisateur.")
+IMPOSSIBLE = (tr("contrat.si_un_livrable_est_impossible"))
+IMPOSSIBLE_VIDE_VOULU = (tr("contrat.si_un_livrable_est_impossible_2"))
 
 
 def vide_voulu(c):
@@ -176,19 +175,19 @@ def fichier_vide(chemin):
             if taille <= 4096:
                 with open(chemin, "rb") as f:
                     if not f.read().decode("utf-8", errors="ignore").strip(" \t\r\n﻿\xa0"):
-                        return "aucun texte"
+                        return tr("contrat.aucun_texte")
             return None
         if ext == ".7z":
-            return "archive sans aucun fichier" if taille <= 32 else None
+            return tr("contrat.archive_sans_aucun_fichier") if taille <= 32 else None
         if ext == ".pdf":
             try:
                 from pypdf import PdfReader
             except ImportError:
                 return None
             try:
-                return None if len(PdfReader(chemin).pages) else "PDF sans aucune page"
+                return None if len(PdfReader(chemin).pages) else tr("contrat.pdf_sans_aucune_page")
             except Exception:
-                return "ce n'est pas un vrai PDF"
+                return tr("contrat.ce_n_est_pas_un")
         if ext not in (".zip", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp"):
             return None
         if not zipfile.is_zipfile(chemin):
@@ -196,20 +195,20 @@ def fichier_vide(chemin):
         with zipfile.ZipFile(chemin) as z:
             noms = z.namelist()
             if ext == ".zip":
-                return None if any(not n.endswith("/") for n in noms) else "archive sans aucun fichier"
+                return None if any(not n.endswith("/") for n in noms) else tr("contrat.archive_sans_aucun_fichier")
             if ext == ".pptx":
                 return None if any(re.fullmatch(r"ppt/slides/slide\d+\.xml", n) for n in noms) \
-                    else "présentation sans aucune diapositive"
+                    else tr("contrat.presentation_sans_aucune_diapositive")
             if ext == ".xlsx":
                 feuilles = [n for n in noms if n.startswith("xl/worksheets/") and n.endswith(".xml")]
                 return None if any(re.search(rb"<v>|<is>", z.read(n)) for n in feuilles) \
-                    else "tableau sans aucune case remplie"
+                    else tr("contrat.tableau_sans_aucune_case_remplie")
             xml = z.read("word/document.xml" if ext == ".docx" else "content.xml").decode("utf-8", errors="ignore")
             if ext == ".ods":
-                return None if "<text:p" in xml else "tableau sans aucune case remplie"
+                return None if "<text:p" in xml else tr("contrat.tableau_sans_aucune_case_remplie")
             if ext == ".odt":
                 xml = xml.split("<office:text", 1)[-1]
-            return None if re.sub(r"<[^>]+>", "", xml).strip() else "document sans aucun texte"
+            return None if re.sub(r"<[^>]+>", "", xml).strip() else tr("contrat.document_sans_aucun_texte")
     except (OSError, KeyError, zipfile.BadZipFile):
         return None
 
@@ -280,7 +279,7 @@ def etablir(demande, rapide=False, lecture_seule=False, production=False):
         if motif.search(s):
             c["interdits"].append({"genre": genre, "libelle": libelle})
     if lecture_seule:
-        c["interdits"].append({"genre": "ecriture", "libelle": "n'écrire aucun fichier (lecture seule)"})
+        c["interdits"].append({"genre": "ecriture", "libelle": tr("contrat.n_ecrire_aucun_fichier_lecture")})
     if rapide:
         return c
     interdit = {i["genre"] for i in c["interdits"]}
@@ -305,7 +304,7 @@ def etablir(demande, rapide=False, lecture_seule=False, production=False):
             pos = a_lire.find(nom)
             source = next((ch for ch, d, f in absentes if d <= pos < f and not _couvre(nom, ch)), None)
             c["livrables"].append({"genre": "fichier", "cible": os.path.normcase(os.path.basename(nom)),
-                                   "libelle": f"le fichier « {os.path.basename(nom)} » écrit", "source": source})
+                                   "libelle": tr("contrat.le_fichier_ecrit", v1=os.path.basename(nom)), "source": source})
         types_noms = {os.path.splitext(n)[1].lstrip(".").lower() for n in noms}
         for ext, motif in _TYPES:   # la demande gagne : un type nie (« sans PDF ») n'est jamais attendu (8k)
             # Les extensions des noms ont déjà été classées ci-dessus. « Excel » ou « Word »
@@ -320,11 +319,11 @@ def etablir(demande, rapide=False, lecture_seule=False, production=False):
     if phrase_mail(a_lire) and "envoi" not in interdit:
         adresses = _ADRESSE.findall(a_lire)
         c["livrables"].append({"genre": "mail", "cible": [a.lower() for a in adresses],
-                               "libelle": "un mail parti" + (f" vers {', '.join(adresses)}" if adresses else "")})
+                               "libelle": tr("contrat.un_mail_parti") + (f" vers {', '.join(adresses)}" if adresses else "")})
     if phrase_tache(a_lire):
-        c["livrables"].append({"genre": "tache", "cible": None, "libelle": "une tâche planifiée créée"})
+        c["livrables"].append({"genre": "tache", "cible": None, "libelle": tr("contrat.une_tache_planifiee_creee")})
     if _DEPLACER.search(s) and _ELEMENTS.search(s) and "deplacement" not in interdit:
-        c["livrables"].append({"genre": "deplacement", "cible": None, "libelle": "les éléments déplacés"})
+        c["livrables"].append({"genre": "deplacement", "cible": None, "libelle": tr("contrat.les_elements_deplaces")})
     return c
 
 
@@ -384,24 +383,23 @@ def prevoit(c, genre):
 def texte(c):
     """Le contrat pour le modele (message de contexte de la fin : le debut du fil, et la reserve du moteur, ne
     changent pas). La premiere ligne garde la forme d'avant (« LA DEMANDE A LAQUELLE TU REPONDS MAINTENANT »)."""
-    lignes = [f"LA DEMANDE A LAQUELLE TU REPONDS MAINTENANT : « {c['objectif'][:500]} »"]
+    lignes = [tr("contrat.la_demande_a_laquelle_tu", v1=c['objectif'][:500])]
     if c["livrables"]:
         absentes = set(c.get("sources_absentes", []))
-        lignes.append("CONTRAT DE LA MISSION, FIXE PAR AGENT LOCAL (verifie par le programme a la fin) : doit exister "
+        lignes.append(tr("contrat.contrat_de_la_mission_fixe")
                       + " ; ".join(l["libelle"] + (" (seulement si sa source existe)" if l.get("source") in absentes
                                                    and l.get("source") else "") for l in c["livrables"]) + ".")
         # 8v (decision du 04/12/2026, Q1) : jamais de fichier vide ou de remplacement pour remplir le contrat
         if absentes:
-            lignes.append("SOURCE INTROUVABLE AU DEBUT DE LA MISSION : " + " ; ".join(f"« {s} »" for s in absentes)
-                          + ". Si tu ne la trouves pas ailleurs, ne cree AUCUN fichier a la place : dis a l'utilisateur que "
-                            "c'est impossible et pourquoi.")
+            lignes.append(tr("contrat.source_introuvable_au_debut_de") + " ; ".join(f"« {s} »" for s in absentes)
+                          + tr("contrat.si_tu_ne_la_trouves"))
         if any(l["genre"] == "fichier" for l in c["livrables"]):
             lignes.append(IMPOSSIBLE_VIDE_VOULU if vide_voulu(c) else IMPOSSIBLE)
     if c["interdits"]:
-        lignes.append("INTERDIT PAR L'UTILISATEUR PENDANT CETTE MISSION (verifie par le programme) : "
+        lignes.append(tr("contrat.interdit_par_l_utilisateur_pendant")
                       + " ; ".join(i["libelle"] for i in c["interdits"]) + ".")
     if c["precisions"]:
-        lignes.append("PRECISIONS DE L'UTILISATEUR (elles s'ajoutent a la demande) : "
+        lignes.append(tr("contrat.precisions_de_l_utilisateur_elles")
                       + " ; ".join(f"« {p[:200]} »" for p in c["precisions"]))
     return "\n".join(lignes)
 
@@ -420,13 +418,13 @@ def interdit(c, cle, arguments, mode=""):
     genres = {i["genre"] for i in c["interdits"]}
     commande = str((arguments or {}).get("commande") or (arguments or {}).get("command") or "")
     if "envoi" in genres and _ENVOIS.search(cle):
-        return "L'utilisateur a demandé de ne rien envoyer pendant cette mission"
+        return tr("contrat.l_utilisateur_a_demande_de")
     if "deplacement" in genres and (_DEPLACEMENTS.search(cle) or (cle == "windows__FileSystem" and mode == "move")):
-        return "L'utilisateur a demandé de ne rien déplacer pendant cette mission"
+        return tr("contrat.l_utilisateur_a_demande_de_2")
     if "lancement" in genres and ((cle == "windows__App" and mode in ("", "launch"))
                                   or ((cle.startswith("terminal__") or cle == "windows__PowerShell")
                                       and _LANCE.search(commande))):
-        return "L'utilisateur a demandé de ne rien lancer pendant cette mission"
+        return tr("contrat.l_utilisateur_a_demande_de_3")
     return None
 
 
@@ -496,8 +494,7 @@ def verifier(c, gestes, fichiers_ecrits, debut, de_la_mission=()):
             # 8v : un fichier attendu vide ou factice ne remplit pas le contrat (sauf fichier vide voulu par l'utilisateur)
             vides = [] if vide_ok else [(f, r) for f in trouves if (r := fichier_vide(f))]
             if trouves and len(vides) == len(trouves):
-                manques.extend(Manque(f"un vrai contenu dans « {os.path.basename(f)} » ({r} : un fichier vide ne "
-                                      "remplace pas le travail demandé)", vide=True) for f, r in vides)
+                manques.extend(Manque(tr("contrat.un_vrai_contenu_dans_un", v1=os.path.basename(f), r=r), vide=True) for f, r in vides)
             elif not trouves and l.get("source") in impossible and l.get("source"):
                 pass   # 8v (Q3) : source introuvable du debut a la fin, rien ecrit : l'echec dit est la bonne reponse
             elif not trouves:
@@ -507,27 +504,26 @@ def verifier(c, gestes, fichiers_ecrits, debut, de_la_mission=()):
                 if present and os.path.getmtime(present) >= debut - 2:
                     pass   # 8w : ecrit depuis le debut de la mission (commande PowerShell, chemin relatif) : fait
                 elif present:
-                    doutes.append(f"{l['libelle'].replace(' écrit', '')} existe ({present}), mais je ne l'ai pas vu "
-                                  "écrit pendant cette mission")
+                    doutes.append(tr("contrat.existe_mais_je_ne_l", v1=l['libelle'].replace(' écrit', ''), present=present))
                 else:
-                    manques.append(f"{l['libelle']} (aucun fichier de ce genre n'a été écrit)")
+                    manques.append(tr("contrat.aucun_fichier_de_ce_genre", v1=l['libelle']))
         elif l["genre"] == "mail":
             partis = [a for n, ok, a in gestes if ok and n.endswith("__send_email")]
             vers = " ".join(str(a.get(k, "")) for a in partis for k in ("recipients", "to", "cc")).lower()
             if not partis:
-                manques.append("un mail parti (aucun envoi n'a réussi)")
+                manques.append(tr("contrat.un_mail_parti_aucun_envoi"))
             elif l["cible"] and not all(a in vers for a in l["cible"]):
-                manques.append(f"{l['libelle']} (le mail est parti vers une autre adresse)")
+                manques.append(tr("contrat.le_mail_est_parti_vers", v1=l['libelle']))
         elif l["genre"] == "tache":
             titres = {str(a.get("titre", "")).strip().lower() for n, ok, a in gestes
                       if ok and n == "planificateur__planifier_tache"}
             dans_la_liste = titres and {t["titre"].strip().lower() for t in planificateur.lister()} & titres
             if not dans_la_liste and not any(ok and n == "planificateur__lancer_tache" for n, ok, _ in gestes):
-                manques.append("une tâche planifiée créée (aucune n'est dans la liste du planificateur)")
+                manques.append(tr("contrat.une_tache_planifiee_creee_aucune"))
         elif l["genre"] == "deplacement":
             if not any(ok and (_DEPLACEMENTS.search(n) or (n == "windows__FileSystem" and a.get("mode") == "move"))
                        for n, ok, a in gestes):
-                manques.append("les éléments déplacés (aucun déplacement n'a réussi)")
+                manques.append(tr("contrat.les_elements_deplaces_aucun_deplacement"))
     lieux = destinations(c)
     hors = [f for f in ecrits if f not in couverts
             and not any(os.path.normcase(f).startswith(d + "\\") for d in lieux)]

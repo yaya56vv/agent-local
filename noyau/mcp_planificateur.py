@@ -38,9 +38,8 @@ def lister_taches() -> str:
 @serveur.tool(description=tr("outil.planificateur.lancer_tache"))
 def lancer_tache(id_tache: int) -> str:
     titre = planificateur.lancer_maintenant(id_tache)
-    return (f"Tache {id_tache} '{titre}' lancee : elle part des que cette mission est finie (30 s au plus), et sa "
-            "reponse arrivera a l'utilisateur sur Telegram." if titre
-            else etiquettes.tete(etiquettes.ERREUR) + f"aucune tache active numero {id_tache}.")
+    return (tr("mcp_planificateur.tache_lancee_elle_part_des", id_tache=id_tache, titre=titre) if titre
+            else etiquettes.tete(etiquettes.ERREUR) + tr("mcp_planificateur.aucune_tache_active_numero", id_tache=id_tache))
 
 
 @serveur.tool(description=tr("outil.planificateur.supprimer_tache"))

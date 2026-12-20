@@ -20,6 +20,7 @@ import etats
 import filet
 import memoire
 from mcp_cloud import _contient_sensible   # memes refus que pour le cloud
+from langue import t as tr
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS exemples (
@@ -126,7 +127,7 @@ def trace(messages, zones):
     if depart:
         precision = _propre(messages[depart]["content"], zones, 120)
         if precision:
-            demande = f"{demande} (precision de l'utilisateur : {precision})"[:DEMANDE_MAX + 130]
+            demande = tr("exemples.precision_de_l_utilisateur_2", demande=demande, precision=precision)[:DEMANDE_MAX + 130]
     resultats = {m.get("tool_call_id"): m.get("content") or "" for m in messages if m["role"] == "tool"}
     etapes, appels, pieges, outils = [], [], [], []
     for m in messages[depart:]:
@@ -264,10 +265,10 @@ def rattacher_correction(id_nouveau, demande_precedente, id_precedent=None):
     precedent = _lire(id_precedent) if id_precedent else None
     if not precedent or precedent["etat"] != "en_place" or precedent["id"] == nouveau["id"]:
         apres = {**_version(nouveau),
-                 "demande": f"{demande_precedente[:DEMANDE_MAX]} (precision de l'utilisateur : {precision})"[:DEMANDE_MAX + 130]}
+                 "demande": tr("exemples.precision_de_l_utilisateur_3", v1=demande_precedente[:DEMANDE_MAX], precision=precision)[:DEMANDE_MAX + 130]}
         _ecrire_version(nouveau["id"], apres)
         return nouveau["id"]
-    apres = {**_version(nouveau), "demande": f"{precedent['demande']} (precision de l'utilisateur : {precision})"[:DEMANDE_MAX + 130],
+    apres = {**_version(nouveau), "demande": tr("exemples.precision_de_l_utilisateur", v1=precedent['demande'], precision=precision)[:DEMANDE_MAX + 130],
              "reussites": precedent["reussites"], "meilleure_duree": nouveau["duree"]}
     _ecrire_version(precedent["id"], apres)
     _effacer(nouveau["id"])
@@ -317,19 +318,17 @@ def annonce(e, moteur):
     texte = f"environ {ecrire_duree(mediane)}"
     if len(durees) >= 3 and max(durees) >= 2 * min(durees) and ecrire_duree(min(durees)) != ecrire_duree(max(durees)):
         texte = f"entre {ecrire_duree(min(durees))} et {ecrire_duree(max(durees))}"
-    return f"⏱ mission longue, {texte}" if mediane >= MISSION_LONGUE else f"⏱ {texte}"
+    return tr("exemples.mission_longue", texte=texte) if mediane >= MISSION_LONGUE else f"⏱ {texte}"
 
 
 def texte_pour_le_modele(e):
     """Le bloc du message systeme."""
     etapes, appels, pieges = json.loads(e["etapes"]), json.loads(e["appels"]), json.loads(e["pieges"])
-    texte = (f"EXEMPLE D'UNE MISSION SEMBLABLE QUI A REUSSI ({e['reussites']} fois, en {e['meilleure_duree']:.0f} s au "
-             f"mieux) : demande « {e['demande']} »\n"
-             + (("Plan suivi : " + " ; ".join(f"{i}. {x}" for i, x in enumerate(etapes, 1)) + "\n") if etapes else "")
+    texte = (tr("exemples.exemple_d_une_mission_semblable", v1=e['reussites'], v2=e['meilleure_duree'], v3=e['demande'])
+             + ((tr("exemples.plan_suivi") + " ; ".join(f"{i}. {x}" for i, x in enumerate(etapes, 1)) + "\n") if etapes else "")
              + "Outils, dans l'ordre : " + " ; ".join(appels) + "\n"
-             + (("Pieges evites : " + " ; ".join(pieges) + "\n") if pieges else "")
-             + "Inspire-toi de ce chemin qui a marche pour aller droit au but, sans le recopier aveuglement : "
-               "la demande d'aujourd'hui peut differer.")
+             + ((tr("exemples.pieges_evites") + " ; ".join(pieges) + "\n") if pieges else "")
+             + tr("exemples.inspire_toi_de_ce_chemin"))
     return texte
 
 

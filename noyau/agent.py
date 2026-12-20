@@ -6214,7 +6214,7 @@ class Agent:
             # 29/11/2026 (plan des dossiers faux) : 24 listes dans un tour, sans le nom du dossier, et un dossier vide :
             # le modele attribuait a un dossier le contenu du suivant. Chaque liste dit maintenant de quel dossier.
             resultat = f"Contenu du dossier {arguments.get('path')} :\n" + (
-                "(dossier vide)" if resultat == "(resultat vide)" else resultat)
+                "(dossier vide)" if resultat == etiquettes.RESULTAT_VIDE else resultat)
         reussi = not etats.rate(resultat) and not sans_resultat   # une lecture sans resultat ne prouve rien
         if modifie and etats.etat(resultat) != "echoue":   # 8t (Q4) : reussi ou peut-etre fait (a confirmer)
             self._a_modifie = True

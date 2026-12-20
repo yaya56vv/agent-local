@@ -27,6 +27,7 @@ import etats
 import memoire
 import propositions
 from llm import discuter
+from langue import t as tr
 
 ECART_TACHE = 20              # minutes : pas de reve si une tache planifiee arrive avant
 DUREE_MAX = 20 * 60           # secondes ; au-dela, arret propre, la suite au reve suivant
@@ -43,44 +44,15 @@ CREATE TABLE IF NOT EXISTS reve_notes (conversation_id INTEGER PRIMARY KEY, nb_m
 CREATE TABLE IF NOT EXISTS reve_etat (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);"""
 
 CONSIGNE_NOTES = (
-    "Tu es Agent Local. Tu relis une conversation passee entre l'utilisateur et toi pour ta memoire a long terme. "
-    "Note en phrases tres courtes, en francais : ce que l'utilisateur a demande ; ce qu'il a corrige ou precise sur ce qu'il "
-    "veut ; ce qui a rate ; les faits durables sur lui ou ses decisions. Pas de chiffres ni de resultats propres a "
-    "cette fois-ci. N'appelle aucun outil. Reponds UNIQUEMENT par un objet JSON : "
-    '{"demandes": [], "corrections": [], "echecs": [], "faits": []} (listes vides s\'il n\'y a rien).')
+    tr("reve.tu_es_agent_local_tu"))
 CONSIGNE_DOUBLON = (
-    "Tu es Agent Local et tu ranges ta memoire. Dis si les elements ci-dessous disent VRAIMENT la meme chose. "
-    "Si oui, ecris UNE seule phrase qui garde TOUTES leurs informations, sans rien inventer. En cas de doute, non. "
-    'N\'appelle aucun outil. Reponds UNIQUEMENT en JSON : {"meme": true, "texte": "..."} ou {"meme": false}.')
+    tr("reve.tu_es_agent_local_et"))
 CONSIGNE_FICHES = (
-    "Tu es Agent Local et tu ranges tes fiches de savoir-faire. Ces deux fiches servent-elles VRAIMENT au meme usage ? "
-    "En cas de doute, non. Si oui, choisis la plus complete et ecris une description commune (a quoi elle sert et "
-    'quand). N\'appelle aucun outil. Reponds UNIQUEMENT en JSON : {"meme": true, "garde": "nom-exact", '
-    '"description": "..."} ou {"meme": false}.')
+    tr("reve.tu_es_agent_local_et_2"))
 CONSIGNE_PAIRE = (
-    "Tu es Agent Local et tu verifies ta memoire. Voici deux elements de ton savoir sur le meme sujet, le plus ancien "
-    "d'abord, avec leur date. Se CONTREDISENT-ils (ils ne peuvent pas etre vrais tous les deux) ? Si le second est un "
-    "fait plus recent qui rend le premier perime (nouvelle version, nouveau chiffre, situation qui a change), reponds "
-    "remplace. S'ils peuvent etre vrais ensemble, ou en cas de doute, rien. A PART, dis aussi si l'un des deux n'est "
-    "utile ou vrai que TANT QUE l'autre reste vrai (si l'autre change, il devient sans objet) : par exemple « criteres "
-    "pour choisir un appartement » repose sur « L'utilisateur cherche un appartement », et l'abonnement a un club repose sur « L'utilisateur "
-    "frequente ce club ». socle = le numero (1 ou 2) de celui qui sert de base, ou 0 s'ils ne dependent pas l'un de "
-    "l'autre. N'appelle aucun outil. Reponds UNIQUEMENT en JSON : {\"verdict\": \"rien\", \"socle\": 0}, ou avec "
-    "\"contradiction\" ou \"remplace\" et \"explication\": \"une phrase courte\".")
+    tr("reve.tu_es_agent_local_et_3"))
 CONSIGNE_SYNTHESE = (
-    "Tu es Agent Local. Pendant un temps calme, tu relis tes notes sur plusieurs conversations avec l'utilisateur, ton carnet "
-    "et tes fiches. Propose SEULEMENT :\n"
-    "- des remplacements : un souvenir du carnet (non essentiel) CONTREDIT par une conversation plus recente ; donne "
-    "son numero, la phrase juste, et les conversations qui le prouvent ;\n"
-    "- des lecons qui REVIENNENT dans au moins DEUX conversations differentes (une habitude, une demande repetee, une "
-    "erreur qui se reproduit), de sorte fait, piege (fiche existante, ecrit comme une regle courte) ou methode.\n"
-    "Le plus souvent il n'y a rien : c'est une bonne reponse. Ne propose rien de ce qui est deja dans le carnet ou "
-    "les fiches, ni rien de semblable a ce que l'utilisateur a retire. {quota} propositions au plus.\n"
-    "N'appelle aucun outil. Reponds UNIQUEMENT en JSON :\n"
-    '{{"remplacements": [{{"souvenir": 12, "texte": "...", "preuves": [31]}}], "lecons": [{{"sorte": "fait", '
-    '"categorie": "preferences", "texte": "...", "preuves": [12, 31]}}, {{"sorte": "piege", "fiche": "nom", '
-    '"texte": "...", "preuves": [3, 8]}}, {{"sorte": "methode", "nom": "...", "description": "...", "quand": "...", '
-    '"etapes": ["...", "..."], "pieges": [], "preuves": [5, 9]}}]}}')
+    tr("reve.tu_es_agent_local_pendant"))
 
 
 # ---------- etat ----------
@@ -234,9 +206,9 @@ async def rever(url, signaler):
         if sorte == "souvenirs":
             r = await _demander(url, CONSIGNE_DOUBLON, "\n".join(f"- {s['texte']}" for s in donnees))
         elif sorte == "pieges":
-            r = await _demander(url, CONSIGNE_DOUBLON, f"Pieges de la fiche {donnees[0]} :\n" + "\n".join(donnees[1]))
+            r = await _demander(url, CONSIGNE_DOUBLON, tr("reve.pieges_de_la_fiche", v1=donnees[0]) + "\n".join(donnees[1]))
         elif sorte == "exemples":
-            r = await _demander(url, CONSIGNE_DOUBLON, "Demandes de missions passees qui ont reussi :\n"
+            r = await _demander(url, CONSIGNE_DOUBLON, tr("reve.demandes_de_missions_passees_qui")
                                 + "\n".join(f"- {e['demande']}" for e in donnees))
         else:
             r = await _demander(url, CONSIGNE_FICHES, "\n\n".join(
@@ -307,14 +279,14 @@ async def _synthese(url, quota, ecrit):
     souvenirs = memoire.lister()
     with apprentissage._cnx() as c:
         retirees = [l["texte"] for l in c.execute("SELECT texte FROM lecons WHERE etat='retiree' AND sorte != 'lien'")]
-    texte = ("NOTES SUR LES CONVERSATIONS (numero, date) :\n"
+    texte = (tr("reve.notes_sur_les_conversations_numero")
              + "\n".join(f"[conversation {n['conversation_id']}, {n['derniere'][:10]}] {n['notes']}" for n in notes)
-             + "\n\nCARNET MODIFIABLE (numero, mise a jour) :\n"
+             + tr("reve.carnet_modifiable_numero_mise_a")
              + "\n".join(f"[{s['id']}, {s['maj'][:10]}] {s['texte']}" for s in souvenirs if not s["essentiel"])
-             + "\n\nCARNET ESSENTIEL (a ne jamais modifier) :\n"
+             + tr("reve.carnet_essentiel_a_ne_jamais")
              + "\n".join(f"- {s['texte']}" for s in souvenirs if s["essentiel"])
              + "\n\nFICHES : " + "; ".join(f"{f['nom']} ({f['description'][:120]})" for f in competences.lister())
-             + "\n\nRETIRE PAR L'UTILISATEUR (ne rien proposer de semblable) :\n" + ("\n".join(f"- {t}" for t in retirees) or "rien"))
+             + tr("reve.retire_par_l_utilisateur_ne") + ("\n".join(f"- {t}" for t in retirees) or "rien"))
     r = await _demander(url, CONSIGNE_SYNTHESE.format(quota=quota), texte)
     faits = 0
     for p in (r.get("remplacements") or [])[:quota]:
@@ -323,7 +295,7 @@ async def _synthese(url, quota, ecrit):
             souvenir = next((s for s in souvenirs if s["id"] == int(p.get("souvenir", 0))), None)
             # contredit par une conversation PLUS RECENTE que le souvenir
             if not souvenir or not any(dates[i] > souvenir["maj"] for i in preuves):
-                raise ValueError("aucune conversation plus recente ne le prouve")
+                raise ValueError(tr("reve.aucune_conversation_plus_recente_ne"))
             apprentissage.dit_par_utilisateur(str(p.get("texte") or ""), _paroles(preuves))   # jamais une deduction
             ecrit(apprentissage.remplacer_souvenir(souvenir["id"], p.get("texte"), "reve", sorted(preuves)), "remplacement",
                   {"souvenir": souvenir["id"], "preuves": sorted(preuves)})

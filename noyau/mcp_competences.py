@@ -48,7 +48,7 @@ def ameliorer_competence(nom: str, description: str, quand: str, etapes: list[st
         return tr("mcp_competences.aucune_competence_nommee_utilise_creer", nom=nom)
     n, _, precedente = competences.ecrire(nom, description, competences.assembler(quand, etapes, pieges))
     apprentissage.noter("fiche", f"{n} : {description}", n, "mission", precedente=precedente)
-    return f"Competence '{n}' amelioree (version precedente gardee dans la corbeille du classeur)."
+    return tr("mcp_competences.competence_amelioree_version_precedente_gardee", n=n)
 
 
 @serveur.tool(description=tr("outil.competences.supprimer_competence"))

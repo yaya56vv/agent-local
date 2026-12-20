@@ -99,7 +99,7 @@ class PupitreMCP:
                 await self._fin.wait()
         except Exception as e:   # la bibliotheque MCP emballe le depassement du delai dans un groupe d'erreurs
             if not pret.done():
-                pret.set_result((None, [], f"delai depasse ({DELAI_BRANCHEMENT} s)" if delai.expired() else e))
+                pret.set_result((None, [], tr("pupitre_mcp.delai_depasse_s", DELAI_BRANCHEMENT=DELAI_BRANCHEMENT) if delai.expired() else e))
         finally:   # quoi qu'il arrive (annulation comprise), brancher() n'attend jamais un serveur pour toujours
             if not pret.done():
                 pret.set_result((None, [], "arret inattendu"))
@@ -149,12 +149,11 @@ class PupitreMCP:
                 res = await session.call_tool(o["outil"], arguments)
         except (asyncio.CancelledError, TimeoutError) as e:
             avis = types.ClientNotification(types.CancelledNotification(
-                params=types.CancelledNotificationParams(requestId=numero, reason="arret demande par Agent Local")))
+                params=types.CancelledNotificationParams(requestId=numero, reason=tr("pupitre_mcp.arret_demande_par_agent_local"))))
             asyncio.ensure_future(session.send_notification(avis))   # meme si cette tache est annulee
             if isinstance(e, asyncio.CancelledError):
                 raise
-            return etiquettes.tete(etiquettes.ERREUR) + (f"delai depasse ({plafond} s) : l'outil ne repondait plus, il a "
-                                                      "ete arrete. Change d'approche ou decoupe le travail.")
+            return etiquettes.tete(etiquettes.ERREUR) + (tr("pupitre_mcp.delai_depasse_s_l_outil", plafond=plafond))
         finally:
             self.en_cours.pop(jeton, None)
             if self.durees is not None:   # 9M : le chronometre de la mission en cours
@@ -165,7 +164,7 @@ class PupitreMCP:
         # un texte vide reste vide (29/11/2026 : un dossier vide revenait « [text] », pris pour le contenu d'un autre)
         morceaux = [c.text if c.type == "text" else f"[{c.type}]" for c in res.content]
         return (etiquettes.tete(etiquettes.ERREUR) if res.isError else "") + ("\n".join(morceaux).strip()
-                                                                           or "(resultat vide)")
+                                                                           or etiquettes.RESULTAT_VIDE)
 
     async def debrancher(self):
         """Chaque tache referme son serveur elle-meme, toutes en meme temps (navigateur de l'agent compris)."""

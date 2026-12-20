@@ -103,7 +103,7 @@ def temperatures() -> str:
         unite = "tr/min" if type_ == "Fan" else "°C"
         v = _verdict(appareil, nom, valeur, seuils_disque) if type_ == "Temperature" else ""
         if not v and "memory junction" in nom.lower() and (maxi or 0) >= 100:   # la pointe compte aussi (L'utilisateur, 28/11/2026)
-            v = f" -> A SURVEILLER (pointe a {maxi:g} °C depuis le demarrage)"
+            v = tr("mcp_sante.a_surveiller_pointe_a_c", maxi=maxi)
         lignes.append(f"- {appareil} | {nom} : {valeur:g} {unite} (min {mini:g}, max {maxi:g}){v}"
                       if None not in (valeur, mini, maxi) else f"- {appareil} | {nom} : illisible")
         if v:

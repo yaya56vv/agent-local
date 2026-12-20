@@ -23,12 +23,13 @@ import etiquettes
 from apprentissage import _mots
 from competences import _simple
 from llm import discuter
+from langue import t as tr
 
 # 8k : chaque resultat est decoupe en morceaux d'environ MORCEAU caracteres ; tous passent tant que le total tient dans
 # PREUVES_MAX, sinon les morceaux qui partagent le plus de mots avec la reponse d'abord (a egalite, les plus recents)
 MORCEAU, PREUVES_MAX = 1000, 24000
 APPUI = 0.8   # part des mots importants de la phrase presents dans un meme resultat lu : la phrase s'appuie sur lui
-NOTE = "(à vérifier : je n'ai pas pu confirmer ce point.)"   # libelle de l'utilisateur, ecrit par le programme
+NOTE = tr("juge.a_verifier_je_n_ai")   # libelle de l'utilisateur, ecrit par le programme
 REFLEXION = 400   # jetons de reflexion au plus : il compare, il ne refait pas la mission
 CITATION_MIN = 8
 # Rejeu du 30/11/2026 sur 20 reponses reelles : « sans preuve » donnait 5 fausses alertes sur 14 bonnes reponses (le
@@ -114,8 +115,8 @@ def appui(phrase, entiers):
 
 def _demande(contrat_texte, lot, reponse, deja):
     blocs = "\n\n".join(f"[PREUVE {n}] {t}" for n, _, t in lot)
-    return (f"CONTRAT :\n{contrat_texte}\n\nPREUVES :\n{blocs or '(aucune)'}\n\nREPONSE DE L'AGENT :\n{reponse}"
-            + ("\n\nDEJA SIGNALE (ne pas repeter) :\n" + "\n".join(f"- {d}" for d in deja) if deja else ""))
+    return (tr("juge.contrat_preuves_reponse_de_l", contrat_texte=contrat_texte, v1=blocs or '(aucune)', reponse=reponse)
+            + (tr("juge.deja_signale_ne_pas_repeter") + "\n".join(f"- {d}" for d in deja) if deja else ""))
 
 
 def _phrase_de(reponse, phrase):
@@ -189,16 +190,15 @@ def liste(constats):
     lignes = []
     for genre, phrase, n, outil, extrait in constats:
         if genre == "contredite":
-            lignes.append(f"- CONTREDIT PAR UNE PREUVE : « {phrase[:300]} » ; le resultat de {outil} dit : « {extrait} »")
+            lignes.append(tr("juge.contredit_par_une_preuve_le", v1=phrase[:300], outil=outil, extrait=extrait))
         else:
-            lignes.append("- LA REPONSE NE REPOND PAS A LA DEMANDE DE L'UTILISATEUR (voir le contrat) : reponds a la demande")
-    return ("\n\nRELECTEUR INDEPENDANT (il n'a vu que tes resultats d'outils) : corrige ces points, ou dis "
-            "clairement a l'utilisateur ce qui n'est pas fait :\n" + "\n".join(lignes)) if lignes else ""
+            lignes.append(tr("juge.la_reponse_ne_repond_pas"))
+    return (tr("juge.relecteur_independant_il_n_a") + "\n".join(lignes)) if lignes else ""
 
 
 def faits(constats):
     """Les croyances fausses corrigees, pour la fin du fil : vraies jusqu'a la fin de la mission."""
-    return [f"« {extrait} » (resultat de {outil}) : la phrase « {phrase[:150]} » etait fausse"
+    return [tr("juge.resultat_de_la_phrase_etait", extrait=extrait, outil=outil, v1=phrase[:150])
             for genre, phrase, _, outil, extrait in constats if genre == "contredite"]
 
 

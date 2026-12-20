@@ -44,7 +44,7 @@ def utiliser_outil(nom: str, arguments: dict = {}) -> str:
 def lister_outils_forges() -> str:
     outils = forge.lister()
     if not outils:
-        return "Aucun outil forge pour l'instant."
+        return tr("mcp_forge.aucun_outil_forge_pour_l")
     return "\n".join(f"- {o['nom']} (v{o['version']}{', ecrit un fichier' if o['ecrit'] else ''}) : {o['description']}\n"
                      f"  parametres : {json.dumps(o['parametres']['properties'], ensure_ascii=False)}" for o in outils)
 

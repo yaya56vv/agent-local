@@ -159,14 +159,7 @@ def demander_au_cloud(question: str, contexte: str = "") -> str:
 # documents crees et les extraits des sources ; le cloud dit ce que les extraits ne soutiennent pas. Une fois par
 # mission. Memes refus et meme masquage que le conseiller ; filtre personnel du plan par le cloud.
 VERIF_CONSIGNE = (
-    "Tu relis la reponse d'un assistant local avant qu'elle soit rendue. Tu ne cherches rien sur Internet et tu ne "
-    "connais pas forcement les nouveautes recentes : juge SEULEMENT d'apres les EXTRAITS fournis, qui sont ce que "
-    "l'assistant a vraiment lu. Repere : (1) les conclusions et les chiffres que les extraits ne soutiennent pas, ou "
-    "qu'ils contredisent ; (2) les erreurs de raisonnement (calcul faux, regle mal appliquee, conclusion qui ne suit "
-    "pas des faits). Ne releve pas une simple absence de source pour un fait banal, ni le style. Reponds UNIQUEMENT par "
-    "un objet JSON : {\"points\": [{\"phrase\": phrase exacte de la reponse ou du document, \"probleme\": en une "
-    "phrase, \"extrait\": numero de l'extrait qui le montre ou null}]} ; {\"points\": []} si tout est soutenu. Les "
-    "reperes entre crochets ([CHEMIN_1], [MASQUE]...) remplacent des donnees masquees : reprends-les tels quels.")
+    tr("mcp_cloud.tu_relis_la_reponse_d"))
 
 
 def message_de_verification(demande, reponse, documents, extraits, zones):
@@ -179,7 +172,7 @@ def message_de_verification(demande, reponse, documents, extraits, zones):
     valeurs = memoire.valeurs_identite()
     for texte in (demande, reponse, *documents):
         if (raison := memoire.prive(texte, valeurs)) or _contient_sensible(texte) or filet.zone_citee(texte, zones):
-            return None, raison or "donnee personnelle ou sensible"
+            return None, raison or tr("mcp_cloud.donnee_personnelle_ou_sensible")
     tete = "\n\n".join([f"DEMANDE : {demande}", f"REPONSE DE L'ASSISTANT :\n{reponse}"]
                        + [f"DOCUMENT CREE {i} :\n{d}" for i, d in enumerate(documents, 1)])
     tete = memoire.masquer_identite(tete, valeurs)[:TAILLE_MAX // 2]
@@ -194,7 +187,7 @@ def message_de_verification(demande, reponse, documents, extraits, zones):
         reste -= len(bloc) + 2
     if not blocs:
         return None, "aucun extrait de source a montrer"
-    return tete + "\n\nEXTRAITS DES SOURCES LUES :\n\n" + "\n\n".join(blocs), None
+    return tete + tr("mcp_cloud.extraits_des_sources_lues") + "\n\n".join(blocs), None
 
 
 def verifier_reponse(demande, reponse, documents, extraits, zones, delai):
@@ -207,7 +200,7 @@ def verifier_reponse(demande, reponse, documents, extraits, zones, delai):
     cle, modele = _lire_reglages()
     message, infos["raison"] = message_de_verification(demande, reponse, documents, extraits, zones)
     if not cle or not message:
-        infos["raison"] = infos["raison"] or "sans cle"
+        infos["raison"] = infos["raison"] or tr("mcp_cloud.sans_cle")
         return None, infos
     message, reperes = _masquer(message)
     corps = {"model": modele, "messages": [{"role": "system", "content": VERIF_CONSIGNE},
