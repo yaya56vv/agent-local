@@ -4145,7 +4145,7 @@ class Agent:
     def _formulaire_regarde(self):
         """8g : la mission a lu un formulaire scanne (marque de lire_pdf) et en a regarde une page de PDF."""
         fil = self.historique[self._debut_du_fil() or 0:]
-        lu = any(m["role"] == "tool" and "[FORMULAIRE SCANNE" in str(m.get("content") or "") for m in fil)
+        lu = any(m["role"] == "tool" and f"[{etiquettes.FORMULAIRE_SCANNE}," in str(m.get("content") or "") for m in fil)
         return lu and any(a["function"]["name"] == "regarder" and ".pdf" in (a["function"]["arguments"] or "").lower()
                           for m in fil for a in m.get("tool_calls") or [])
 

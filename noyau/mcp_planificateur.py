@@ -35,10 +35,8 @@ def lister_taches() -> str:
                      for t in taches)
 
 
-@serveur.tool()
+@serveur.tool(description=tr("outil.planificateur.lancer_tache"))
 def lancer_tache(id_tache: int) -> str:
-    """Lance tout de suite une tache programmee (numero donne par lister_taches), comme a son heure : elle part des que
-    ta mission en cours est finie, et sa reponse arrive sur Telegram. Ensuite, elle reprend son rythme."""
     titre = planificateur.lancer_maintenant(id_tache)
     return (f"Tache {id_tache} '{titre}' lancee : elle part des que cette mission est finie (30 s au plus), et sa "
             "reponse arrivera a l'utilisateur sur Telegram." if titre

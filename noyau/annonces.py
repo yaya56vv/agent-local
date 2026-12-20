@@ -299,7 +299,7 @@ def _chemin(a):
     return os.path.normcase(os.path.abspath(str(a.get("chemin") or "").strip().strip('"'))) if a.get("chemin") else ""
 
 
-_FORMULAIRE_PAGE = re.compile(r"\[formulaire scanne, page=(\d+)")
+_FORMULAIRE_PAGE = re.compile(r"\[" + competences._simple(etiquettes.FORMULAIRE_SCANNE) + r", page=(\d+)")
 
 
 def _formulaires(e):

@@ -43,6 +43,16 @@ WORD_MODIFIE = "Document Word modifie"
 EXCEL_CREE = "Tableau Excel cree"
 EXCEL_MODIFIE = "Tableau Excel modifie"
 
+# une page de PDF lue par reconnaissance de texte (mcp_pdf.lire_pdf) : « [FORMULAIRE SCANNE, page=2, OCR] ... »,
+# relue par annonces (formulaire a regarder), juge (l'OCR ne prouve rien) et agent (REPERE_MAIN)
+FORMULAIRE_SCANNE = "FORMULAIRE SCANNE"
+PAGE_SCANNEE = "PAGE SCANNEE"
+
+
+def marque_ocr(etiquette, page):
+    return f"[{etiquette}, page={page}, OCR] "
+
+
 # genres des alertes d'une mission (cle « alertes » de mission__bilan), relus par le rapport du soir (seance 6f)
 ALERTE_BOUCLE = "boucle arretee"
 ALERTE_RELECTURE_ECARTEE = "relecture ecartee"

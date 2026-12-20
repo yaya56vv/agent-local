@@ -19,6 +19,7 @@ import difflib
 import json
 import re
 
+import etiquettes
 from apprentissage import _mots
 from competences import _simple
 from llm import discuter
@@ -34,10 +35,11 @@ CITATION_MIN = 8
 # relecteur ne voit pas le carnet) ; il est laisse au controle des donnees (controle.py), qui
 # connait toutes les sources. Une « contradiction » dont un nombre de la phrase est dans une preuve est jetee (82 °C,
 # 19,4 Go : lus tels quels, le relecteur s'etait trompe de preuve).
-# Une page lue par reconnaissance de texte (mcp_pdf.py : « lu(e) par reconnaissance de texte (OCR) ») ne lit ni
+# Une page lue par reconnaissance de texte (mcp_pdf.py : « [PAGE SCANNEE, page=2, OCR] ») ne lit ni
 # l'ecriture a la main, ni les cases cochees, ni la signature : elle ne contredit jamais ce que l'agent a vu sur l'image
 # (essai reel du 30/11/2026 : « rempli et signe », juste, releve trois fois comme contredit par l'OCR).
-_OCR = re.compile(r"lue? par reconnaissance de texte", re.I)
+_OCR = re.compile(r"\[(?:" + re.escape(etiquettes.FORMULAIRE_SCANNE) + "|" + re.escape(etiquettes.PAGE_SCANNEE)
+                  + r"), page=\d+, OCR\]")
 _COUPE = re.compile(r"\[\.\.\. (?:resultat|capture) coupee?|caracteres non montres", re.I)   # une coupe du programme
 _NOMBRE = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?(?![\w])")
 

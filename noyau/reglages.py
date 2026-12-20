@@ -69,7 +69,7 @@ _TOUJOURS = {
 # personnels ; ailleurs, le garde-fou 7 redemande l'accord).
 _ECRIRE_DES_DOCUMENTS = ("bureautique__creer_word", "bureautique__creer_excel", "bureautique__modifier_excel",
                          "bureautique__remplacer_dans_word", "pdf__creer_pdf", "pdf__assembler_pdf", "pdf__extraire_pages",
-                         "pdf__remplir_formulaire")
+                         "pdf__remplir_formulaire", "pdf__convertir_en_pdf")
 # brouillons n8n : le programme redemande l'accord pour un workflow en service ou un test qui agit pour de vrai
 _BROUILLONS_N8N = ("n8n__create_workflow_from_code", "n8n__update_workflow", "n8n__restore_workflow_version",
                    "n8n__test_workflow")
