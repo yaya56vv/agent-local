@@ -36,6 +36,12 @@ Cette version contient aussi le moteur ninfer préparé pour une 1.1.0 qui n'a j
 - Tout en anglais : fenêtre, messages, consigne du modèle, et les lectures du programme (refus, pannes, contrôles) dans les deux langues.
 - « Mes données » efface aussi tout ce que l'agent a appris.
 - Une installation existante garde ses règles et son moteur.
+- Quand vous changez de langue, les fiches d'exemple de la nouvelle langue qui vous manquent sont ajoutées ; les vôtres ne sont pas touchées, et une fiche mise à la corbeille ne revient pas.
+
+**Ce qui a été essayé, et ce qui ne l'a pas été**
+- Essayé en vrai, le 20/12/2026, sur une installation neuve (dossier neuf, environnement Python neuf, ninfer v0.27.0 téléchargé par l'assistant), RTX 3090 : 17 missions en français et en anglais (réponses directes, lettre Word, tableau Excel, recherche avec sources, bilan de santé, refus d'une zone interdite), le banc d'essai (6 sur 6), la file des missions ; vitesse d'écriture médiane de 139 jetons/s pendant les missions.
+- Hermès, Telegram, voix et dictée : chargés sans erreur sans être configurés, et l'agent démarre avec chacun d'eux activé, puis avec les quatre ensemble, en français et en anglais. Hermès absent le dit ; un message vocal reçu sur Telegram sans la dictée installée reçoit « Je n'ai pas réussi à transcrire ce message vocal ».
+- **Pas essayés en vrai pour cette version** : une vraie mission confiée à Hermès (Hermès n'était pas installé), un vrai robot Telegram, la lecture à voix haute, la dictée par Whisper, la messagerie (Gmail, Yahoo), n8n, le navigateur, Windows-MCP, le conseiller cloud, Wikipédia hors ligne, les réparations, le moteur llama.cpp, un compte Windows vierge (l'installation neuve a été faite sur un PC déjà équipé), une autre carte que la RTX 3090.
 
 ## 1.0.3 (décembre 2026)
 

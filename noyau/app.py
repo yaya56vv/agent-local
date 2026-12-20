@@ -169,7 +169,7 @@ class Pont:
         self._file.restaurer()
         self._agent = agent
         import langue
-        competences.installer_exemples(langue.code())   # premier lancement : fiches d'exemple
+        competences.installer_exemples(langue.code())   # fiches d'exemple : premier lancement ou nouvelle langue
         # la fenetre a pu s'ouvrir avant la fin du branchement (Internet coupe : Gmail et Yahoo tardent a echouer) :
         # elle recoit alors le vrai nombre d'outils ici (12/12/2026)
         self._pousser([{"type": "outils_branches", "serveurs": self._serveurs()}])

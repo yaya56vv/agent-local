@@ -36,6 +36,12 @@ This version also contains the ninfer engine prepared for a 1.1.0 that was never
 - Everything in English: window, messages, the model's instructions, and the program's own readings (refusals, failures, checks) in both languages.
 - "My data" also erases everything the agent has learned.
 - An existing installation keeps its rules and its engine.
+- When you change the language, the example skills of the new language that you do not have yet are added; yours are not touched, and a skill you moved to the bin does not come back.
+
+**What was tried, and what was not**
+- Tried for real on 20/12/2026, on a fresh installation (new folder, new Python environment, ninfer v0.27.0 downloaded by the setup assistant), RTX 3090: 17 missions in French and English (direct answers, Word letter, Excel table, search with sources, health check, refusal of a forbidden zone), the test bench (6 out of 6), the mission queue; median writing speed of 139 tokens/s during missions.
+- Hermes, Telegram, voice and dictation: they load without error without being configured, and the agent starts with each of them turned on, then with all four together, in French and in English. A missing Hermes says so; a voice message received on Telegram without dictation installed gets "I failed to transcribe this voice message".
+- **Not tried for real for this version**: a real mission given to Hermes (Hermes was not installed), a real Telegram bot, reading aloud, Whisper dictation, email (Gmail, Yahoo), n8n, the browser, Windows-MCP, the cloud advisor, offline Wikipedia, repairs, the llama.cpp engine, a blank Windows account (the fresh installation was made on a PC that was already set up), a graphics card other than the RTX 3090.
 
 ## 1.0.3 (December 2026)
 

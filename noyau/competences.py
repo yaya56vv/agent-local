@@ -22,16 +22,42 @@ NOM_VALIDE = re.compile(r"^[a-z0-9][a-z0-9-]{1,60}$")
 TITRES_PIEGES = ("## pieges", "## pitfalls")
 
 
+EXEMPLES_SERVIS = CLASSEUR / "_exemples.json"   # les langues dont les fiches d'exemple ont deja ete donnees
+
+
 def installer_exemples(code_langue):
-    """Premier lancement : copie les fiches d'exemple de la langue choisie dans le classeur, s'il est vide."""
-    import shutil
-    if CLASSEUR.exists() and any(CLASSEUR.glob("*/SKILL.md")):
-        return 0
+    """A chaque lancement. Classeur vide (premier lancement) : toutes les fiches d'exemple de la langue choisie.
+    Langue jamais servie (l'utilisateur en a change) : seulement les fiches de cette langue qui lui manquent ; les
+    siennes ne sont jamais touchees, et une fiche mise a la corbeille ne revient pas. Rend le nombre de fiches ajoutees.
+    Un classeur d'avant la 1.2.0 (sans _exemples.json) est compte comme servi dans la langue du moment."""
+    import json
     source = Path(__file__).parent / "competences-exemples" / code_langue
     if not source.exists():
-        source = Path(__file__).parent / "competences-exemples" / "en"
-    shutil.copytree(source, CLASSEUR, dirs_exist_ok=True)
-    return len(list(CLASSEUR.glob("*/SKILL.md")))
+        code_langue, source = "en", Path(__file__).parent / "competences-exemples" / "en"
+    vide = not (CLASSEUR.exists() and any(CLASSEUR.glob("*/SKILL.md")))
+    try:
+        servies = json.loads(EXEMPLES_SERVIS.read_text(encoding="utf-8")).get("langues", [])
+    except (OSError, ValueError, AttributeError):
+        servies = None
+    if not vide and (servies is None or code_langue in servies):
+        if servies is None:
+            _noter_servie([code_langue])
+        return 0
+    jetees = {d.name for d in CORBEILLE.iterdir()} if CORBEILLE.is_dir() else set()
+    ajoutees = 0
+    for fiche in sorted(d for d in source.iterdir() if d.is_dir()):
+        if (CLASSEUR / fiche.name).exists() or any(j == fiche.name or j.startswith(fiche.name + "_") for j in jetees):
+            continue
+        shutil.copytree(fiche, CLASSEUR / fiche.name)
+        ajoutees += 1
+    _noter_servie(([] if vide else servies or []) + [code_langue])
+    return ajoutees
+
+
+def _noter_servie(langues):
+    import json
+    CLASSEUR.mkdir(parents=True, exist_ok=True)
+    EXEMPLES_SERVIS.write_text(json.dumps({"langues": sorted(set(langues))}), encoding="utf-8")
 
 
 _APOSTROPHES = str.maketrans("’‘ʼ", "'''")   # 8t : « n’envoie rien » tape au telephone = « n'envoie rien »
