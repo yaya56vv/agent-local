@@ -15,6 +15,8 @@ import asyncio
 import json
 import os
 import re
+
+from motifs import Motif
 from collections import Counter
 from datetime import datetime, timezone
 import etiquettes
@@ -38,15 +40,16 @@ _DELAI = re.compile(re.escape(etiquettes.tete(etiquettes.ERREUR) + etiquettes.DE
 _ECHECS = (
     (re.compile(r"hermes__"), re.compile("|".join(map(re.escape, (
         etiquettes.ECHEC, etiquettes.INTERNET_COUPE, etiquettes.TEMPS_ECOULE, etiquettes.tete(etiquettes.ATTENTION))))),
-     "Hermès : échec"),
+     tr("etats.hermes_echec")),
     (re.compile(r"logiciels__"), re.compile(re.escape(etiquettes.ECHEC) + "|" + re.escape(etiquettes.MAJ_ECHOUEE)),
-     "winget : échec"),
-    (re.compile(r"planificateur__"), re.compile(re.escape(etiquettes.AUCUNE_TACHE)), "planificateur"),
+     tr("etats.winget_echec")),
+    (re.compile(r"planificateur__"), re.compile(re.escape(etiquettes.AUCUNE_TACHE)), tr("etats.planificateur")),
     (re.compile(r"windows__"), re.compile(r"(Failed|Error|Invalid)\b"), "Windows-MCP"),
-    (re.compile(r"windows__App$"), re.compile(r".+ not found in start menu\.$"), "programme introuvable"),
+    (re.compile(r"windows__App$"), re.compile(r".+ not found in start menu\.$"), tr("etats.programme_introuvable")),
     (re.compile(r"windows__App$"), re.compile(r"No "), tr("etats.windows_mcp_la_fenetre_n")),
-    (re.compile(r"navigateur__"), re.compile(r"(### Error|Error:)"), "navigateur"),
+    (re.compile(r"navigateur__"), re.compile(r"(### Error|Error:)"), tr("etats.navigateur")),
 )
+_FORMULAIRE_REMPLI = Motif(r"Formulaire rempli : (.+?\.pdf) \(", r"Form filled: (.+?\.pdf) \(", re.IGNORECASE)
 _WINGET_COUPE = re.compile(re.escape(etiquettes.WINGET_COUPE))
 
 
@@ -103,11 +106,12 @@ def juger(cle, texte, modifie):
     if cle in ("n8n__execute_workflow", "n8n__test_workflow") and modifie:
         numero, statut = _n8n(debut)
         if statut in ("error", "crashed", "canceled"):
-            return etiquettes.tete(etiquettes.ERREUR, f"n8n : exécution {numero} en « {statut} »") + tr("etats.le_workflow_n_a_pas", t=t)
+            return etiquettes.tete(etiquettes.ERREUR, tr("etats.execution_n8n", numero=numero, statut=statut)) + tr("etats.le_workflow_n_a_pas", t=t)
         # 8x (veille du 06/12 : quatre tests « error » notes reussis) : un test rend sa fin dans sa reponse ; seul son
         # echec change d'etat, la fin inconnue (a confirmer) ne vaut que pour un lancement
         if cle == "n8n__execute_workflow" and (not numero or statut not in ("success",)):
-            return a_confirmer(tr("etats.l_execution_n8n_est_sa", v1=numero or 'sans numéro', v2=statut or 'inconnue'), t)
+            numero, statut = numero or tr("etats.sans_numero"), statut or tr("etats.inconnue")
+            return a_confirmer(tr("etats.l_execution_n8n_est_sa", v1=numero, v2=statut), t)
     for outil, motif, nom in _ECHECS:
         if outil.match(cle) and motif.match(debut):
             return etiquettes.tete(etiquettes.ERREUR, f"{nom}") + tr("etats.ce_geste_n_a_pas_2", t=t)
@@ -479,7 +483,7 @@ async def _relire_excel(pupitre, a, texte):
 
 async def _relire_formulaire(pupitre, a, texte):
     """remplir_formulaire : chaque champ demande a sa valeur dans le PDF ecrit (case a cocher : cochee ou non)."""
-    m = re.search(r"Formulaire rempli : (.+?\.pdf) \(", texte, re.IGNORECASE)
+    m = _FORMULAIRE_REMPLI.search(texte)
     chemin = m.group(1) if m else str(a.get("chemin_sortie") or "")
     lu = str(await pupitre.appeler("pdf__infos_pdf", {"chemin": chemin}))
     if cause(lu):

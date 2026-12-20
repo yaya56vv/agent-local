@@ -145,7 +145,7 @@ def _vises(e):
             def cible(n):
                 for nom in sorted(connus, key=len, reverse=True):
                     if n == nom or (nom and n.endswith(" " + nom) and
-                            re.search(r"\b(?:de|du|dans|fichier|classeur|document|sur|le|la|au|a)\s+$", n[:-len(nom)])):
+                            _AVANT_UN_NOM.search(n[:-len(nom)])):
                         return nom
                 return n
             return {cible(n) for n in noms}
@@ -194,7 +194,7 @@ def _modifie(e):
 # alors qu'aucun resultat de la demande ne les contient, c'est un resultat imagine (reparation 8d)
 RESULTAT_D_OUTIL = re.compile(r"\b((?:tableau(?: excel)?|document word) (?:modifie|cree))\W{0,4}[:(]|"
                               r"\b(successfully wrote to)\b")
-LIMITEE = re.compile(r"n'a pas ete parcouru|recherche arretee apres")
+LIMITEE = Motif(r"n'a pas ete parcouru|recherche arretee apres", r"was not searched|search stopped after")
 
 
 def _recherche_complete(e):
@@ -274,6 +274,9 @@ def _compte_de_mails(e):
     return True
 
 
+# le mot qui precede un nom de fichier cite dans la reponse (« dans Courses.xlsx »)
+_AVANT_UN_NOM = Motif(r"\b(?:de|du|dans|fichier|classeur|document|sur|le|la|au|a)\s+$",
+                      r"\b(?:of|in|into|from|file|workbook|spreadsheet|document|on|the|to|at)\s+$")
 _VIDE = re.compile(r"aucun resultat|no results?|no matches found|^\s*$|\(resultat vide\)")
 
 

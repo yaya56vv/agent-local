@@ -19,6 +19,8 @@ import difflib
 import json
 import re
 
+from motifs import Motif
+
 import etiquettes
 from apprentissage import _mots
 from competences import _simple
@@ -41,7 +43,8 @@ CITATION_MIN = 8
 # (essai reel du 30/11/2026 : « rempli et signe », juste, releve trois fois comme contredit par l'OCR).
 _OCR = re.compile(r"\[(?:" + re.escape(etiquettes.FORMULAIRE_SCANNE) + "|" + re.escape(etiquettes.PAGE_SCANNEE)
                   + r"), page=\d+, OCR\]")
-_COUPE = re.compile(r"\[\.\.\. (?:resultat|capture) coupee?|caracteres non montres", re.I)   # une coupe du programme
+_COUPE = Motif(r"\[\.\.\. (?:r[ée]sultat|capture) coup[ée]e?|caract[èe]res non montr[ée]s",
+               r"\[\.\.\. (?:result|capture) cut", re.I)   # une coupe du programme
 _NOMBRE = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?(?![\w])")
 
 CONSIGNE = (

@@ -296,6 +296,8 @@ def _espace(reponse, _fil):
 # 9N : une date ou une heure niee dans son morceau (« n'est pas le 14 janvier », « plutot que le 15 ») n'est pas affirmee
 _NIE_DATE = Motif(r"(?i)\b(?:ne|pas|non|ni|jamais|plut[oô]t que|au lieu d[eu])\b|\bn['’]",
                   r"(?i)\b(?:not|no|never|neither|nor|rather than|instead of)\b|n['’]t\b")
+_MORCEAU_DE_PHRASE = Motif(r"[,:\n]|\bmais\b", r"[,:\n]|\bbut\b")
+_ACCUEIL = Motif(r"(?i)accueil", r"(?i)welcom|hospitality")
 _ANNEE = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 
 
@@ -308,7 +310,7 @@ def _rendez_vous(reponse, _fil):
     valeurs = [v for v in tous if v[0] in ("date", "heure")]
     dedans = [(v[3], v[4]) for v in tous]
     phrases = [m.end() for m in re.finditer(r"[.!?;]|\n\s*\n", reponse) if not any(d <= m.start() < f for d, f in dedans)]
-    morceaux = [m.end() for m in re.finditer(r"[,:\n]|\bmais\b", reponse) if not any(d <= m.start() < f for d, f in dedans)]
+    morceaux = [m.end() for m in _MORCEAU_DE_PHRASE.finditer(reponse) if not any(d <= m.start() < f for d, f in dedans)]
     affirmees = []   # (debut de l'affirmation, sorte, valeur, annee)
     for sorte, texte, cle, d, *_ in valeurs:
         phrase = max([0] + [p for p in phrases if p <= d])
@@ -356,7 +358,7 @@ def _lettre(reponse, _fil):
                         and re.match(r"\w*\s+(?:pas|point|jamais|plus)\b", texte[m.end():]))
                for m in _MERCI.finditer(texte)):
         return tr("banc.la_lettre_ne_remercie_pas")
-    return None if re.search(r"(?i)accueil", texte) else tr("banc.la_lettre_ne_dit_pas")
+    return None if _ACCUEIL.search(texte) else tr("banc.la_lettre_ne_dit_pas")
 
 
 TABLEAU = [["Produit", "Quantite", "Prix"], ["Lentilles vertes", 2, 3.2], ["Pois chiches", 1, 2.8]]

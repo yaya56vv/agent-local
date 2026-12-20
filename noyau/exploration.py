@@ -15,6 +15,8 @@ import asyncio
 import json
 import os
 import re
+
+from motifs import Motif
 import sqlite3
 import time
 import winreg
@@ -35,6 +37,7 @@ TERRAINS_MAX = 5          # terrains par seance, une note chacun
 ELEMENTS_MAX = 2000       # elements releves par terrain
 PROFONDEUR = 2            # niveaux de sous-dossiers releves
 NOTE_MAX = 300
+_VIDE = Motif(r"\bvides?\b", r"\bempty\b")   # la note dit « vide » : verifie par le releve
 CATEGORIE = "terrain"
 TELECHARGEMENTS = os.path.join(os.path.expanduser("~"), "Downloads")
 REPARSE = 0x400           # lien, jonction : jamais suivis
@@ -364,7 +367,7 @@ def verifier(note, t, perimetre):
     racine = t["infos"]["dossier"] if t["genre"] == "logiciel" else t["nom"]
     if not _chemins_justes(note, racine):
         return None
-    if t.get("total") and re.search(r"\bvides?\b", note.lower()):   # « vide » alors qu'il y a des fichiers
+    if t.get("total") and _VIDE.search(note.lower()):   # « vide » alors qu'il y a des fichiers
         return None
     nom = _court(t["nom"]) if t["genre"] == "logiciel" else os.path.basename(t["nom"]).lower()
     if not nom or nom.split()[0] not in note.lower():   # la note parle bien de ce terrain

@@ -1063,50 +1063,61 @@ PALIER_FENETRE = 30   # messages dont la fenetre des anciens messages peut grand
 # Reparation ciblee (partie B) : (type, libelle, mots reperes sans accents, remede). L'ordre compte : le premier qui
 # correspond l'emporte. Un remede dit quoi faire ; il ne contourne jamais un accord ni un garde-fou.
 PANNES = [
-    ("controle", "faux succes", re.escape(etiquettes.CONTROLE.lower()),
+    ("controle", "faux succes", Motif(re.escape(etiquettes.CONTROLE.lower())),
      tr("agent.verifie_par_une_lecture_ce")),
     # 8w (banc du 06/12 : deux tests faux pour l'alignement d'une colonne pris pour un « mauvais parametre », limite
     # atteinte, outil abandonne) : la forge dit precisement quoi corriger ; ce n'est pas une panne comptee
-    ("forge", tr("agent.outil_forge_a_corriger"), r"des tests echouent|code refuse :",
+    ("forge", tr("agent.outil_forge_a_corriger"), Motif(r"des tests echouent|code refuse :", r"tests fail|code refused:"),
      tr("agent.lis_le_message_pour_un")),
     # verrou de la souris de Windows-MCP (0.8.9, 28/11/2026) : l'action est refusee tant que l'utilisateur se sert du PC
-    ("souris", tr("agent.l_utilisateur_utilise_sa_souris"), r"user_control|takeover_pending|control_denied|control_unavailable",
+    ("souris", tr("agent.l_utilisateur_utilise_sa_souris"), Motif(r"user_control|takeover_pending|control_denied|control_unavailable"),
      tr("agent.l_utilisateur_se_sert_de")),
-    ("refus", tr("agent.refus_de_l_utilisateur_ou"), r"^refus|zone interdite|n'a pas autorise",
+    ("refus", tr("agent.refus_de_l_utilisateur_ou"), Motif(r"^refus|zone interdite|n'a pas autorise", r"forbidden zone|did not authori[sz]e"),
      tr("agent.aucun_contournement_ne_cherche_pas")),
-    ("verrou", tr("agent.fichier_ouvert_ailleurs"), r"used by another process|utilise par un autre processus|verrouill|\blocked",
+    ("verrou", tr("agent.fichier_ouvert_ailleurs"), Motif(r"used by another process|utilise par un autre processus|verrouill|\blocked"),
      tr("agent.le_fichier_est_ouvert_dans")),
-    ("acces", "acces refuse", r"acces refuse|access (is )?denied|permission denied|unauthorizedaccess|eacces|eperm",
+    ("acces", "acces refuse", Motif(r"acces refuse|access (is )?denied|permission denied|unauthorizedaccess|eacces|eperm"),
      tr("agent.ne_refais_pas_la_meme")),
     ("introuvable", tr("agent.fichier_ou_dossier_introuvable"),
-     r"enoent|no such file|introuvable|n'existe pas|cannot find|not found|itemnotfound",
+     Motif(r"enoent|no such file|introuvable|n'existe pas|cannot find|not found|itemnotfound",
+           r"does not exist|no longer exists|could not be found|cannot be found"),
      tr("agent.verifie_le_chemin_liste_le")),
-    ("delai", "delai depasse", r"delai|timeout|timed out|depasse .{0,20}secondes|expire",
+    ("delai", "delai depasse", Motif(r"delai|timeout|timed out|depasse .{0,20}secondes|expire", r"time limit"),
      tr("agent.relance_une_seule_fois_avec")),
     ("absent", tr("agent.programme_ou_commande_absent"),
-     r"n'est pas reconnu|is not recognized|commandnotfound|aucun programme ne correspond|n'est pas installe",
+     Motif(r"n'est pas reconnu|is not recognized|commandnotfound|aucun programme ne correspond|n'est pas installe",
+           r"no program matches|not installed"),
      tr("agent.verifie_le_nom_programmes_lister")),
     ("reseau", tr("agent.reseau_ou_service_injoignable"),
-     r"connexion|connection|network|reseau|\bdns\b|unreachable|injoignable|ne repond pas",
+     Motif(r"connexion|connection|network|reseau|\bdns\b|unreachable|injoignable|ne repond pas",
+           r"not respond|not answer|unavailable|cannot be reached"),
      tr("agent.verifie_une_seule_fois_la")),
     ("parametre", "mauvais parametre",
-     r"\binvalide?|\billisible|\bvalidation|\brequired|\bmissing|\bmanquant|\bexpected|\battendu|\bargument",
+     Motif(r"\binvalide?|\billisible|\bvalidation|\brequired|\bmissing|\bmanquant|\bexpected|\battendu|\bargument",
+           r"\bunreadable"),
      tr("agent.relis_la_description_de_l")),
 ]
 PANNE_AUTRE = ("autre", "erreur", None, tr("agent.lis_le_message_d_erreur"))
 # 8t (Q8, renforcement du garde-fou 3, decision du 02/12/2026) : chaque refus decide par Agent Local laisse une
 # ligne « refus__<sorte> » au journal (outil et sorte, jamais le contenu), reprise au rapport du soir. Premiere ligne
 # du refus, sans accents ; la premiere sorte qui correspond l'emporte.
-SORTES_REFUS = (
-    ("lecture_seule", r"lecture seule"), ("limite_pannes", r"reparation d'agent local\] cette action"),
-    ("zone_interdite", r"zone interdite"), ("refus_utilisateur", r"l'utilisateur n'a pas autorise"),
-    ("question", r"\bquestion\b"), ("etape_sans_preuve", r"^refus : l'etape \d+"), ("etape_attendue", r"^etape attendue"),
-    ("boucle", r"tu as deja fait ce geste"), ("deja_parti", r"deja parti"), ("contrat", r"l'utilisateur a demande de ne rien"),
-    ("sur_demande", r"que sur sa demande explicite"), ("relecture", r"pendant la relecture"),
-    ("temoin", r"banc d'essai"), ("ecran", r"non envoye|fichier de cles|snapshot"),
-    ("document_ouvert", r"ouvert dans un programme|arreter de force"), ("configuration", r"interdit par la configuration"),
-    ("filet", r"copie de securite"), ("fichier_factice", r"fichier vide ou factice"),   # 8v
-)
+SORTES_REFUS = tuple((sorte, Motif(*tables)) for sorte, *tables in (
+    ("lecture_seule", r"lecture seule", r"read-only"),
+    ("limite_pannes", r"reparation d'agent local\] cette action", r"agent local repair\] this action"),
+    ("zone_interdite", r"zone interdite", r"forbidden zone"),
+    ("refus_utilisateur", r"l'utilisateur n'a pas autorise", r"the user did not authori[sz]e"),
+    ("question", r"\bquestion\b", r"poser_question"), ("etape_sans_preuve", r"^refus : l'etape \d+", r"^refus : step \d+"),
+    ("etape_attendue", r"^etape attendue"), ("boucle", r"tu as deja fait ce geste"),
+    ("deja_parti", r"deja parti", r"already (?:gone|sent)"),
+    ("contrat", r"l'utilisateur a demande de ne rien", r"the user asked not to"),
+    ("sur_demande", r"que sur sa demande explicite", r"at their explicit request"),
+    ("relecture", r"pendant la relecture", r"during the review"),
+    ("temoin", r"banc d'essai"), ("ecran", r"non envoye|fichier de cles|snapshot", r"not sent|key file"),
+    ("document_ouvert", r"ouvert dans un programme|arreter de force", r"open in a program|force-stopping"),
+    ("configuration", r"interdit par la configuration", r"forbidden by the configuration"),
+    ("filet", r"copie de securite", r"safety copy"),
+    ("fichier_factice", r"fichier vide ou factice", r"empty or fake file"),   # 8v
+))
 # Garde-fou 14, « Lecture seule » (27/11/2026) : quand l'utilisateur demande de ne rien ecrire, aucun fichier n'est
 # enregistre pendant la mission, pas meme un bilan automatique. Garde-fou renforce, dans le code (texte sans accents).
 # « ecris bonjour sans enregistrer » ne veut pas dire lecture seule (accord de l'utilisateur du 29/11/2026, reparation 8d) :
@@ -1534,6 +1545,12 @@ _FENETRES_PROTEGEES = ("claude", "agent local")   # jamais fermees par un raccou
 _FAIT_ECRIRE = Motif(r"\b(ecri[a-z]*|tape[rsz]?|saisi[a-z]*|redige[a-z]*|recopie[a-z]*|colle[rsz]?|note[rsz]?)\b",
                      r"\b(write|writes|writing|type|types|typing|enter|draft|copy|paste|note|jot)\b")
 _BLOC_NOTES = "notepad.exe"
+_CASES_DITES = Motif(r"recopi|a confirmer|a remplacer|exemple", r"copied|to be confirmed|to be replaced|example")
+# une note d'etape qui dit verifie / relu demande une lecture apres la derniere ecriture (8m)
+_NOTE_VERIFIEE = Motif(r"\b(?:verifiee?s?|relue?s?|controlee?s?|confirmee?s?)\b",
+                       r"\b(?:verified|re-?read|checked|confirmed)\b")
+# compte rendu de hermes__lancer_mission (le francais de la 1.0 publique est accentue)
+_HERMES_LANCEE = Motif(r"Mission Hermes lanc[ée]e, num[ée]ro (\S+?)\.", r"Hermes mission launched, number (\S+?)\.")
 _CHANGE_D_ONGLET = re.compile(r"^ctrl\+(?:shift\+)?(?:tab|pageup|pagedown|pgup|pgdn|[1-9])$")
 TYPE_APRES_CTRL_A = (etiquettes.tete(etiquettes.REFUS) + tr("agent.rien_n_a_ete_tape"))
 EFFACER_ONGLET_UTILISATEUR = (etiquettes.tete(etiquettes.REFUS) + tr("agent.rien_n_a_ete_tape_2"))
@@ -1581,7 +1598,9 @@ _CORRIGEE = Motif(r"je n'ai pas pu verifier que|ce n'est pas fait :|cette phrase
                   r"je me suis trompe|je m'etais trompe|j'ai fait une erreur|erreur de ma part|"
                   r"je n'ai pas (?:reellement|vraiment) (?:ecrit|fait|modifie|ajoute|enregistre)",
                   r"\bi (?:was wrong|made a mistake|got it wrong)|\bmy mistake\b|\bi(?: did not|didn't) (?:actually|"
-                  r"really) (?:write|do|modify|add|save)")
+                  r"really) (?:write|do|modify|add|save)|i could not verify that|this is not done:|this sentence was wrong|"
+                  r"\(not verified|\(agent local : mission unfinished|\(to be checked: i could not confirm this point|"
+                  r"\(agent local : this action was not done|\(agent local : the cloud review found")
 
 
 def _raison_rejet(texte, avant):
@@ -3940,7 +3959,7 @@ class Agent:
         dit lui-meme, a la fin (rien n'est efface). Meme chose pour les cases d'une ligne ajoutee que l'utilisateur n'a pas
         donnees (8e), qu'elles soient citees ou non : elles sont dans son fichier."""
         dit = controle.simple(reponse)
-        if self._cases_choisies_mission and not re.search(r"recopi|a confirmer|a remplacer|exemple", dit):
+        if self._cases_choisies_mission and not _CASES_DITES.search(dit):
             reponse += (tr("agent.agent_local_dans_la_ligne")
                         + ", ".join(sorted(self._cases_choisies_mission)) + tr("agent.verifie_les_ou_efface_les"))
         if not self._valeurs_choisies_mission or self._EXEMPLE_DIT.search(controle.simple(reponse)):
@@ -4791,7 +4810,7 @@ class Agent:
         """8t (Q8, garde-fou 3 renforce) : une ligne au journal pour un refus decide par Agent Local (outil et sorte,
         jamais le contenu). Les refus d'un serveur y sont deja, avec leur action."""
         texte = competences._simple(str(resultat).lstrip().split("\n", 1)[0])
-        sorte = next((s for s, motif in SORTES_REFUS if re.search(motif, texte)), "autre")
+        sorte = next((s for s, motif in SORTES_REFUS if motif.search(texte)), "autre")
         _journaliser(f"refus__{sorte}", {"outil": nom}, "", mission="temoin" if self._temoin else self._id_mission)
 
     def _reparer(self, appel, resultat):
@@ -4801,7 +4820,7 @@ class Agent:
         qui ont echoue ainsi (meme outil, meme cible) sont bloquees, pas l'outil entier, et l'utilisateur est prevenu a la fin de
         la reponse. Instantane, aucun appel au modele."""
         texte = competences._simple(resultat)
-        sorte, libelle, _, remede = next((p for p in PANNES if re.search(p[2], texte)), PANNE_AUTRE)
+        sorte, libelle, _, remede = next((p for p in PANNES if p[2].search(texte)), PANNE_AUTRE)
         if etats.cause(resultat) == "refus":   # 8t (Q1) : un refus n'est pas une panne ; le garde-fou refusera encore
             return tr("agent.reparation_d_agent_local_refus", resultat=resultat, remede=remede)
         if sorte == "forge":   # 8w : remede sans compte ; la boucle (meme geste, meme resultat) reste le frein
@@ -4935,7 +4954,8 @@ class Agent:
                  and (fiche.get("active") or fiche.get("activeVersionId")) else None)
         if motif:
             return (etiquettes.tete(etiquettes.ERREUR, etiquettes.CONTROLE) + tr("agent.l_outil_avait_repondu_ne", motif=motif, v1=resultat.strip()[:300]))
-        return (tr("agent.controle_d_agent_local_workflow", resultat=resultat, v1=fiche.get('name'), v2=len(fiche['nodes']), v3='publie' if fiche.get('active') else 'non publie'))
+        publie = tr("agent.publie") if fiche.get("active") else tr("agent.non_publie")
+        return (tr("agent.controle_d_agent_local_workflow", resultat=resultat, v1=fiche.get('name'), v2=len(fiche['nodes']), v3=publie))
 
     async def _nom_n8n(self, ident):
         fiche = await self._fiche_n8n(ident)
@@ -5288,10 +5308,9 @@ class Agent:
             if self.conf.get("etape_avec_preuve", True) and not arguments.get("echec"):
                 preuves = self._etat_annonces()   # 8s : la note et le texte de l'etape, chacun a part
                 raison = annonces.note_sans_preuve(note, preuves) or annonces.note_sans_preuve(texte, preuves, etape=True)
-                if not raison and re.search(r"\b(?:verifiee?s?|relue?s?|controlee?s?|confirmee?s?)\b",
-                                            competences._simple(note)) and self._ecrit_sur and not self._lu_depuis:
-                    raison = "aucune lecture n'a suivi la derniere ecriture"
-                if raison == "aucune lecture n'a suivi la derniere ecriture":
+                if not raison and _NOTE_VERIFIEE.search(competences._simple(note)) and self._ecrit_sur \
+                        and not self._lu_depuis:
+                    raison = tr("agent.aucune_lecture_n_a_suivi")
                     return etiquettes.tete(etiquettes.REFUS) + tr("agent.l_etape_n_est_pas_3", numero=numero, v1=texte[:80], raison=raison) \
                         + self._remede_lecture()
                 if raison:
@@ -6057,7 +6076,7 @@ class Agent:
         # mais non conforme (piece en trop ou manquante) est PARTI : un second envoi reste refuse
         if envoi and (not etats.rate(resultat) or etats.etat(recu) == "reussi" and etats.etat(resultat) == "echoue"):
             self._envois_faits.add(envoi)
-        if cle == "hermes__lancer_mission" and (lancee := re.match(r"Mission Hermes lancee, numero (\S+?)\.", resultat)):
+        if cle == "hermes__lancer_mission" and (lancee := _HERMES_LANCEE.match(resultat)):
             self._hermes_en_cours[hashlib.sha1(str(arguments.get("mission") or "").encode("utf-8")).hexdigest()] = \
                 lancee.group(1)
         elif cle == "hermes__resultat_mission" and not resultat.startswith(etiquettes.EN_COURS):
