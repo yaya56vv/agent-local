@@ -43,6 +43,39 @@ WORD_MODIFIE = "Document Word modifie"
 EXCEL_CREE = "Tableau Excel cree"
 EXCEL_MODIFIE = "Tableau Excel modifie"
 
+# genres des alertes d'une mission (cle « alertes » de mission__bilan), relus par le rapport du soir (seance 6f)
+ALERTE_BOUCLE = "boucle arretee"
+ALERTE_RELECTURE_ECARTEE = "relecture ecartee"
+ALERTE_REDITE = "reponse qui redit la mission precedente"
+ALERTE_ETAPE_OUBLIEE = "etape de la fiche oubliee"
+ALERTE_HORS_SUJET = "hors sujet"
+ALERTE_HORS_SUJET_MAINTENU = "hors sujet apres le rappel"
+ALERTE_PLAN = "plan inacheve"
+ALERTE_RELECTEUR = "relecteur"   # « relecteur : 2 point(s) »
+ALERTE_DONNEES = "donnees sans source"
+ALERTE_REGLE_RELUE = "regle relue"
+ALERTE_REGLE = "regle non respectee"
+ALERTE_FAUX_ACTION = "faux succes : action"
+ALERTE_FAUX_FICHIER = "faux succes : fichier"
+ALERTE_FAUX_CARNET = "faux succes : carnet"
+ALERTE_FAUX_PROMESSE = "faux succes : promesse"
+ALERTE_FAUX_REGLE = "faux succes : regle non notee"
+ALERTE_CORRIGE = "faux succes corrige"
+ALERTE_CONTREDIT = "faux succes contredit"
+ALERTE_NEGATION = "constat negatif corrige"
+ALERTE_NON_VERIFIE = "donnee non verifiee"
+ALERTE_PROMESSE = "promesse sans geste"
+ALERTE_PANNE = "panne repetee"
+ALERTE_CONTREDITE = "contredite apres relecture"
+ALERTE_CLOUD = "verification du cloud non suivie"
+ALERTE_INACHEVEE = "mission inachevee"
+ALERTE_A_VERIFIER = "a verifier"
+ALERTE_FICHIER_VIDE = "fichier vide"
+ALERTE_EN_ATTENTE = "en attente de l'accord"
+ALERTE_IMAGE = "valeurs d'image non retrouvees"
+ALERTE_GESTE = "geste à vérifier"   # « geste à vérifier : <cible> »
+ALERTE_SANS_RAPPORT = "geste sans rapport avec la demande"   # « ... : <cible> »
+
 
 def tete(etiquette, detail=None, sep=" : "):
     """Le debut fixe d'un message : « ERREUR : », « ERREUR (code de sortie 1) : », « EN COURS »... (sep=" ")."""

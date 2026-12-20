@@ -21,6 +21,7 @@ from pathlib import Path
 from statistics import median
 
 import etats
+import etiquettes
 import memoire
 import moteurs
 import reglages
@@ -99,40 +100,40 @@ def demande_neutre(demande, outils=()):
 
 
 # ---------- les missions du jour ----------
-_SYMPTOMES = (   # (motif sur le texte sans accents, symptome, piste)
-    ("annonce une action", "faux succès attrapé (action annoncée sans preuve)",
-     "le modèle annonce avant de vérifier : voir la fiche suivie ou le détecteur de faux succès"),
-    ("annonce un fichier", "fichier annoncé qui n'existait pas", None),
-    ("redit celle de la mission", "réponse qui redisait la mission précédente", None),
-    ("annonce une modification de ton carnet", "carnet annoncé sans écriture", None),
-    ("ton plan a des etapes non faites", "plan non terminé (rappel du programme)", None),
-    ("ton plan a des etapes non cochees", "plan non terminé (rappel du programme)", None),   # 8u : texte du rappel
-    ("ne semble pas repondre a la demande", "réponse hors sujet (rappel du programme)",
-     "relire le contrat de la mission ; la fiche lue correspondait-elle ?"),
-    ("relecteur independant", "contradiction relevée par le relecteur", None),
-    ("regle durable de l'utilisateur non respectee", "règle durable non respectée (relecture)", None),
-    ("donnees a verifier", "données sans source (relecture ciblée)", None),
-)
-_NOTES = (   # notes du programme dans la reponse finale
-    ("(agent local : mission inachevee", "mission inachevée"),
-    ("(agent local : a verifier :", "point laissé « à vérifier » par le programme (8u)"),
-    ("un fichier vide ne remplace pas", "fichier attendu vide ou factice (8v)"),
-    ("(agent local : mission arretee", "boucle arrêtée par le programme"),
-    ("(agent local : ce geste n'a pas ete fait", "geste promis jamais fait (8m)"),
-    ("(agent local : la relecture du cloud a releve", "relecture du cloud non suivie (8w)"),
-    ("(a verifier : je n'ai pas pu confirmer ce point", "contradiction maintenue après relecture"),
-    ("je n'ai pas pu verifier que", "faux succès corrigé par le programme"),
-    ("ce n'est pas fait :", "faux succès contredit"),
-    ("cette phrase etait fausse", "constat négatif faux corrigé"),
-    ("(non verifie", "donnée sans source laissée (non vérifié)"),
-    ("ne semble pas repondre a ta demande", "réponse hors sujet"),
-    ("fichier ecrit sans que ta demande le prevoie", "fichier écrit hors contrat"),
-    ("j'ai arrete de reessayer", "panne répétée (réparation ciblée à sa limite)"),
-    ("ta regle", "règle durable non respectée"),
-    ("en attente de ton accord, non fait", "action restée en attente de ton accord"),
-    ("(mission arretee a la demande de l'utilisateur", "mission arrêtée par toi"),
-    ("dans le texte lu automatiquement sur l'image", "valeurs d'une image non retrouvées par la lecture du texte (8l)"),
-)
+# Seance 6f : le symptome vient du genre que le programme a enregistre (alertes de mission__bilan), jamais du texte
+# des notes, qui change avec la langue. Les missions d'avant la 6f n'ont pas ces genres : leurs symptomes manquent.
+_PISTE_FAUX_SUCCES = "le modèle annonce avant de vérifier : voir la fiche suivie ou le détecteur de faux succès"
+_ALERTES = {   # genre : (symptome, piste)
+    etiquettes.ALERTE_FAUX_ACTION: ("faux succès attrapé (action annoncée sans preuve)", _PISTE_FAUX_SUCCES),
+    etiquettes.ALERTE_FAUX_FICHIER: ("fichier annoncé qui n'existait pas", None),
+    etiquettes.ALERTE_FAUX_CARNET: ("carnet annoncé sans écriture", None),
+    etiquettes.ALERTE_FAUX_PROMESSE: ("geste promis sans outil appelé (rappel du programme)", None),
+    etiquettes.ALERTE_FAUX_REGLE: ("règle durable non notée au carnet (rappel du programme)", None),
+    etiquettes.ALERTE_REDITE: ("réponse qui redisait la mission précédente", None),
+    etiquettes.ALERTE_ETAPE_OUBLIEE: ("étape de fiche oubliée (rappel du programme)", None),
+    etiquettes.ALERTE_PLAN: ("plan non terminé (rappel du programme)", None),
+    etiquettes.ALERTE_HORS_SUJET: ("réponse hors sujet (rappel du programme)",
+                              "relire le contrat de la mission ; la fiche lue correspondait-elle ?"),
+    etiquettes.ALERTE_RELECTEUR: ("contradiction relevée par le relecteur", None),
+    etiquettes.ALERTE_REGLE_RELUE: ("règle durable non respectée (relecture)", None),
+    etiquettes.ALERTE_DONNEES: ("données sans source (relecture ciblée)", None),
+    etiquettes.ALERTE_INACHEVEE: ("mission inachevée", None),
+    etiquettes.ALERTE_A_VERIFIER: ("point laissé « à vérifier » par le programme (8u)", None),
+    etiquettes.ALERTE_FICHIER_VIDE: ("fichier attendu vide ou factice (8v)", None),
+    etiquettes.ALERTE_BOUCLE: ("boucle arrêtée par le programme", None),
+    etiquettes.ALERTE_PROMESSE: ("geste promis jamais fait (8m)", None),
+    etiquettes.ALERTE_CLOUD: ("relecture du cloud non suivie (8w)", None),
+    etiquettes.ALERTE_CONTREDITE: ("contradiction maintenue après relecture", None),
+    etiquettes.ALERTE_CORRIGE: ("faux succès corrigé par le programme", None),
+    etiquettes.ALERTE_CONTREDIT: ("faux succès contredit", None),
+    etiquettes.ALERTE_NEGATION: ("constat négatif faux corrigé", None),
+    etiquettes.ALERTE_NON_VERIFIE: ("donnée sans source laissée (non vérifié)", None),
+    etiquettes.ALERTE_HORS_SUJET_MAINTENU: ("réponse hors sujet", None),
+    etiquettes.ALERTE_PANNE: ("panne répétée (réparation ciblée à sa limite)", None),
+    etiquettes.ALERTE_REGLE: ("règle durable non respectée", None),
+    etiquettes.ALERTE_EN_ATTENTE: ("action restée en attente de ton accord", None),
+    etiquettes.ALERTE_IMAGE: ("valeurs d'une image non retrouvées par la lecture du texte (8l)", None),
+}
 
 
 def _extra(ligne):
@@ -166,9 +167,7 @@ def _examiner(mi, journal, chauffes):
         for a in extra.get("tool_calls") or []:
             appels[a["id"]] = a["function"]["name"]
     outils = list(dict.fromkeys(appels.values()))
-    finale = ""
     for m, extra in mi["messages"]:
-        texte = _simple(m["contenu"] or "")
         if m["role"] == "tool":
             nom = appels.get(extra.get("tool_call_id"), "outil")
             if extra.get("accord"):
@@ -181,17 +180,6 @@ def _examiner(mi, journal, chauffes):
             if etiquette:
                 symptomes.append(f"{etiquette} ({nom})")
                 lignes.append(f"`{nom}` → {neutre((m['contenu'] or '').strip(), 110)}")
-        elif m["role"] == "user" and extra.get("interne") in (True, "relecture"):
-            for motif, symptome, piste in _SYMPTOMES:
-                if motif in texte:
-                    symptomes.append(symptome)
-                    if piste:
-                        pistes.append(piste)
-        elif m["role"] == "assistant" and not extra.get("tool_calls") and texte.strip():
-            finale = texte
-    for motif, symptome in _NOTES:
-        if motif in finale:
-            symptomes.append(symptome)
     for nom, n in accords.items():
         if n >= 2:
             symptomes.append(f"accord demandé {n} fois ({nom})")
@@ -207,6 +195,17 @@ def _examiner(mi, journal, chauffes):
                     symptomes.append(f"contrat non tenu : {neutre(manque, 80)}")
                 for g, _, o in a.get("relecteur") or []:
                     symptomes.append(f"relecteur : phrase {g.replace('_', ' ')}" + (f" ({o})" if o else ""))
+                for alerte in a.get("alertes") or []:
+                    genre = etiquettes.ALERTE_RELECTEUR if alerte.startswith(etiquettes.ALERTE_RELECTEUR + " :") else alerte
+                    symptome, piste = _ALERTES.get(genre, (None, None))
+                    if symptome:
+                        symptomes.append(symptome)
+                    if piste:
+                        pistes.append(piste)
+                if a.get("hors_contrat"):
+                    symptomes.append("fichier écrit hors contrat")
+            elif outil == "mission__arretee":
+                symptomes.append("mission arrêtée par toi")
             elif outil == "moteur__relance":
                 symptomes.append("moteur relancé pendant la mission")
     for c in chauffes:

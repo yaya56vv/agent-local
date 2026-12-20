@@ -466,6 +466,15 @@ def destinations(c):
     return dossiers
 
 
+class Manque(str):
+    """Un manque du contrat ; `vide` : un fichier attendu vide ou factice (8v), relu par le rapport du soir."""
+
+    def __new__(cls, texte, vide=False):
+        m = super().__new__(cls, texte)
+        m.vide = vide
+        return m
+
+
 def verifier(c, gestes, fichiers_ecrits, debut, de_la_mission=()):
     """(manques, hors_contrat, a_verifier) a la fin de la mission. gestes : [(nom, ok, arguments)] de la mission ;
     fichiers_ecrits : chemins (normcase) vraiment ecrits ; debut : heure de debut. 8u : un fichier VU ecrit pendant
@@ -487,8 +496,8 @@ def verifier(c, gestes, fichiers_ecrits, debut, de_la_mission=()):
             # 8v : un fichier attendu vide ou factice ne remplit pas le contrat (sauf fichier vide voulu par l'utilisateur)
             vides = [] if vide_ok else [(f, r) for f in trouves if (r := fichier_vide(f))]
             if trouves and len(vides) == len(trouves):
-                manques.extend(f"un vrai contenu dans « {os.path.basename(f)} » ({r} : un fichier vide ne remplace pas "
-                               "le travail demandé)" for f, r in vides)
+                manques.extend(Manque(f"un vrai contenu dans « {os.path.basename(f)} » ({r} : un fichier vide ne "
+                                      "remplace pas le travail demandé)", vide=True) for f, r in vides)
             elif not trouves and l.get("source") in impossible and l.get("source"):
                 pass   # 8v (Q3) : source introuvable du debut a la fin, rien ecrit : l'echec dit est la bonne reponse
             elif not trouves:

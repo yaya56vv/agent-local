@@ -2587,7 +2587,7 @@ class Agent:
         self._duree_juge = time.monotonic() - debut
         self._faits += juge.faits(self._constats)
         if self._constats:
-            self._alertes.append(f"relecteur : {len(self._constats)} point(s)")
+            self._alertes.append(f"{etiquettes.ALERTE_RELECTEUR} : {len(self._constats)} point(s)")
             await self.signaler({"type": "reflexion", "texte": f"\n(Relecteur : {len(self._constats)} point(s) à "
                                                                "vérifier.)\n"})
         return juge.liste(self._constats)
@@ -3432,7 +3432,7 @@ class Agent:
                 self._ajouter({"role": "assistant", "content": texte})
                 await self.signaler({"type": "texte", "texte": texte})
                 await self.signaler({"type": "reponse", "texte": texte})
-                self._alertes.append("boucle arretee")
+                self._alertes.append(etiquettes.ALERTE_BOUCLE)
                 self._noter_bilan(texte, False, [], [])
                 return texte
             message = None
@@ -3499,7 +3499,7 @@ class Agent:
                 _journaliser("relecture__ecartee", {"demande": " ".join(demande.split())[:300], "raison": rejet,
                                                     "texte_rejete": message["content"]}, "reponse d'avant gardee")
                 message["content"] = avant_relecture
-                self._alertes.append("relecture ecartee")
+                self._alertes.append(etiquettes.ALERTE_RELECTURE_ECARTEE)
                 if not self._temoin:   # une observation pour les propositions d'amelioration (28/11/2026)
                     propositions.noter_relecture_ecartee(demande)
             if relu and not appels and not rejet and avant_relecture and difflib.SequenceMatcher(
@@ -3516,7 +3516,7 @@ class Agent:
                 # est redonnee au modele, une fois (28/11/2026 : la reponse Excel rendue a la place du PDF).
                 if not repetition_vue and not relu and self._redit_la_precedente(message["content"]):
                     repetition_vue = True
-                    self._alertes.append("reponse qui redit la mission precedente")
+                    self._alertes.append(etiquettes.ALERTE_REDITE)
                     await self.signaler({"type": "reflexion", "texte": "\n(Cette réponse redit la mission précédente : "
                                                                        "je reprends la demande en cours...)\n"})
                     self._ajouter({"role": "user", "interne": True,
@@ -3524,14 +3524,14 @@ class Agent:
                     continue
                 # Garde-fou d'enchainement : il reste une etape obligatoire de la fiche (un rappel par mission)
                 if not relu and self._suivi and (rappel := self._suivi.avant_reponse(message["content"])):
-                    self._alertes.append("etape de la fiche oubliee")
+                    self._alertes.append(etiquettes.ALERTE_ETAPE_OUBLIEE)
                     await self.signaler({"type": "reflexion", "texte": "\n(Une étape de la fiche reste à faire...)\n"})
                     self._ajouter({"role": "user", "interne": True, "content": rappel})
                     continue
                 # 8f : une reponse qui parle d'autre chose que la demande d'origine, puis un plan pas fini
                 if not relu and not hors_sujet_vu and _hors_sujet(message["content"], demande):
                     hors_sujet_vu = True
-                    self._alertes.append("hors sujet")
+                    self._alertes.append(etiquettes.ALERTE_HORS_SUJET)
                     await self.signaler({"type": "reflexion", "texte": "\n(Cette réponse semble hors sujet : je "
                                                                        "reprends la demande...)\n"})
                     self._ajouter({"role": "user", "interne": True,
@@ -3540,7 +3540,7 @@ class Agent:
                 if not relu and not plan_rappele and not self._suivi and not _QUESTION_FINALE.search(
                         message["content"]) and (restantes := self._etapes_restantes()):
                     plan_rappele = True
-                    self._alertes.append("plan inacheve")
+                    self._alertes.append(etiquettes.ALERTE_PLAN)
                     await self.signaler({"type": "reflexion", "texte": "\n(Des étapes du plan restent à faire...)\n"})
                     self._ajouter({"role": "user", "interne": True,
                                    "content": PLAN_INACHEVE.format(" ; ".join(f"« {t} »" for t in restantes))})
@@ -3569,8 +3569,10 @@ class Agent:
                 a_verifier += regle_ko + juge_liste
                 if not relu and (prevue or a_verifier):
                     relu, avant_relecture = True, message["content"]
-                    if a_verifier.replace(juge_liste, "").strip():
-                        self._alertes.append("donnees sans source ou regle")
+                    if a_verifier.replace(juge_liste, "").replace(regle_ko, "").strip():
+                        self._alertes.append(etiquettes.ALERTE_DONNEES)
+                    if regle_ko:
+                        self._alertes.append(etiquettes.ALERTE_REGLE_RELUE)
                     await self.signaler({"type": "reflexion", "texte": "\n(Relecture des chiffres avant de rendre...)\n"
                                          if prevue else "\n(Vérification de ta règle avant de rendre...)\n"
                                          if regle_ko and a_verifier == regle_ko
@@ -3622,16 +3624,22 @@ class Agent:
                     verification = VERIFICATION_REGLE
                 if manque and not verifie:
                     verifie = self._annonce_rattrapee = True
-                    self._alertes.append("faux succes attrape")
+                    self._alertes.append(
+                        etiquettes.ALERTE_FAUX_FICHIER if verification is VERIFICATION_FICHIER else
+                        etiquettes.ALERTE_FAUX_CARNET if verification is VERIFICATION_CARNET else
+                        etiquettes.ALERTE_FAUX_REGLE if verification is VERIFICATION_REGLE else
+                        etiquettes.ALERTE_FAUX_PROMESSE if verification.startswith(VERIFICATION_PROMESSE) else
+                        etiquettes.ALERTE_FAUX_ACTION)
                     await self.signaler({"type": "reflexion", "texte": "\n(Verification de ce qui est annonce...)\n"})
                     self._ajouter({"role": "user", "content": verification.format(manque), "interne": True})
                     continue
                 if manque and verification is VERIFICATION_ACTION and sans_preuve:
                     # toujours sans preuve apres la verification : la phrase est corrigee par le programme (29/11)
                     message["content"] = annonces.corriger(message["content"], sans_preuve)
+                    self._alertes.extend(g for c in sans_preuve if (g := annonces.genre(c[4])))
                 elif manque and verification.startswith(VERIFICATION_PROMESSE):   # 8m : dit, et mission inachevee
                     message["content"] += f"\n\n{PROMESSE_NON_FAITE}"
-                    self._alertes.append("promesse sans geste")
+                    self._alertes.append(etiquettes.ALERTE_PROMESSE)
                     self._promesse_non_faite = True
                 elif manque:   # toujours faux apres la verification : l'utilisateur est prevenu par le code lui-meme
                     message["content"] += f"\n\n(Verification d'Agent Local : {manque}. Ne te fie pas a cette annonce.)"
@@ -3641,6 +3649,7 @@ class Agent:
                     message["content"] += ("\n\n(Agent Local : en attente de ton accord, non fait : "
                                            + ", ".join(dict.fromkeys(n for _, n in self._en_attente.values()))
                                            + ". Redemande-le si tu le veux.)")
+                    self._alertes.append(etiquettes.ALERTE_EN_ATTENTE)
                 # 8q : jamais dit fait ; 9G : les gestes de cette mission sont dans le rapport de fin, les autres ici
                 # (9J : par numero d'appel ; avant, un geste etait compare a une cible et revenait deux fois)
                 if self._a_confirmer and (verifier := [l for g, l in await self._confirmer_restants()
@@ -3648,7 +3657,7 @@ class Agent:
                     message["content"] += "\n\n(Agent Local : " + " ".join(verifier) + ")"
                 await self._relire_les_echecs()   # 9J (exigence 3) : un echec repare par une reussite sur le meme fichier
                 if self._limites:   # reparation ciblee : l'utilisateur est toujours prevenu quand la limite est atteinte
-                    self._alertes.append("panne repetee")
+                    self._alertes.append(etiquettes.ALERTE_PANNE)
                     message["content"] += "\n\n(Agent Local : " + " ; ".join(
                         f"panne « {libelle} » repetee {LIMITE_PANNES} fois, j'ai arrete de reessayer"
                         for libelle in self._limites) + ".)"
@@ -3664,18 +3673,19 @@ class Agent:
                     message["content"], encore = juge.annoter(message["content"], self._constats,
                                                               [t for _, _, t in self._resultats_juge()])
                     if encore:
-                        self._alertes.append("contredite apres relecture")
+                        self._alertes.append(etiquettes.ALERTE_CONTREDITE)
                     if self._points_cloud and "relecture du cloud" not in competences._simple(message["content"]):
                         message["content"] += ("\n\n(Agent Local : la relecture du cloud a relevé "
                                                f"{len(self._points_cloud)} point(s) non corrigé(s) : "
                                                + " ; ".join(f"« {p['phrase'][:120]} » ({p['probleme'][:160]})"
                                                             for p in self._points_cloud) + ".)")
-                        self._alertes.append("verification du cloud non suivie")
+                        self._alertes.append(etiquettes.ALERTE_CLOUD)
                 message["content"] = self._exemples_dits(message["content"])
                 # regle toujours pas respectee apres la relecture, ou regle de dossier (jamais relue : le fichier est
                 # deja ecrit) : dite par le programme
                 if (ecarts := [e for e in self._ecarts_regles(message["content"]) if relu or e[2] == "dossier"]):
                     message["content"] += regles.note(ecarts)
+                    self._alertes.append(etiquettes.ALERTE_REGLE)
                     if not self._temoin:
                         _journaliser("regle__non_respectee", {"demande": " ".join(demande.split())[:300],
                                                              "regles": [f"{t} : {e}" for t, e, _ in ecarts]},
@@ -3687,6 +3697,7 @@ class Agent:
                 if hors_sujet_vu and _hors_sujet(message["content"], demande):
                     message["content"] += (f"\n\n(Agent Local : cette réponse ne semble pas répondre à ta demande « "
                                            f"{' '.join(sans_enveloppe(demande).split())[:200]} ».)")
+                    self._alertes.append(etiquettes.ALERTE_HORS_SUJET_MAINTENU)
                 restantes = [] if (question or self._suivi) else self._etapes_restantes()
                 # 8h : l'etat reel compare au contrat (fichier, mail parti, tache dans la liste, deplacement), sauf quand
                 # la reponse attend l'utilisateur ; une seule note « mission inachevee » avec les etapes du plan non faites
@@ -3703,10 +3714,14 @@ class Agent:
                     message["content"] += ("\n\n(Agent Local : mission inachevée : "
                                            + " ; ".join([f"étape du plan « {t} » non faite" for t in restantes]
                                                         + [f"manque {m}" for m in manques]) + ".)")
+                    self._alertes.append(etiquettes.ALERTE_INACHEVEE)
+                    if any(getattr(m, "vide", False) for m in manques):
+                        self._alertes.append(etiquettes.ALERTE_FICHIER_VIDE)
                 if prouvees or doutes:   # 8u : quand le programme doute, il le dit sans affirmer
                     message["content"] += ("\n\n(Agent Local : à vérifier : "
                                            + " ; ".join([f"étape du plan « {t} » non cochée ({p})"
                                                          for t, p in prouvees.items()] + doutes) + ".)")
+                    self._alertes.append(etiquettes.ALERTE_A_VERIFIER)
                 if hors:   # un fichier ecrit que la demande ne prevoit pas : signale, sans accord (decision de l'utilisateur)
                     message["content"] += ("\n\n(Agent Local : fichier écrit sans que ta demande le prévoie : "
                                            + ", ".join(hors) + ".)")
@@ -3857,7 +3872,7 @@ class Agent:
                                   + " est peut-être fait, aucune preuve n'est revenue. Je ne le referai qu'avec ton "
                                     "accord : dis-moi si je dois le refaire.", depuis, ident=appel["id"],
                                   reference=etats.reference(cle, resultat))
-        self._alertes.append(f"geste à vérifier : {cle}")
+        self._alertes.append(f"{etiquettes.ALERTE_GESTE} : {cle}")
         return resultat
 
     def _retour_outil(self, appel, resultat, longueur):
@@ -4151,9 +4166,12 @@ class Agent:
         # contenu a ete lu, les marques restent comme avant.
         images_seules = self._images_seules()
         de_l_image = [d for d in manques if d[3] <= len(reponse)] if images_seules else []
-        reponse = controle.marquer(reponse, [d for d in manques + [x[:4] for x in dates] if d[3] <= len(reponse)
-                                             and d not in de_l_image], repere)
+        marques = [d for d in manques + [x[:4] for x in dates] if d[3] <= len(reponse) and d not in de_l_image]
+        reponse = controle.marquer(reponse, marques, repere)
+        if marques or ailleurs:
+            self._alertes.append(etiquettes.ALERTE_NON_VERIFIE)
         if de_l_image:
+            self._alertes.append(etiquettes.ALERTE_IMAGE)
             reponse += ("\n\n(Agent Local : je n'ai pas retrouvé dans le texte lu automatiquement sur l'image : "
                         + ", ".join(dict.fromkeys(brut for _, brut, _, _ in de_l_image))
                         + " ; écriture à la main ou image peu nette, à vérifier.)")
@@ -5982,7 +6000,7 @@ class Agent:
             infos["niveau"], infos["accord_utilisateur"] = "demander", True
             infos["motif"] = " ".join(filter(None, (infos.get("motif"), "Ce geste n'a aucun mot en commun avec ta "
                                                                          "demande : ton accord est demandé.")))
-            self._alertes.append(f"geste sans rapport avec la demande : {cle}")
+            self._alertes.append(f"{etiquettes.ALERTE_SANS_RAPPORT} : {cle}")
         # 8s (decision du 02/12/2026 : il avait accorde une tache que rien ne demandait) : la carte d'accord
         # d'une tache planifiee cite la phrase de sa demande qui la justifie, ou dit qu'aucune ne la demande
         if infos["niveau"] == "demander" and cle == "planificateur__planifier_tache" and self._contrat:

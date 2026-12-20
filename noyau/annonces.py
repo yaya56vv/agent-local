@@ -745,6 +745,15 @@ def raison(constats):
     return f"tu ecris « {phrase[:160]} » alors que {pourquoi}"
 
 
+def genre(contredite):
+    """Le genre fixe (etiquettes.ALERTE_*) d'une phrase que corriger remplace, pour le rapport du soir ; None : aucun."""
+    if contredite in ("limitee", "refusee", "formulaire"):   # notes propres a leur cas, sans symptome
+        return None
+    return (etiquettes.ALERTE_NEGATION if contredite == "negation" else
+            etiquettes.ALERTE_NON_VERIFIE if contredite == "non_verifie" else
+            etiquettes.ALERTE_CONTREDIT if contredite else etiquettes.ALERTE_CORRIGE)
+
+
 def corriger(reponse, constats):
     """Chaque phrase sans preuve devient « Je n'ai pas pu verifier que ... » ; une phrase contredite par l'etat reel
     est remplacee par ce que le programme a constate."""

@@ -548,6 +548,8 @@ class Pont:
                     if telephone and self._telegram:
                         self._telegram.notifier(ligne)
                 self._agent._ajouter({"role": "assistant", "content": "(Mission arretee a la demande de l'utilisateur.)"})
+                memoire.journaliser("mission__arretee", {"conversation": self._agent.conversation},
+                                    "arretee par l'utilisateur")
             await self._signaler({"type": "erreur", "texte": "Mission arretee a ta demande."})
         except Exception as e:
             incident = True
