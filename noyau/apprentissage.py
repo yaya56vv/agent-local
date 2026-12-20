@@ -84,7 +84,7 @@ def libelle(l):
             return tr("apprentissage.exemples_fusionnes_en_2", v1=len(d['autres']) + 1, v2=l['texte'])
         return tr("apprentissage.fiches_fusionnees_2", v1=l['texte'])
     if l["sorte"] == "remplacement":
-        return f"Remplacé : « {d.get('ancien', '')} » → « {l['texte']} »"
+        return tr("apprentissage.remplace_par", v1=d.get('ancien', ''), v2=l['texte'])
     if l["sorte"] == "oubli":
         return (tr("apprentissage.oublie_a_ta_demande_retirer", v1=l['texte']) if l["etat"] == "gardee" else
                 tr("apprentissage.revenu_dans_le_carnet", v1=l['texte']))
@@ -92,11 +92,13 @@ def libelle(l):
         return tr("apprentissage.repose_sur", v1=l['texte'], v2=d.get('socle_texte', ''))
     if l["sorte"] == "a_revoir":
         etat = (tr("apprentissage.en_attente_de_ta_decision") if d.get("en_attente") else
-                tr("apprentissage.revenu_de_lui_meme_le") if d.get("revenu") else "gardé")
+                tr("apprentissage.revenu_de_lui_meme_le") if d.get("revenu") else tr("apprentissage.garde"))
         return tr("apprentissage.a_revoir_il_reposait_sur", v1=l['texte'], v2=d.get('socle_texte', ''), etat=etat)
     if l["sorte"] == "signalement":
-        quoi = {"souvenir": "Souvenir", "piege": f"Piège de la fiche {d['element'].split('|')[0]}", "fiche": "Fiche",
-                "exemple": "Exemple", "outil": "Outil forgé"}.get(d.get("pile"), "Élément")
+        quoi = {"souvenir": tr("apprentissage.pile_souvenir"),
+                "piege": tr("apprentissage.pile_piege", v1=d['element'].split('|')[0]),
+                "fiche": tr("apprentissage.pile_fiche"), "exemple": tr("apprentissage.pile_exemple"),
+                "outil": tr("apprentissage.pile_outil")}.get(d.get("pile"), tr("apprentissage.pile_element"))
         return f"{quoi} « {l['texte']} » : {d.get('raison', '')}"
     if l["sorte"] == "proposition":   # propositions d'amelioration : l'etat du moment (decision, banc, retrait)
         import propositions
@@ -196,7 +198,7 @@ def _fait(l, origine, paroles=None):
     dit_par_utilisateur(texte, paroles)
     _deja_retire(texte)
     _, ancien = ranger_fait(texte, categorie, origine)   # jamais essentiel : rappele quand il touche a la demande
-    return f"{texte} (remplace : « {ancien['texte']} »)" if ancien else texte
+    return tr("apprentissage.texte_remplace", v1=texte, v2=ancien['texte']) if ancien else texte
 
 
 # ---------- ranger un fait : souvenirs dates (decision du 28/11/2026) ----------
@@ -406,7 +408,7 @@ def remplacer_souvenir(id_s, texte, origine, preuves=(), id_nouveau=None, voisin
     trouves = bibliotheque.signaler_voisins(s["texte"], texte, (s["id"], id_nouveau))
     if voisins is not None:   # l'outil de la mission les montre au modele (le reve et le programme, non)
         voisins.extend(trouves)
-    return f"Remplacé : « {s['texte']} » → « {texte} »"
+    return tr("apprentissage.remplace_par", v1=s['texte'], v2=texte)
 
 
 # ---------- retirer / remettre (L'utilisateur seulement) ----------
@@ -473,7 +475,7 @@ def retirer(id_lecon):
         if d.get("objet") == "fiches":
             competences.restaurer(d["autre"], d["copie_autre"])
     _changer(l, "retiree", l["cible"], d)
-    return f"Retiré : {libelle(l)}"
+    return tr("apprentissage.retire", v1=libelle(l))
 
 
 def remettre(id_lecon):
@@ -579,7 +581,7 @@ def garder(id_lecon):
     memoire.delier(l["cible"], d["socle"])
     d["en_attente"] = False
     _changer(l, "gardee", l["cible"], d)
-    return f"Gardé : « {l['texte']} »"
+    return tr("apprentissage.garde_texte", v1=l['texte'])
 
 
 def _remettre_texte(id_s, texte):

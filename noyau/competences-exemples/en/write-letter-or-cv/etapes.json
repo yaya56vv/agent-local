@@ -1,0 +1,36 @@
+{
+  "demande": "\\b(writ|draft|prepar|mak|do)\\w*\\b.{0,40}\\bletter",
+  "etapes": [
+    {
+      "titre": "Draft the letter in the panel",
+      "outils": [
+        "creer_artefact"
+      ]
+    },
+    {
+      "titre": "Save it as Word",
+      "outils": [
+        "bureautique__creer_word"
+      ],
+      "si": "\\bword\\b|docx|\\bsav"
+    },
+    {
+      "titre": "Convert it to PDF",
+      "outils": [
+        "pdf__convertir_en_pdf"
+      ],
+      "si": "\\bpdf\\b"
+    },
+    {
+      "titre": "Read the PDF back to check",
+      "outils": [
+        "pdf__lire_pdf"
+      ],
+      "si": "\\bpdf\\b"
+    },
+    {
+      "titre": "Tell the user where the files are",
+      "reponse": "fin"
+    }
+  ]
+}

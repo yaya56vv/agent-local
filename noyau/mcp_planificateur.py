@@ -23,7 +23,8 @@ def planifier_tache(titre: str, consigne: str, rythme: str, heure: str = "", jou
                                                 toutes_les_minutes or None, date or None)
     except (ValueError, TypeError) as e:
         return etiquettes.tete(etiquettes.ERREUR) + f"{e}"
-    return (tr("mcp_planificateur.tache_programmee_premiere_execution", id_t=id_t, titre=titre, v1=planificateur.JOURS[prochaine.weekday()], prochaine=prochaine))
+    jour_semaine = tr("mcp_planificateur.jours_de_la_semaine").split(",")[prochaine.weekday()]
+    return (tr("mcp_planificateur.tache_programmee_premiere_execution", id_t=id_t, titre=titre, v1=jour_semaine, prochaine=prochaine))
 
 
 @serveur.tool(annotations=LECTURE, description=tr("outil.planificateur.lister_taches"))
@@ -45,7 +46,7 @@ def lancer_tache(id_tache: int) -> str:
 @serveur.tool(description=tr("outil.planificateur.supprimer_tache"))
 def supprimer_tache(id_tache: int) -> str:
     titre = planificateur.supprimer(id_tache)
-    return f"Tache {id_tache} '{titre}' retiree." if titre else f"{etiquettes.AUCUNE_TACHE} numero {id_tache}."
+    return tr("mcp_planificateur.tache_retiree", v1=id_tache, v2=titre) if titre else f"{etiquettes.AUCUNE_TACHE} numero {id_tache}."
 
 
 if __name__ == "__main__":

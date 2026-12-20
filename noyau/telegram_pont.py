@@ -178,7 +178,7 @@ class Telegram:
         """La question unique : un bouton par choix (le conseil en premier), ou une reponse ecrite."""
         texte = (f"❓ {infos['question']}" + (f"\n{infos['pourquoi']}" if infos.get("pourquoi") else "")
                  + tr("telegram_pont.touche_un_choix_ou_reponds"))
-        boutons = [[{"text": c + (" (conseillé)" if i == 0 else ""), "callback_data": f"q:{infos['id']}:{i}"}]
+        boutons = [[{"text": c + (tr("telegram_pont.conseille") if i == 0 else ""), "callback_data": f"q:{infos['id']}:{i}"}]
                    for i, c in enumerate(infos["choix"])]
         r = await self.envoyer_texte(texte, boutons=boutons)
         if r and r.get("ok"):
@@ -190,7 +190,7 @@ class Telegram:
         if message and self._client:
             await self._api("editMessageReplyMarkup", json={"chat_id": self.proprietaire, "message_id": message})
             await self.envoyer_texte(tr("telegram_pont.sans_reponse_je_prends", reponse=reponse) if source == "delai"
-                                     else f"✓ Réponse : {reponse}")
+                                     else tr("telegram_pont.reponse_choisie", reponse=reponse))
 
     # --- reception ---------------------------------------------------------
     async def tourner(self):

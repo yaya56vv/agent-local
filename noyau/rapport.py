@@ -321,8 +321,8 @@ def ou_part_le_temps(journal):
                                                          or "aucune")
                           + tr("rapport.resultats_refus_deja_fait_erreur", v1=ecarts['refus'], v2=ecarts['deja_fait'], v3=ecarts['erreurs']))
         if (directes := [t for voie, t in mesures if voie == "directe"]):
-            lignes.append(f"- Réponses directes (sans le modèle) : {len(directes)}, "
-                          f"{max(t.get('total', 0) for t in directes):.1f} s au plus".replace(".", ","))
+            plus_long = f"{max(t.get('total', 0) for t in directes):.1f}".replace(".", tr("reponses_directes.virgule"))
+            lignes.append(tr("rapport.reponses_directes_n", v1=len(directes), v2=plus_long))
     for e in journal:
         if e.get("outil") == "demarrage__branchement":
             a = e.get("arguments") or {}
@@ -356,7 +356,7 @@ def contenu(jour):
     j = datetime.strptime(jour, "%Y-%m-%d")
     sortie = [tr("rapport.rapport_de_defauts_d_agent", j=j), "",
               tr("rapport.ecrit_par_le_programme_sans"), "",
-              "## Résumé", "",
+              tr("rapport.titre_resume"), "",
               tr("rapport.missions_sans_probleme_releve_avec", v1=len(missions), v2=len(missions) - len(problemes), v3=len(problemes)),
               tr("rapport.chauffe_maximale_de_la_memoire", v1=round(chauffe_max)) if chauffe_max else
               tr("rapport.chauffe_aucune_mesure_ce_jour")]
@@ -367,7 +367,7 @@ def contenu(jour):
         if e.get("outil") == "mission__bilan":
             gestes.update((e.get("arguments") or {}).get("gestes") or {})
     if gestes:
-        sortie.append(f"- Gestes : {etats.en_mots(gestes)}")
+        sortie.append(tr("rapport.gestes", v1=etats.en_mots(gestes)))
     refus = Counter(str(e["outil"])[7:].replace("_", " ") for e in journal   # 8t (Q8) : refus decides par Agent Local
                     if str(e.get("outil", "")).startswith("refus__") and e.get("mission") != "temoin")
     if refus:
@@ -381,15 +381,15 @@ def contenu(jour):
                       + (tr("rapport.non_faite_s", v1=len(verifs) - len(faites)) if len(verifs) > len(faites) else ""))
     if (temps := ou_part_le_temps(journal)):   # 9M (Q1.1)
         sortie += ["", tr("rapport.ou_part_le_temps"), ""] + temps
-    sortie += ["", "## Missions à problème", ""] if problemes else ["", tr("rapport.aucune_mission_a_probleme")]
+    sortie += ["", tr("rapport.titre_missions_a_probleme"), ""] if problemes else ["", tr("rapport.aucune_mission_a_probleme")]
     for mi, symptomes, lignes, pistes, outils in problemes:
         sortie.append(f"### {mi['debut'][11:16]} — {demande_neutre(mi['demande'], outils)}")
         sortie.append("")
-        sortie += [f"- Symptôme : {s}" for s in symptomes]
+        sortie += [tr("rapport.symptome", v1=s) for s in symptomes]
         if outils:
-            sortie.append("- Outils : " + ", ".join(f"`{o}`" for o in outils[:12]))
-        sortie += [f"- Journal : {l}" for l in lignes]
-        sortie += [f"- Piste : {p}" for p in pistes]
+            sortie.append(tr("rapport.outils") + ", ".join(f"`{o}`" for o in outils[:12]))
+        sortie += [tr("rapport.journal", v1=l) for l in lignes]
+        sortie += [tr("rapport.piste", v1=p) for p in pistes]
         sortie.append("")
     return "\n".join(sortie).rstrip() + "\n"
 

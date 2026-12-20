@@ -97,7 +97,7 @@ def preparer(pupitre, definition, valeurs=None):
     resultat, references = [], set()
     for i, etape in enumerate(etapes, 1):
         if not isinstance(etape, dict) or set(etape) != {"titre", "outil", "arguments"}:
-            raise ValueError(f"Étape {i} incomplète.")
+            raise ValueError(tr("procedures.etape_incomplete", v1=i))
         titre, nom, arguments = etape["titre"], etape["outil"], etape["arguments"]
         if not isinstance(titre, str) or not titre.strip() or len(titre) > 160:
             raise ValueError(tr("procedures.titre_invalide_a_letape", i=i))

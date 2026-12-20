@@ -1,0 +1,13 @@
+{
+  "reponse": "temperatures",
+  "demande": "(?:(?:tell|give|show) me |(?:can|could) you (?:tell|give|show|list) me |i (?:want|would like) to (?:know|see) )?(?:what (?:are|is) )?(?:the )?(?:current )?(?:(?:pc|computer) )?temperatures?(?: of (?:my|the) (?:pc|computer|machine))?(?: right now| now| currently| at the moment)?(?:,? please)?",
+  "sauf": "\\b(yesterday|tomorrow|week|month)\\b",
+  "parametres": {},
+  "etapes": [
+    {
+      "titre": "Temperatures",
+      "outil": "sante__temperatures",
+      "arguments": {}
+    }
+  ]
+}

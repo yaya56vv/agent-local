@@ -216,13 +216,13 @@ def verifier(regles, reponse, fichiers_ecrits=(), outils_mission=()):
 def liste(ecarts):
     """Les lignes ajoutees a la relecture (agent.py) : une par regle non respectee. Jamais une regle de dossier : la
     relecture ne peut pas deplacer un fichier, elle affirmait le contraire (29/11/2026) ; le programme la note lui-meme."""
-    return "".join(f"\n- REGLE DURABLE DE L'UTILISATEUR NON RESPECTEE : « {texte} » : {ecart}. Corrige ta reponse pour la "
-                   "respecter." for texte, ecart, genre in ecarts if genre != "dossier")
+    return "".join(tr("regles.regle_non_respectee_relance", v1=texte, v2=ecart)
+                   for texte, ecart, genre in ecarts if genre != "dossier")
 
 
 def note(ecarts):
     """Toujours pas respectee apres la relecture : l'utilisateur est prevenu par le programme, la reponse n'est pas bloquee."""
-    return "".join(f"\n\n(Agent Local : ta règle « {texte.rstrip('.')} » n'est pas respectée ici : {ecart}.)"
+    return "".join(tr("regles.regle_non_respectee_note", v1=texte.rstrip('.'), v2=ecart)
                    for texte, ecart, _ in ecarts)
 
 

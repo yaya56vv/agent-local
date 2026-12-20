@@ -241,7 +241,7 @@ async def pause_si_chaud():
     attente = time.monotonic() - debut
     for c in list(_compteurs):
         c.pauses += attente
-    etat = f"mémoire à {r['memoire']:.0f} °C" if r else tr("chauffe.mesure_indisponible")
+    etat = tr("chauffe.memoire_a", v1=f"{r['memoire']:.0f}") if r else tr("chauffe.mesure_indisponible")
     await _dire({"type": "chauffe_ligne", "texte": tr("chauffe.reprise_apres_s_de_pause", attente=attente, etat=etat)})
 
 
@@ -296,7 +296,7 @@ def finir(c):
 # ---------- le bilan du cycle et l'outil sante ----------
 def _quand(iso):
     d = datetime.fromisoformat(iso)
-    return f"du {d:%d/%m} à {d.hour} h {d:%M}"
+    return tr("chauffe.du_jour_heure", jour=f"{d:%d/%m}", h=d.hour, m=f"{d:%M}")
 
 
 def ligne_bilan():

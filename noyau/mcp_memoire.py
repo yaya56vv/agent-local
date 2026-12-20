@@ -72,11 +72,11 @@ def lister_souvenirs(categorie: str = "") -> str:
     return _format(memoire.lister(categorie or None))
 
 
-SORTES = {"fait": tr("mcp_memoire.fait_retenu"), "piege": tr("mcp_memoire.piege_ajoute_a_une_fiche"), "methode": "méthode", "fiche": "fiche",
+SORTES = {"fait": tr("mcp_memoire.fait_retenu"), "piege": tr("mcp_memoire.piege_ajoute_a_une_fiche"), "methode": tr("mcp_memoire.methode"), "fiche": tr("mcp_memoire.fiche"),
           "exemple": tr("mcp_memoire.exemple_de_mission_reussie"), "remplacement": tr("mcp_memoire.souvenir_corrige"), "fusion": "fusion",
-          "signalement": "à regarder (bibliothécaire)", "proposition": "proposition d'amélioration",
+          "signalement": tr("mcp_memoire.a_regarder"), "proposition": tr("mcp_memoire.proposition"),
           "outil": tr("mcp_memoire.outil_forge"), "choix": tr("mcp_memoire.choix_appris"), "voie": tr("mcp_memoire.voie_apprise"), "lien": tr("mcp_memoire.lien_entre_deux_souvenirs"),
-          "a_revoir": "souvenir à revoir"}
+          "a_revoir": tr("mcp_memoire.souvenir_a_revoir")}
 
 
 @serveur.tool(annotations=LECTURE, description=tr("outil.memoire.lecons_recentes"))

@@ -1,0 +1,13 @@
+{
+  "reponse": "espace_disques",
+  "demande": "(?:(?:tell|give|show) me |(?:can|could) you (?:tell|give|show|list) me |i (?:want|would like) to (?:know|see) )?(?:check |look at )?(?:how much (?:free |available )?(?:disk )?(?:space|room)(?: (?:is )?(?:left|free|available)| do i have(?: left)?)?(?: (?:on|in) (?:my |the )?(?:disks?(?: [ce]:?)?|drives?(?: [ce]:?)?|ssd|(?:pc|computer|machine)))?|(?:the )?(?:free |available |remaining )?(?:disk )?space (?:left )?(?:on|in) (?:my |the )?(?:disks?(?: [ce]:?)?|drives?(?: [ce]:?)?|ssd|(?:pc|computer|machine))|(?:the )?(?:free |available |remaining )?disk space)(?: right now| now| currently| at the moment)?(?:,? please)?",
+  "sauf": "biggest|largest|heaviest|\\bfiles?\\b|\\bfolders?\\b|download|free up|\\benough\\b|install",
+  "parametres": {},
+  "etapes": [
+    {
+      "titre": "Space on the disks",
+      "outil": "sante__espace_disques",
+      "arguments": {}
+    }
+  ]
+}

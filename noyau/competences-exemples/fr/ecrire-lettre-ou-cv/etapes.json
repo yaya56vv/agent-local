@@ -1,0 +1,36 @@
+{
+  "demande": "\\b(ecri|redig|prepar|fais|fait)\\w*\\b.{0,40}\\b(lettre|courrier)",
+  "etapes": [
+    {
+      "titre": "Rédiger la lettre dans le panneau",
+      "outils": [
+        "creer_artefact"
+      ]
+    },
+    {
+      "titre": "L'enregistrer en Word",
+      "outils": [
+        "bureautique__creer_word"
+      ],
+      "si": "\\bword\\b|docx|enregistr"
+    },
+    {
+      "titre": "La convertir en PDF",
+      "outils": [
+        "pdf__convertir_en_pdf"
+      ],
+      "si": "\\bpdf\\b"
+    },
+    {
+      "titre": "Relire le PDF pour vérifier",
+      "outils": [
+        "pdf__lire_pdf"
+      ],
+      "si": "\\bpdf\\b"
+    },
+    {
+      "titre": "Dire à l'utilisateur où sont les fichiers",
+      "reponse": "fin"
+    }
+  ]
+}

@@ -57,7 +57,7 @@ def cible(cle, arguments, infos):
         return f"registre {arguments.get('mode')} {arguments.get('path')} {arguments.get('name')}"
     chemins = sorted({os.path.normcase(c) for c in filet.chemins(arguments)})
     if chemins:
-        return "fichiers : " + " | ".join(chemins)
+        return tr("accords.fichiers") + " | ".join(chemins)
     return "arguments : " + json.dumps(arguments, ensure_ascii=False, sort_keys=True)
 
 

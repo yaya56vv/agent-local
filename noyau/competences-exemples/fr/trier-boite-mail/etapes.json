@@ -1,0 +1,21 @@
+{
+  "demande": "\\b(tri|trie|trier|nettoie|nettoyer|range|ranger|pubs?|publicites?|promotions?)\\b.{0,60}\\b(mails?|courriels?|boite|reception|yahoo|gmail|messagerie)\\b|\\b(mails?|courriels?|boite|reception|yahoo|gmail|messagerie)\\b.{0,60}\\b(tri|trie|trier|nettoie|nettoyer|range|ranger|pubs?|publicites?|promotions?)\\b|newsletter",
+  "sauf": "\\b(deplace|deplacer|oui|vas-y|valide|automatisations?|workflows?|n8n)\\b",
+  "etapes": [
+    {
+      "titre": "Lire les en-têtes des mails",
+      "outils": [
+        "gmail__list_emails_metadata",
+        "yahoo__list_emails_metadata"
+      ]
+    },
+    {
+      "titre": "Présenter le tri à l'utilisateur et attendre son accord",
+      "reponse": "fin",
+      "bloque": [
+        "gmail__move_emails",
+        "yahoo__move_emails"
+      ]
+    }
+  ]
+}

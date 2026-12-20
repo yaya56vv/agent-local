@@ -1,25 +1,26 @@
 ---
 name: uninstall-a-program
-description: "Uninstall a software cleanly via winget, check the real state after an error, then identify and clean the residuals (data folders, orphan update components, processes) with user approval."
+description: "Uninstall a program cleanly with winget, check the real state after an error, and find then clean up the leftovers (data folders, orphan update components, processes) with the user's agreement. Use when the user asks to uninstall a program."
+quand: "Uninstall VLC cleanly | Remove this software from my PC | Delete the Zoom program from my computer | I no longer use Skype, remove it | Uninstall this game and clean up what it leaves"
+pas_pour: "knowing whether a program is installed, or the list of programs (→ no skill) ; opening the apps settings (→ windows-settings)"
 ---
-
-## When to use it
-The user requests to uninstall a software.
+## When to use
+When the user asks to uninstall a program installed on their machine.
 
 ## Steps
-1. Search for the software with logiciels__chercher_logiciel to find its exact winget identifier.
-2. Read the skill (logiciels__fiche_logiciel) to verify it is the official software from the expected publisher.
-3. Uninstall with logiciels__desinstaller_logiciel.
-4. If the uninstallation returns an error, do not conclude failure: check the real state with logiciels__logiciels_installes (filter on name) and a registry read (HKLM, HKLM WOW6432Node, HKCU).
-5. Search for residuals: remaining processes (Get-Process -Name 'name*'), program folder in Program Files and Program Files (x86), data folder in AppData Local and AppData Roaming.
-6. Provide an account and request user approval before cleaning: software uninstalled or not, list of residuals (size, location).
-7. Clean the AppData folder first (to the Recycle Bin with terminal__mettre_a_la_corbeille), then the program folder. If a folder does not clear, a residual process often locks it: recheck after cleaning data rather than forcing process stop.
-8. Final verification: Test-Path on each folder, Get-Process on processes, registry read on Uninstall.
+1. Look for the program with logiciels__chercher_logiciel to find its exact winget identifier.
+2. Read its sheet (logiciels__fiche_logiciel) to check that it is the official program from the expected publisher.
+3. Uninstall with logiciels__desinstaller_logiciel (the user's agreement is asked).
+4. If the uninstall returns an error, do not conclude it failed: check the real state with logiciels__logiciels_installes (filter on the name) and a read of the Uninstall registry keys (HKLM, HKLM WOW6432Node, HKCU).
+5. Look for leftovers: remaining processes (Get-Process -Name 'name*'), program folder in Program Files and Program Files (x86), data folder in AppData Local and AppData Roaming.
+6. Report and ask for agreement before cleaning up: program uninstalled or not, list of leftovers (size, location).
+7. Clean up: first the AppData data folder, then the program folder, to the Recycle Bin with terminal__mettre_a_la_corbeille. If a folder does not empty, a remaining process often locks it: check again after cleaning the data.
+8. Final check: Test-Path on each folder, Get-Process on the processes, read the Uninstall registry again. Everything must be empty before announcing the end.
 
 ## Pitfalls to avoid
-- winget may return a failure code even if the uninstallation succeeded: always verify the real state.
-- The software may disappear from the registry, leaving data in AppData: this is where residual cleaning is needed.
-- Chromium browsers often leave a separate update component in Program Files, absent from winget and the registry: this is an orphaned residual.
-- Residual processes may refuse Stop-Process (access denied): do not insist, clean data then recheck.
-- Measuring a very large folder may exceed the terminal timeout: give an order of magnitude.
-- Never remove with Remove-Item: always use terminal__mettre_a_la_corbeille, with user approval (recoverable).
+- winget may return a failure code while the uninstall succeeded: always check the real state before saying it failed.
+- The program may disappear from the registry while leaving data in AppData (profile, history, extensions): cleaning up the leftovers is what remains to offer.
+- Chromium browsers often leave a separate update component (the publisher's "Update" folder in Program Files), absent from winget and the registry: it is an orphan leftover.
+- A remaining process may refuse to stop (access denied): do not insist; clean the data first then check again, it often goes away by itself.
+- Measuring the size of a big folder with Get-ChildItem -Recurse can exceed the terminal's time limit: give an order of magnitude.
+- Never delete with Remove-Item: always terminal__mettre_a_la_corbeille, with the user's agreement (recoverable).

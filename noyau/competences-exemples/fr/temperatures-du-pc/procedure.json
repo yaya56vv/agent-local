@@ -1,0 +1,13 @@
+{
+  "reponse": "temperatures",
+  "demande": "(?:(?:dis|donne|montre|indique|liste)[- ]moi |(?:peux|pourrais)[- ]tu (?:me )?(?:dire|donner|lister|montrer) |je (?:veux|voudrais) )?(?:quelles? (?:sont|est) )?(?:les? |la )?temperatures?(?: actuelles?)?(?: (?:de (?:mon |l')|du )(?:pc|ordinateur|ordi|machine))?(?: en ce moment| maintenant| actuellement)?(?:,? s'il te plait| stp| svp)?",
+  "sauf": "\\b(hier|demain|semaine|mois)\\b",
+  "parametres": {},
+  "etapes": [
+    {
+      "titre": "Températures",
+      "outil": "sante__temperatures",
+      "arguments": {}
+    }
+  ]
+}

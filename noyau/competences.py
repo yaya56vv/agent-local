@@ -18,6 +18,8 @@ from langue import t as tr
 CLASSEUR = Path(__file__).parent / "competences"
 CORBEILLE = CLASSEUR / "_corbeille"
 NOM_VALIDE = re.compile(r"^[a-z0-9][a-z0-9-]{1,60}$")
+# le titre de la section des pieges, dans les deux langues des fiches d'exemple (le reve et le bibliothecaire les lisent)
+TITRES_PIEGES = ("## pieges", "## pitfalls")
 
 
 def installer_exemples(code_langue):
@@ -76,10 +78,10 @@ def lire(nom):
 
 
 def assembler(quand, etapes, pieges):
-    texte = f"## Quand l'utiliser\n{quand.strip()}\n\n## Etapes\n"
+    texte = f"{tr('competences.titre_quand')}\n{quand.strip()}\n\n{tr('competences.titre_etapes')}\n"
     texte += "\n".join(f"{i}. {e.strip()}" for i, e in enumerate(etapes, 1) if str(e).strip())
     if pieges:
-        texte += "\n\n## Pieges a eviter\n" + "\n".join(f"- {p.strip()}" for p in pieges if str(p).strip())
+        texte += f"\n\n{tr('competences.titre_pieges')}\n" + "\n".join(f"- {p.strip()}" for p in pieges if str(p).strip())
     return texte
 
 
@@ -143,9 +145,9 @@ def ajouter_piege(nom, piege):
         raise ValueError(tr("competences.aucune_competence_nommee", nom=nom))
     ligne = "- " + " ".join(piege.split())
     lignes = f["contenu"].splitlines()
-    titre = next((i for i, l in enumerate(lignes) if _simple(l).strip().startswith("## pieges")), None)
+    titre = next((i for i, l in enumerate(lignes) if _simple(l).strip().startswith(TITRES_PIEGES)), None)
     if titre is None:
-        lignes += ["", "## Pieges a eviter", ligne]
+        lignes += ["", tr("competences.titre_pieges"), ligne]
     else:
         fin = next((i for i in range(titre + 1, len(lignes)) if lignes[i].startswith("## ")), len(lignes))
         while fin > titre + 1 and not lignes[fin - 1].strip():
@@ -159,7 +161,7 @@ def pieges(contenu):
     lignes, dedans = [], False
     for l in contenu.splitlines():
         if l.startswith("## "):
-            dedans = _simple(l).startswith("## pieges")
+            dedans = _simple(l).startswith(TITRES_PIEGES)
         elif dedans and l.startswith("- "):
             lignes.append(l)
     return lignes

@@ -305,8 +305,8 @@ def libelle(id_p):
     p = _lire(id_p)
     if not p:
         return tr("propositions.proposition_introuvable")
-    quoi = (f"Consigne « {p['texte']} »" if p["sorte"] == "consigne" else
-            f"Réglage {p['cible']} → {p['valeur']:g} ({p['texte']})" if p["valeur"] is not None else
+    quoi = (tr("propositions.consigne_x", v1=p['texte']) if p["sorte"] == "consigne" else
+            tr("propositions.reglage_x", v1=p['cible'], v2=f"{p['valeur']:g}", v3=p['texte']) if p["valeur"] is not None else
             f"{p['sorte']} « {p['texte']} »")
     pourquoi = json.loads(p["observation"])["texte"]
     return f"{quoi} — {ETATS.get(p['etat'], p['etat'])}" + (f" : {p['raison']}" if p["raison"] else "") \

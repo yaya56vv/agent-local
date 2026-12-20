@@ -1,0 +1,13 @@
+{
+  "reponse": "espace_disques",
+  "demande": "(?:(?:dis|donne|montre|indique|liste)[- ]moi |(?:peux|pourrais)[- ]tu (?:me )?(?:dire|donner|lister|montrer) |je (?:veux|voudrais) )?(?:combien (?:de place|d'espace)(?: libre| disponible)?(?: (?:reste[- ]t[- ]il|il (?:me )?reste|j'ai|ai[- ]je|est (?:libre|disponible)))?(?: (?:sur|dans) (?:mes|les|mon|le|ma) (?:disques?(?: [ce]:?)?|ssd|(?:pc|ordinateur|ordi|machine)))?|(?:quelle est )?(?:la |l')?(?:place|espace)(?: libre| disponible| restante?)?(?: qu'il (?:me )?reste)? (?:sur|dans) (?:mes|les|mon|le|ma) (?:disques?(?: [ce]:?)?|ssd|(?:pc|ordinateur|ordi|machine))|(?:l')?espace disque(?: libre| restant| disponible)?)(?: en ce moment| maintenant| actuellement)?(?:,? s'il te plait| stp| svp)?",
+  "sauf": "plus gros|plus lourd|\\bfichiers?\\b|\\bdossiers?\\b|telechargement|liberer|\\bassez\\b|suffi|install",
+  "parametres": {},
+  "etapes": [
+    {
+      "titre": "Place sur les disques",
+      "outil": "sante__espace_disques",
+      "arguments": {}
+    }
+  ]
+}

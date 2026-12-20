@@ -321,7 +321,7 @@ def chemin_sur(chemin, zones, perimetre):
     toujours dans le perimetre de l'outil fichiers (ses dossiers permis)."""
     brut = str(chemin or "").strip().strip('"')
     if len(brut) < 3 or brut[1:3] not in (":\\", ":/"):
-        raise ValueError(f"chemin complet attendu (ex. C:\\Users\\...\\fichier.csv), pas « {brut} »")
+        raise ValueError(tr("forge.chemin_complet_attendu", v1=brut))
     reel = os.path.realpath(brut)
     if filet.zone_citee(brut, zones) or filet.zone_citee(reel, zones):
         raise PermissionError(etiquettes.tete(etiquettes.REFUS) + tr("forge.est_dans_une_zone_interdite", brut=brut))

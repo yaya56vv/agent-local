@@ -390,7 +390,7 @@ async def _relire_word(pupitre, a, texte):
         ecart = _ecart_word(voulu, _word_relu(lu.replace(_COUPE[0], "")), coupe)
         if not ecart:
             n = len(voulu[0]) + sum(1 for t in voulu[1] for l in t for c in l if c)
-            return "reussi", f"{nom} relu, les {n} ligne(s) demandée(s) y sont"
+            return "reussi", tr("etats.relu_lignes_y_sont", v1=nom, v2=n)
         return None if ecart == "?" else ("echoue", f"{nom} relu : {ecart}")
     nouveau = [s for l in str(a.get("nouveau") or "").splitlines() if (s := sans_marques(l))]
     ancien = _espaces(" ".join(sans_marques(l) for l in str(a.get("ancien") or "").splitlines()))

@@ -247,13 +247,13 @@ class Pont:
     def _suivre_avancement(self, ev):
         a, genre = self._avancement, ev["type"]
         if genre == "debut_mission":
-            self._avancement = {"debut": time.monotonic(), "titres": [], "cochees": set(), "fait": "réfléchit"}
+            self._avancement = {"debut": time.monotonic(), "titres": [], "cochees": set(), "fait": tr("app.reflechit")}
         elif genre == "plan":
             a["titres"], a["cochees"] = list(ev.get("etapes") or []), set()
         elif genre == "etape" and not ev.get("echec"):
             a.setdefault("cochees", set()).add(ev.get("numero"))
         elif genre in ("reflexion", "texte"):
-            a["fait"] = "réfléchit" if genre == "reflexion" else tr("app.ecrit_sa_reponse")
+            a["fait"] = tr("app.reflechit") if genre == "reflexion" else tr("app.ecrit_sa_reponse")
         elif genre == "resultat_outil" and ev.get("etat"):   # 8q : l'etat de chaque geste, fixe par le programme
             a.setdefault("gestes", {}).setdefault(ev["etat"], 0)
             a["gestes"][ev["etat"]] += 1
@@ -271,11 +271,11 @@ class Pont:
         morceaux = [tr("app.ou_j_en_suis_reponse", v1=duree(maintenant - a.get('debut', maintenant)))]
         moteur = self._agent._moteur if self._agent else None   # releve au debut de la mission (nom du modele)
         if moteur in moteurs.LOCAUX:
-            morceaux.append(f"Modèle : {moteurs.nom_modele(moteur)} ({moteurs.NOMS[moteur]}).")
+            morceaux.append(tr("app.modele_en_service", v1=moteurs.nom_modele(moteur), v2=moteurs.NOMS[moteur]))
         titres, cochees = a.get("titres") or [], a.get("cochees") or set()
         if titres:
             suivante = next((i for i in range(1, len(titres) + 1) if i not in cochees), None)
-            morceaux.append(f"Plan : {len(cochees & set(range(1, len(titres) + 1)))} étape(s) sur {len(titres)} faite(s)"
+            morceaux.append(tr("app.plan_etapes_faites", v1=len(cochees & set(range(1, len(titres) + 1))), v2=len(titres))
                             + (tr("app.en_cours", v1=titres[suivante - 1]) if suivante else "."))
         en_cours = sorted(((debut, cle) for cle, debut in self._agent.pupitre.en_cours.values()), reverse=True) \
             if self._agent else []
@@ -284,12 +284,13 @@ class Pont:
         elif self._question:
             morceaux.append(tr("app.j_attends_ta_reponse_a_2"))
         elif en_cours:
-            morceaux.append(tr("app.outil_en_cours") + ", ".join(f"{cle} depuis {duree(maintenant - debut)}"
+            morceaux.append(tr("app.outil_en_cours") + ", ".join(tr("app.cle_depuis", v1=cle, v2=duree(maintenant - debut))
                                                            for debut, cle in en_cours) + ".")
         else:
-            morceaux.append(tr("app.aucun_outil_en_cours_le", v1=a.get('fait', 'réfléchit')))
+            fait = a.get("fait") or tr("app.reflechit")
+            morceaux.append(tr("app.aucun_outil_en_cours_le", v1=fait))
         if a.get("gestes"):
-            morceaux.append(f"Gestes : {etats.en_mots(a['gestes'])}.")
+            morceaux.append(tr("app.gestes", v1=etats.en_mots(a['gestes'])))
         return " ".join(morceaux)
 
     async def _signaler(self, ev):
@@ -587,7 +588,7 @@ class Pont:
                 elif annulee:
                     self._file.finir(m, "annulee", fm.motif_annulation(suivi.d), duree=time.monotonic()-debut)
                 else:
-                    bilan = "Vérifiée" if self._agent.mission_reussie(reponse) else "À contrôler"
+                    bilan = tr("app.verifiee") if self._agent.mission_reussie(reponse) else tr("app.a_controler")
                     m.update(bilan=bilan, ecoule=time.monotonic()-debut)
                     self._file.finir(m, "cloture", bilan=bilan, duree=m["ecoule"])
                     m["clos"] = True
@@ -621,9 +622,10 @@ class Pont:
                 self._passer_absent(False)
             if not (suspendue or incident) and (autonome_fini or absent_fini) and self._telegram:   # compte rendu sur le telephone (26/11/2026)
                 entete = tr("app.mission_automatique_terminee", titre=titre) if autonome_fini else tr("app.mission_terminee_sans_toi")
+                arretee = tr("app.arretee_sans_reponse")
                 self._telegram.notifier(   # par la file d'envoi, reessayee 24 h (8p)
-                    f"{entete} :\n\n{pour_telegram(reponse, self._agent) or '⚠ arrêtée sans réponse (voir la fenêtre)'}"
-                    + (f"\n\nAutorisé d'office : {', '.join(dict.fromkeys(accords_faits))}" if accords_faits else "")
+                    f"{entete} :\n\n{pour_telegram(reponse, self._agent) or arretee}"
+                    + (tr("app.autorise_d_office", v1=', '.join(dict.fromkeys(accords_faits))) if accords_faits else "")
                     + (tr("app.refuse_sans_ton_accord", v1=', '.join(dict.fromkeys(refus))) if refus else ""))
             duree = time.monotonic() - debut
             if (not (suspendue or incident) and not conversion and not autonome_fini and not absent_fini and not telephone and not annulee and self._telegram

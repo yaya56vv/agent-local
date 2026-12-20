@@ -1,0 +1,51 @@
+{
+  "demande": "\\bbilan\\b.{0,40}\\b(sante|pc|ordinateur)\\b",
+  "sauf": "\\b(rapide|seulement|juste)\\b|\\bpas (de|d.un|un) bilan",
+  "parametres": {},
+  "etapes": [
+    {
+      "titre": "Fiche du matériel",
+      "outil": "sante__fiche_materiel",
+      "arguments": {}
+    },
+    {
+      "titre": "Températures",
+      "outil": "sante__temperatures",
+      "arguments": {}
+    },
+    {
+      "titre": "Incidents graves des 30 derniers jours",
+      "outil": "sante__incidents_graves",
+      "arguments": {
+        "jours": 30
+      }
+    },
+    {
+      "titre": "Événements des 7 derniers jours",
+      "outil": "sante__evenements_recents",
+      "arguments": {
+        "heures": 168
+      }
+    },
+    {
+      "titre": "Périphériques en erreur",
+      "outil": "materiel__peripheriques_en_erreur",
+      "arguments": {}
+    },
+    {
+      "titre": "Programmes gourmands",
+      "outil": "sante__processus_gourmands",
+      "arguments": {}
+    },
+    {
+      "titre": "Santé des disques",
+      "outil": "sante__sante_disques",
+      "arguments": {}
+    },
+    {
+      "titre": "Ce qui démarre avec Windows",
+      "outil": "sante__demarrage_windows",
+      "arguments": {}
+    }
+  ]
+}

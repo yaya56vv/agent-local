@@ -482,7 +482,7 @@ def _incoherences_fr(texte, maintenant):
         fin = m.end()
         faux = []
         if jour and jour.group(1) != JOURS[attendu.weekday()]:
-            faux.append(f"{m.group(1)}, c'est {JOURS[attendu.weekday()]}")
+            faux.append(tr("controle.c_est_jour", v1=m.group(1), v2=JOURS[attendu.weekday()]))
             fin = m.end() + jour.end()
         if date_m:
             g = date_m.groups()
@@ -581,10 +581,11 @@ def classements(texte, maintenant):
             montants = [(_nombre_lu(m.group(0)), m.start(), m.end()) for m in _RE["montant"].finditer(t, p.start(), p.end())]
             montants = [x for x in montants if x[0] is not None]
             sens = -1 if _MONTANT_DECROISSANT.search(phrase) else 1
+            virgule = tr("reponses_directes.virgule")
             for (a, _, _), (b, _, fin_b) in zip(montants, montants[1:]):
                 if (b - a) * sens < 0:
                     res.append(("ordre", texte[montants[0][1]:fin_b], montants[0][1], fin_b,
-                                f"ordre faux : {a:g} et {b:g} ne sont pas classés dans l'ordre annoncé".replace(".", ",")))
+                                tr("controle.ordre_faux", v1=f"{a:g}".replace(".", virgule), v2=f"{b:g}".replace(".", virgule))))
                     break
     return res
 

@@ -1339,7 +1339,7 @@ def _libelle_action(cle, arguments, controle, fenetre, telecharge):
             return None
         texte, avant = " ".join(str(a.get("text") or "").split()), a.get("fenetre_avant")
         champ = a.get("loc") or (avant[3] if avant and len(avant) > 3 else None)
-        return f"texte « {texte[:30]} » tapé", json.dumps(
+        return tr("agent.texte_x_tape", v1=texte[:30]), json.dumps(
             [avant[0], avant[2] if len(avant) > 2 else None, champ, texte], ensure_ascii=False) \
             if avant and champ is not None else None
     elif cle == "n8n__execute_workflow":
@@ -2006,7 +2006,7 @@ class Agent:
                 if not self._temoin:
                     _journaliser("geste__confirme", {"outil": g["cle"], "cible": etats.cible(g["arguments"])},
                                  trouve[1], mission=self._id_mission, etat=trouve[0])
-                await self.signaler({"type": "a_verifier", "texte": f"✓ Vérifié : {trouve[1]}."
+                await self.signaler({"type": "a_verifier", "texte": tr("agent.verifie_ok", v1=trouve[1])
                                      if trouve[0] == "reussi" else tr("agent.verifie_pas_fait", v1=trouve[1])})
             elif not g["dit"]:
                 g["dit"] = True
@@ -2046,7 +2046,7 @@ class Agent:
             if cible is None and geste[0] == "n8n__execute_workflow" and (numero := etats.execution(texte)):
                 cible, repere = f"n8n {a.get('workflowId')} {numero}", f"exécution {numero}"   # exigence 2
             elif controle == "envoi":
-                repere = "à " + ", ".join(sorted(_destinataires(a)))   # Q3 : le destinataire, dans la fenetre
+                repere = tr("agent.a_destinataires") + ", ".join(sorted(_destinataires(a)))   # Q3 : le destinataire, dans la fenetre
             elif cible and cible != libelle:
                 repere = os.path.basename(os.path.dirname(cible)) or None   # 9H : le dossier
             issues.append({"ident": ident, "rang": rang, "libelle": libelle, "cible": os.path.normcase(cible or ident),
@@ -2113,13 +2113,14 @@ class Agent:
             if x["cible"] not in cibles.setdefault(l, []):
                 cibles[l].append(x["cible"])
         lignes = []
-        for etat, titre in (("reussi", "✅ Prouvé"), ("a_confirmer", "⚠ À confirmer"), ("echoue", "❌ Raté")):
+        for etat, titre in (("reussi", tr("agent.titre_prouve")), ("a_confirmer", tr("agent.titre_a_confirmer")),
+                            ("echoue", tr("agent.titre_rate"))):
             elements = []
             for l, x, d in vus.values():
                 if x["etat"] != etat:
                     continue
                 if len(cibles[l]) > 1:   # meme nom, cibles differentes : un repere, jamais un objet sur Telegram
-                    l = f"{l} {cibles[l].index(x['cible']) + 1}" if l in ("mail", "texte tapé") else \
+                    l = f"{l} {cibles[l].index(x['cible']) + 1}" if l in ("mail", tr("agent.texte_tape")) else \
                         f"{l} ({x['repere']})" if x["repere"] else l
                 elements.append(f"{l} ({d})" if d else l)
             if elements:
@@ -2490,8 +2491,7 @@ class Agent:
         self._faits += juge.faits(self._constats)
         if self._constats:
             self._alertes.append(f"{etiquettes.ALERTE_RELECTEUR} : {len(self._constats)} point(s)")
-            await self.signaler({"type": "reflexion", "texte": f"\n(Relecteur : {len(self._constats)} point(s) à "
-                                                               "vérifier.)\n"})
+            await self.signaler({"type": "reflexion", "texte": tr("agent.relecteur_points", v1=len(self._constats))})
         return juge.liste(self._constats)
 
     def _sorte_du_tour(self, relu):
@@ -2542,10 +2542,12 @@ class Agent:
                  "erreurs": sum(r.startswith(etiquettes.ERREUR) for r in resultats)}
 
         def s(x):
-            return f"{x:.1f}".replace(".", ",") + " s" if x < 10 else f"{x:.0f} s"
+            return f"{x:.1f}".replace(".", tr("reponses_directes.virgule")) + " s" if x < 10 else f"{x:.0f} s"
         n_tours = sum(n for n, _ in t["tours"].values())
-        morceaux = [f"modèle {s(modele)} ({n_tours} tour{'s' if n_tours > 1 else ''})" if n_tours else
-                    tr("agent.sans_le_modele"), f"outils {s(outils)}", f"programme {s(temps['programme'])}"]
+        pluriel = "s" if n_tours > 1 else ""
+        morceaux = [tr("agent.chrono_modele", v1=s(modele), v2=n_tours, v3=pluriel) if n_tours else
+                    tr("agent.sans_le_modele"), tr("agent.chrono_outils", v1=s(outils)),
+                    tr("agent.chrono_programme", v1=s(temps['programme']))]
         if attente >= 0.5:
             morceaux.append(tr("agent.attente_de_ta_reponse", v1=s(attente)))
         if chauffe_s >= 0.5:
@@ -3728,7 +3730,7 @@ class Agent:
         vise = f" « {str(a['subject'])[:60]} »" if a.get("subject") else ""
         cible = etats.cible(a)
         cible = ", ".join(map(str, cible)) if isinstance(cible, list) else str(cible)
-        self._retenir_a_confirmer(cle, a, f"⚠ À vérifier : {cle.replace('__', ' › ')}{vise}"
+        self._retenir_a_confirmer(cle, a, tr("agent.a_verifier_geste", v1=cle.replace('__', ' › '), v2=vise)
                                   + (f" ({os.path.basename(cible) or cible})" if cible else "")
                                   + tr("agent.est_peut_etre_fait_aucune"), depuis, ident=appel["id"],
                                   reference=etats.reference(cle, resultat))
@@ -4094,7 +4096,7 @@ class Agent:
         if inconnus:
             return (tr("agent.aucun_mail_lu_dans_cette", v1=', '.join(inconnus)), liste)
         if any(nomme(*v) for v in lus.values()):   # une liste de mails a ete annoncee : chaque numero doit en etre
-            ecarts = [f"{i} est « {lus[i][0][:80]} » de {lus[i][1][:60]}" for i in ids if not nomme(*lus[i])]
+            ecarts = [tr("agent.mail_est_de", v1=i, v2=lus[i][0][:80], v3=lus[i][1][:60]) for i in ids if not nomme(*lus[i])]
             if ecarts:
                 return (tr("agent.ces_mails_ne_sont_pas") + " ; ".join(ecarts) + tr("agent.rien_n_a_ete_deplace"), liste)
         return None, liste
@@ -4855,10 +4857,10 @@ class Agent:
         if self._n8n_externe:
             return (tr("agent.une_mission_lancee_par_n8n"))
         if cle in N8N_EN_SERVICE:
-            quoi = {"n8n__publish_workflow": tr("agent.publier_mettre_en_service"), "n8n__unpublish_workflow": "dépublier (arrêter)",
+            quoi = {"n8n__publish_workflow": tr("agent.publier_mettre_en_service"), "n8n__unpublish_workflow": tr("agent.depublier_arreter"),
                     "n8n__archive_workflow": "archiver"}[cle]
             infos["niveau"], infos["accord_utilisateur"] = "demander", True
-            infos["motif"] = f"Workflow n8n à {quoi} : {await self._nom_n8n(arguments.get('workflowId'))}."
+            infos["motif"] = tr("agent.workflow_n8n_a", v1=quoi, v2=await self._nom_n8n(arguments.get('workflowId')))
             return None
         if cle == "n8n__create_workflow_from_code":
             return None   # il nait non publie : rien ne tourne
@@ -5771,8 +5773,7 @@ class Agent:
             if risque:
                 infos["niveau"], infos["accord_utilisateur"], infos["sas"] = "demander", True, True
                 infos["motif"] = " ".join(filter(None, (
-                    infos.get("motif"), f"Cette mission a lu un contenu exterieur ({self._drapeau}) : action a risque "
-                                        f"({risque}), ton accord est demande.")))
+                    infos.get("motif"), tr("agent.contenu_exterieur_action_a_risque", v1=self._drapeau, v2=risque))))
             elif cle.endswith("__send_email"):
                 infos["accord_utilisateur"] = True
         # 8k (30/11/2026) : un geste lourd sans aucun mot en commun avec la demande (contrat) est
@@ -5787,9 +5788,8 @@ class Agent:
         # d'une tache planifiee cite la phrase de sa demande qui la justifie, ou dit qu'aucune ne la demande
         if infos["niveau"] == "demander" and cle == "planificateur__planifier_tache" and self._contrat:
             phrase = contrat.phrase_tache(" ".join([self._contrat["objectif"], *self._contrat["precisions"]]))
-            infos["motif"] = " ".join(filter(None, (infos.get("motif"), f"Demandé par ta phrase : « {phrase[:200]} »."
-                                                    if phrase else "Aucune phrase de ta demande ne demande une tâche "
-                                                                   "du planificateur d'Agent Local.")))
+            infos["motif"] = " ".join(filter(None, (infos.get("motif"), tr("agent.demande_par_ta_phrase", v1=phrase[:200])
+                                                    if phrase else tr("agent.aucune_phrase_ne_demande_une_tache"))))
         # 8w : logiciels, registre en ecriture, arret force : un accord a part meme avec l'accord de mission
         if cle in _LOGICIELS or (cle == "windows__Registry" and mode not in ("get", "list")) \
                 or (cle == "windows__Process" and mode == "kill"):

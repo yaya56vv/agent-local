@@ -1,0 +1,29 @@
+---
+name: bilan-sante-pc
+description: "Faire un bilan de santé du PC : lectures sante__ et materiel__ (matériel, températures, incidents, disques, démarrage, périphériques), comparaison aux dernières versions (pilote graphique, Windows), second avis du cloud seulement sur demande, rapport Word dans le dossier des bilans, et relecture de chaque chiffre contre le résultat brut. À utiliser quand l'utilisateur demande un bilan, un état des lieux, un diagnostic de sa machine, ou si son pilote ou Windows est à jour."
+quand: "Fais un bilan de santé complet de mon PC : disques, version de Windows, pilote graphique | Fais un rapide bilan de santé de mon PC : températures et espace disque libre | Fais un bilan complet de la santé du PC et range le résultat dans Documents | Comment va mon PC ? | Est-ce que mon ordinateur est en bonne santé ?"
+pas_pour: "lire, lister ou supprimer un ancien fichier de bilan (→ aucune fiche) ; un plan d'entretien (→ audit-entretien-pc) ; seulement les températures (→ temperatures-du-pc) ; seulement la place sur un disque (→ verifier-espace-disque)"
+---
+## Quand l'utiliser
+Quand l'utilisateur demande un bilan de santé, un diagnostic, un état des lieux de son PC, de vérifier ses disques, sa version de Windows, ses pilotes graphiques ou sa durée de fonctionnement, ou simplement si un pilote ou Windows est à jour.
+
+## Etapes
+1. Planifier la mission avec plan_mission : lectures de l'état du PC, comparaison aux dernières versions, (si demandé) rapport à rédiger et enregistrer. Noter les faits bruts avec noter, DANS LE MÊME TOUR que l'action suivante.
+2. BILAN COMPLET : les 8 lectures (fiche du matériel, températures, incidents graves des 30 derniers jours, événements des 7 derniers jours, périphériques en erreur, programmes gourmands, santé des disques, démarrage de Windows) sont FAITES PAR AGENT LOCAL au début de la mission (procédure de cette fiche) : leurs résultats sont déjà dans la conversation, ne les relance pas ; une lecture en échec peut être retentée une fois. sante__fiche_materiel donne la build complète de Windows, la version et la date du pilote de chaque carte graphique et le dernier démarrage au format ISO ; sante__sante_disques donne aussi l'espace libre de chaque volume à lettre. Pour un bilan rapide (lectures non lancées par Agent Local), lance toi-même les lectures utiles en UN SEUL tour.
+3. Récupérer les dernières versions disponibles (les deux recherches ensemble, dans le même tour). Pilote graphique : rechercher_web « dernière version pilote <marque et modèle de la carte> Windows 11 <mois année> » ; citer la source. Windows 11 : la page Microsoft Learn « Windows 11 release information » (colonne de la dernière build de la version en tête), puis vérifier s'il y a eu un Patch Tuesday plus récent que la date de la page.
+4. Second avis du cloud : SEULEMENT si l'utilisateur l'a demandé lui-même (il nomme le cloud ou le conseiller). Alors : cloud__demander_au_cloud avec les faits mesurés et ton analyse, comparer, corriger et dire dans le rapport ce que le second avis a changé. Sinon, ne pas l'appeler (le programme le refuserait) ; pour un bilan complet, le proposer en une phrase à la fin.
+5. Classer les constats : un incident marqué « SEMBLE AVOIR CESSE » est « résolu ou en sommeil » ; une erreur que l'utilisateur a déjà dite connue n'est pas présentée comme nouvelle ; chaque action proposée cite le chiffre mesuré qui la justifie. Plan du rapport : fiche de la machine, verdict global, sections (températures, disques, incidents, erreurs récurrentes, périphériques, démarrage, mises à jour avec leurs sources), plan d'action en 3 niveaux (urgent / conseillé / facultatif).
+6. Si un rapport est demandé : le CRÉER avec bureautique__creer_word dans le sous-dossier Bilans de ton dossier de sortie, avec un nom clair et la date (ex. Bilan_sante_PC_aaaa-mm-jj.docx). Ne jamais annoncer un fichier « créé » sans avoir appelé l'outil de création dans cette conversation.
+7. AVANT de rendre : relire chaque chiffre, version, date, nom et conclusion CONTRE LE RÉSULTAT BRUT de l'outil (pas le bloc-notes) : colonnes libre / utilisé / total bien lues, unités cohérentes, version installée distincte de la dernière disponible ; ne jamais affirmer un état (« au repos ») que les données ne prouvent pas.
+8. Réponse finale : verdict global en une phrase, les 3 points les plus importants (dont la mise à jour en attente s'il y en a une), les fichiers créés avec leurs chemins exacts, et une proposition d'action.
+
+## Pieges a eviter
+- Ne pas confondre la version installée avec la dernière build disponible : elles peuvent être égales (à jour) ou différentes (à mettre à jour).
+- Si le numéro de build exact du dernier Patch Tuesday n'est pas confirmé par les sources, ne pas l'affirmer : écrire « à vérifier lors de la prochaine session Windows Update ».
+- Ne pas attribuer à une version (de Windows ou d'un pilote) une date de fin de support ou une correction trouvée pour une version voisine.
+- nvidia-smi peut tronquer le nom de la carte ; la fiche du matériel peut dire « Failed to initialize NVML » : le nom et la date du pilote lus par Win32_VideoController font alors foi.
+- Le petit volume système sans lettre (récupération, environ 1 Go) n'est pas un disque de l'utilisateur : l'ignorer.
+- Le registre ProductName peut dire « Windows 10 » sur une build 22000 ou plus, qui est Windows 11 : la build fait foi ; le signaler en note plutôt que de cacher l'écart.
+- Les maxima de température sont « depuis le démarrage » : un maximum élevé sous forte charge n'est pas une surchauffe ; écrire « actuellement » et le maximum, et qualifier selon le contexte.
+- Le PIÈGE PRINCIPAL : annoncer un fichier « créé » sans avoir appelé l'outil de création (creer_word) dans cette conversation.
+- Pour corriger un rapport Word créé pendant la mission, utiliser bureautique__remplacer_dans_word (fichiers__edit_file refuse les .docx).

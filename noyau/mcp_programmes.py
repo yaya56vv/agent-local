@@ -65,7 +65,7 @@ def _powershell(script):
 @serveur.tool(annotations=LECTURE, description=tr("outil.programmes.lister_programmes"))
 def lister_programmes(filtre: str = "") -> str:
     noms = [n for n, _ in _catalogue() if _simple(filtre) in _simple(n)]
-    return f"{len(noms)} programme(s) :\n" + "\n".join(noms) if noms else tr("mcp_programmes.aucun_programme_ne_correspond")
+    return tr("mcp_programmes.n_programmes", v1=len(noms)) + "\n".join(noms) if noms else tr("mcp_programmes.aucun_programme_ne_correspond")
 
 
 @serveur.tool(annotations=LECTURE, description=tr("outil.programmes.programmes_ouverts"))

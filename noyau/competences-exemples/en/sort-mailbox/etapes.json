@@ -1,0 +1,21 @@
+{
+  "demande": "\\b(?:sort|sorting|clean|clean up|tidy|ads?|adverts?|promotions?|spam)\\b.{0,60}\\b(?:e-?mails?|mails?|inbox|mailbox|yahoo|gmail)\\b|\\b(?:e-?mails?|mails?|inbox|mailbox|yahoo|gmail)\\b.{0,60}\\b(?:sort|sorting|clean|clean up|tidy|ads?|adverts?|promotions?|spam)\\b|newsletter",
+  "sauf": "\\b(move|yes|go ahead|approved?|automations?|workflows?|n8n)\\b",
+  "etapes": [
+    {
+      "titre": "Read the email headers",
+      "outils": [
+        "gmail__list_emails_metadata",
+        "yahoo__list_emails_metadata"
+      ]
+    },
+    {
+      "titre": "Present the sort to the user and wait for their agreement",
+      "reponse": "fin",
+      "bloque": [
+        "gmail__move_emails",
+        "yahoo__move_emails"
+      ]
+    }
+  ]
+}

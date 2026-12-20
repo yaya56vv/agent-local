@@ -225,7 +225,7 @@ _LIBELLES = (("move_emails", "mail(s) déplacé(s)"), ("send_email", "mail(s) en
              ("executer_powershell", "commande(s) PowerShell"), ("windows__PowerShell", "commande(s) PowerShell"),
              ("windows__", tr("filet.action_s_dans_windows")), ("logiciels__", tr("filet.logiciel_s_installe_s_ou")),
              ("navigateur__", tr("filet.action_s_dans_le_navigateur")), ("n8n__", "workflow(s) n8n"),
-             ("hermes__", "mission(s) confiée(s) à Hermès"), ("memoire__", tr("filet.changement_s_du_carnet_a")),
+             ("hermes__", tr("filet.missions_confiees_a_hermes")), ("memoire__", tr("filet.changement_s_du_carnet_a")),
              ("competences__", tr("filet.changement_s_de_fiche_a")))
 _LECTURE = re.compile(r"__(chercher|rechercher|lire|lister|search|get|list|read)", re.IGNORECASE)
 _SORTES = ((".docx", "Word"), (".doc", "Word"), (".xlsx", "Excel"), (".xls", "Excel"), (".csv", "Tableau"),
@@ -293,16 +293,16 @@ def _ligne(dossier, f):
     if not _change(dossier, f):
         return None
     nom = os.path.basename(f["chemin"])
-    sorte = "Dossier" if f.get("apres") == "dossier" else next(
-        (s for ext, s in _SORTES if nom.lower().endswith(ext)), "Fichier")
+    sorte = tr("filet.dossier") if f.get("apres") == "dossier" else next(
+        (s for ext, s in _SORTES if nom.lower().endswith(ext)), tr("filet.fichier"))
     if not f["existait"]:
-        return f"{sorte} créé : {nom}"
+        return tr("filet.sorte_creee", v1=sorte, v2=nom)
     return f"{sorte} {'déplacé ou mis à la Corbeille' if f.get('apres', 0) is None else 'modifié'} : {nom}"
 
 
 def heure(quand):
     """2026-11-29T14:32:05 -> « 29/11 à 14 h 32 »."""
-    return f"{quand[8:10]}/{quand[5:7]} à {quand[11:13]} h {quand[14:16]}" if len(quand) >= 16 else quand
+    return tr("filet.jour_heure", j=quand[8:10], mois=quand[5:7], h=quand[11:13], m=quand[14:16]) if len(quand) >= 16 else quand
 
 
 def _missions():
@@ -517,7 +517,7 @@ def trouver(texte, journal=None):
     if h:
         d = re.search(r"(\d{1,2})/(\d{1,2})", str(texte))
         cle = f"{int(h.group(1)):02d} h {h.group(2)}"
-        jour = f"{int(d.group(1)):02d}/{int(d.group(2)):02d} à " if d else ""
+        jour = tr("filet.jour_a", j=f"{int(d.group(1)):02d}", mois=f"{int(d.group(2)):02d}") if d else ""
         return [p for p in points(journal) if f"{jour}{cle}" in p["libelle"]][:5]
     cherches, notes = mots(texte), []
     for p in points(journal):

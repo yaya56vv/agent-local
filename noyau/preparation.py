@@ -138,7 +138,7 @@ def controler(config, etats):
 
 
 def ligne(problemes):
-    return "✅ Prêt" if not problemes else "⚠ Prêt, sauf : " + ", ".join(problemes)
+    return tr("preparation.pret") if not problemes else tr("preparation.pret_sauf") + ", ".join(problemes)
 
 
 def internet_coupe(problemes, cloud_joignable, telegram_repond):

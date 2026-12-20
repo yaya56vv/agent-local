@@ -578,7 +578,7 @@ async def passer(fabriquer_agent, moteur, signaler, url, origine="commit", annul
 # ---------- le bilan ----------
 def ligne(r):
     """« 🧪 Banc d'essai : 4 sur 4 » ou ce qui a echoue, et ce qui a ete fait."""
-    texte = f"🧪 Banc d'essai : {r['reussis']} sur {r['total']}"
+    texte = tr("banc.resultat_du_banc", v1=r['reussis'], v2=r['total'])
     rates = [d for d in r["details"] if not d["ok"]]
     if rates:
         texte += " — " + " ; ".join(f"{d['nom']} : {d['raison']}" for d in rates)

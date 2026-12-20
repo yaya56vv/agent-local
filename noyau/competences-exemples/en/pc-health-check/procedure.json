@@ -1,0 +1,51 @@
+{
+  "demande": "\\b(?:health )?check[- ]?up\\b.{0,40}\\b(?:pc|computer|health)\\b|\\bhealth (?:check|report)\\b|\\b(?:pc|computer)\\b.{0,20}\\bhealth\\b",
+  "sauf": "\\b(quick|only|just)\\b|\\bno (?:health )?check",
+  "parametres": {},
+  "etapes": [
+    {
+      "titre": "Hardware sheet",
+      "outil": "sante__fiche_materiel",
+      "arguments": {}
+    },
+    {
+      "titre": "Temperatures",
+      "outil": "sante__temperatures",
+      "arguments": {}
+    },
+    {
+      "titre": "Serious incidents of the last 30 days",
+      "outil": "sante__incidents_graves",
+      "arguments": {
+        "jours": 30
+      }
+    },
+    {
+      "titre": "Events of the last 7 days",
+      "outil": "sante__evenements_recents",
+      "arguments": {
+        "heures": 168
+      }
+    },
+    {
+      "titre": "Devices in error",
+      "outil": "materiel__peripheriques_en_erreur",
+      "arguments": {}
+    },
+    {
+      "titre": "Heavy programs",
+      "outil": "sante__processus_gourmands",
+      "arguments": {}
+    },
+    {
+      "titre": "Disk health",
+      "outil": "sante__sante_disques",
+      "arguments": {}
+    },
+    {
+      "titre": "What starts with Windows",
+      "outil": "sante__demarrage_windows",
+      "arguments": {}
+    }
+  ]
+}

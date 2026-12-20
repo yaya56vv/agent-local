@@ -326,7 +326,7 @@ def texte_pour_le_modele(e):
     etapes, appels, pieges = json.loads(e["etapes"]), json.loads(e["appels"]), json.loads(e["pieges"])
     texte = (tr("exemples.exemple_d_une_mission_semblable", v1=e['reussites'], v2=e['meilleure_duree'], v3=e['demande'])
              + ((tr("exemples.plan_suivi") + " ; ".join(f"{i}. {x}" for i, x in enumerate(etapes, 1)) + "\n") if etapes else "")
-             + "Outils, dans l'ordre : " + " ; ".join(appels) + "\n"
+             + tr("exemples.outils_dans_l_ordre") + " ; ".join(appels) + "\n"
              + ((tr("exemples.pieges_evites") + " ; ".join(pieges) + "\n") if pieges else "")
              + tr("exemples.inspire_toi_de_ce_chemin"))
     return texte
