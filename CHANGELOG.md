@@ -43,6 +43,9 @@ This version also contains the ninfer engine prepared for a 1.1.0 that was never
 - Hermes, Telegram, voice and dictation: they load without error without being configured, and the agent starts with each of them turned on, then with all four together, in French and in English. A missing Hermes says so; a voice message received on Telegram without dictation installed gets "I failed to transcribe this voice message".
 - **Not tried for real for this version**: a real mission given to Hermes (Hermes was not installed), a real Telegram bot, reading aloud, Whisper dictation, email (Gmail, Yahoo), n8n, the browser, Windows-MCP, the cloud advisor, offline Wikipedia, repairs, the llama.cpp engine, a blank Windows account (the fresh installation was made on a PC that was already set up), a graphics card other than the RTX 3090.
 
+**Known limitations**
+- After a language change, the voice stays the one of the first language chosen: run the first-launch assistant again to pick one in the new language.
+
 ## 1.0.3 (December 2026)
 
 - The optional Hermès module had not started since 1.0.0: its tool server stopped at launch on an error (`NameError: name 'tr' is not defined`), so Hermès's tools were missing from the agent. Fixed.

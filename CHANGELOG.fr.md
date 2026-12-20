@@ -43,6 +43,9 @@ Cette version contient aussi le moteur ninfer préparé pour une 1.1.0 qui n'a j
 - Hermès, Telegram, voix et dictée : chargés sans erreur sans être configurés, et l'agent démarre avec chacun d'eux activé, puis avec les quatre ensemble, en français et en anglais. Hermès absent le dit ; un message vocal reçu sur Telegram sans la dictée installée reçoit « Je n'ai pas réussi à transcrire ce message vocal ».
 - **Pas essayés en vrai pour cette version** : une vraie mission confiée à Hermès (Hermès n'était pas installé), un vrai robot Telegram, la lecture à voix haute, la dictée par Whisper, la messagerie (Gmail, Yahoo), n8n, le navigateur, Windows-MCP, le conseiller cloud, Wikipédia hors ligne, les réparations, le moteur llama.cpp, un compte Windows vierge (l'installation neuve a été faite sur un PC déjà équipé), une autre carte que la RTX 3090.
 
+**Limites connues**
+- Après un changement de langue, la voix garde celle de la première langue choisie : relancez l'assistant de premier lancement pour en prendre une dans la nouvelle langue.
+
 ## 1.0.3 (décembre 2026)
 
 - Le module facultatif Hermès ne démarrait plus depuis la 1.0.0 : son serveur d'outils s'arrêtait au lancement sur une erreur (`NameError: name 'tr' is not defined`), et les outils d'Hermès manquaient donc à l'agent. Corrigé.
