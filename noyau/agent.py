@@ -351,6 +351,11 @@ _MOTIF_BUREAUTIQUE = ("arreter de force le programme ou l'utilisateur a peut-etr
 
 # Ecrire dans un document que l'utilisateur a ouvert (renforcement, reparation 8d : Lentilles ecrites pendant que Calc affichait
 # le tableau ; la fiche dit de demander a l'utilisateur de le fermer) : refuse tant que son verrou existe
+# Banc d'essai (decision de l'utilisateur du 20/12/2026) : ce qu'un temoin peut faire sans accord dans sa seance d'essai,
+# a tous les niveaux : creer ou modifier un fichier, rien d'autre (ni effacer, ni deplacer, ni envoyer, ni installer).
+_ECRIT_TEMOIN = ("fichiers__write_file", "fichiers__edit_file", "fichiers__create_directory", "bureautique__creer_word",
+                 "bureautique__creer_excel", "bureautique__modifier_excel", "bureautique__remplacer_dans_word",
+                 "pdf__creer_pdf", "pdf__assembler_pdf", "pdf__extraire_pages", "pdf__remplir_formulaire")
 _ECRIT_DOCUMENT = ("bureautique__modifier_excel", "bureautique__remplacer_dans_word", "fichiers__write_file",
                    "fichiers__edit_file", "bureautique__creer_word", "bureautique__creer_excel")   # 8t : remplacer
 
@@ -5312,11 +5317,34 @@ class Agent:
         if not outil or outil["serveur"] not in self._temoin["serveurs"] \
                 or cle in ("terminal__mettre_a_la_corbeille", "terminal__executer_en_administrateur"):
             return refus
-        if not outil["lecture"] and cle != "terminal__executer_powershell":   # le terminal a son propre tri
-            chemins = list(filet.chemins(arguments))
-            if not chemins or not all(_dans_zone(os.path.normcase(c), [self._temoin["dossier"]]) for c in chemins):
-                return "REFUS (banc d'essai) : une mission temoin n'ecrit que dans le dossier d'essai."
+        # renforcement (20/12/2026) : tout ce qui n'est pas une lecture passe par le seul critere de la seance prouvee,
+        # liens resolus ; une commande PowerShell qui n'est pas une lecture aussi (Corbeille, geste leger, archive ailleurs)
+        lit = _powershell_lecture(arguments.get("commande")) if cle == "terminal__executer_powershell" else outil["lecture"]
+        if not lit and not self._ecrit_dans_sa_seance(cle, arguments):
+            return ("REFUS (banc d'essai) : une mission temoin ne fait que creer ou modifier un fichier de sa seance "
+                    "d'essai ; rien n'a ete fait.")
         return None
+
+    def _ecrit_dans_sa_seance(self, cle, arguments):
+        """Banc d'essai (decision de l'utilisateur du 20/12/2026) : un temoin lance par le banc cree ou modifie un fichier
+        de la seance d'essai du banc en cours, dont l'origine est prouvee comme dans la 9N (banc.seance_prouvee) : outils
+        de _ECRIT_TEMOIN, ou archive neuve en forme exacte (_archive_neuve, cible absente). Chaque chemin, lien resolu, est
+        dans cette seance, jamais la seance elle-meme ni son marqueur."""
+        if cle == "terminal__executer_powershell":
+            archive = _archive_neuve(arguments.get("commande"))
+            if not archive or os.path.lexists(archive[0]):
+                return False
+            arguments = {"cible": archive[0], "sources": archive[1]}
+        elif cle not in _ECRIT_TEMOIN:
+            return False
+        if not self._temoin or not (seance := banc.seance_prouvee()):
+            return False
+        if os.path.normcase(os.path.realpath(self._temoin["dossier"])) != os.path.normcase(seance):
+            return False
+        chemins = [os.path.realpath(c) for c in filet.chemins(arguments)]
+        return bool(chemins) and all(
+            _dans_zone(c, [seance]) and os.path.normcase(c) != os.path.normcase(seance)
+            and os.path.basename(c) != banc.MARQUE for c in chemins)
 
     async def _executer(self, appel):
         cle = appel["function"]["name"]
@@ -5921,6 +5949,11 @@ class Agent:
             infos["niveau"], infos["accord_utilisateur"], infos["toujours"] = "demander", True, None
             infos["motif"] = " ".join(filter(None, (deja, "Ce geste a peut-être déjà été fait. "
                                                           "Le refaire demande ton accord.")))
+        # Banc d'essai (20/12/2026) : le temoin refuse toute demande d'accord ; il cree ou modifie sans accord les seuls
+        # fichiers de sa seance d'essai prouvee, a tous les niveaux (jamais ce qui garde l'accord de l'utilisateur)
+        if infos["niveau"] == "demander" and not infos.get("accord_utilisateur") \
+                and self._ecrit_dans_sa_seance(cle, arguments):
+            infos["niveau"], infos["motif"], infos["toujours"] = "auto", "Banc d'essai : fichier de la séance d'essai.", None
         # Garde-fou 11 (version publique) : pendant une tache planifiee, personne ne surveille ; aux niveaux Prudent et
         # Equilibre, seules les lectures s'executent.
         if self.tache_planifiee and not lecture and self.auth.get("taches_planifiees_lecture_seule"):

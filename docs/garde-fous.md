@@ -33,6 +33,8 @@ Always keep their own approval, even with "Whole mission" or "I'm stepping away"
 
 **"Always for this action"** (button of an approval request, at all three levels): the same tool on the same exact target then passes without approval. Never for administrator actions, repairs, Hermes, force-closing, putting in service, modifying or testing an n8n workflow, or after external content. The list can be reviewed and removed in the "Permanent approvals" panel.
 
+**Test bench**: a test mission started by the bench refuses every approval request. At every level, it creates or modifies without approval only the files of the current bench's test session, whose origin is proven (real path, no link or junction, session marker), including a new archive; it can do nothing else but read: it never deletes, moves, sends, installs, or writes anywhere else.
+
 ## Always active
 
 1. **Forbidden zone** (safeguards 1 and 6): the installation folder (code, settings, notebook, conversations) cannot be read or modified by any tool. A PowerShell command, a Hermes mission or a path that mentions it is refused, however it is written (`/` or `\`, variables `%USERPROFILE%` and `$env:USERPROFILE`, `~`, 8.3 short names).

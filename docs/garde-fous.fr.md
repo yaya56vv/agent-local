@@ -33,6 +33,8 @@ Gardent toujours leur propre accord, même avec « Toute la mission » ou « Je 
 
 **« Toujours pour ce geste »** (bouton d'une demande d'accord, aux trois niveaux) : le même outil sur la même cible exacte passe ensuite sans accord. Jamais pour l'administrateur, les réparations, Hermès, l'arrêt forcé, pour mettre en service, modifier ou tester un workflow n8n, ni après un contenu extérieur. La liste se relit et se retire dans le volet « Accords permanents ».
 
+**Banc d'essai** : un témoin lancé par le banc refuse toute demande d'accord. À tous les niveaux, il crée ou modifie sans accord les seuls fichiers de la séance d'essai du banc en cours, dont l'origine est prouvée (chemin réel, ni lien ni jonction, marqueur de la séance), y compris une archive neuve ; il ne peut rien faire d'autre que lire : jamais effacer, déplacer, envoyer, installer, ni écrire ailleurs.
+
 ## Toujours actifs
 
 1. **Zone interdite** (garde-fous 1 et 6) : le dossier d'installation (code, réglages, carnet, conversations) ne peut être ni lu ni modifié, par aucun outil. Une commande PowerShell, une mission Hermès ou un chemin qui le cite sont refusés, quelle que soit leur écriture (`/` ou `\`, variables `%USERPROFILE%` et `$env:USERPROFILE`, `~`, nom court `8.3`).

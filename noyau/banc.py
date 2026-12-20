@@ -164,11 +164,27 @@ def preparer_dossier():
 
 
 def _seance_sure(info):
-    """9N (Q5, la seule fonction ajoutee) : None si le dossier est bien la seance notee au carnet, sinon la raison d'en
-    douter. Au moindre doute rien n'est efface : seance encore active, chemin redirige, lien ou jonction (la seance ou
-    un element), dossier substitue, marqueur absent ou different, element plus ancien que la seance."""
-    if _EN_COURS:
-        return "séance encore active"
+    """9N (Q5) : None si le dossier est bien la seance notee au carnet, sinon la raison d'en douter. Au moindre doute
+    rien n'est efface : seance encore active, ou origine non prouvee (_origine)."""
+    return "séance encore active" if _EN_COURS else _origine(info)
+
+
+def seance_prouvee():
+    """Le chemin reel de la seance du banc en cours si son origine est prouvee comme pour l'effacer (_origine), sinon
+    None. Sert au temoin qui ecrit sans accord dans sa seance (decision de l'utilisateur du 20/12/2026)."""
+    brut = _etat("seance")
+    if not _EN_COURS or SEANCE is None or not brut:
+        return None
+    info = json.loads(brut)
+    try:
+        return None if info["chemin"] != str(SEANCE) or _origine(info) else info["reel"]
+    except OSError:
+        return None
+
+
+def _origine(info):
+    """Le dossier est bien la seance notee au carnet (None), sinon la raison d'en douter : chemin redirige, lien ou
+    jonction (la seance ou un element), dossier substitue, marqueur absent ou different, element plus ancien."""
     seance = info["chemin"]
     st = os.stat(seance, follow_symlinks=False)
     if os.path.normcase(os.path.realpath(seance)) != os.path.normcase(info["reel"]):
