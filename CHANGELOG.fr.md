@@ -2,6 +2,41 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 1.2.0 (décembre 2026)
+
+Cette version contient aussi le moteur ninfer préparé pour une 1.1.0 qui n'a jamais été publiée.
+
+**Moteur et modèle**
+- Avec une RTX 3090, le moteur **ninfer** est proposé d'office : le même modèle Qwen3.8-27B répond environ 2,5 fois plus vite qu'avec llama.cpp. C'est la version officielle v0.27.0 du projet, vérifiée par empreinte ; l'assistant contrôle le pilote NVIDIA (572.61 ou plus récent) et le runtime Microsoft Visual C++ 2022. Le bouton « Moteur » passe de l'un à l'autre.
+- Ce que ninfer a déjà lu est gardé sur le disque pour reprendre plus vite (dossier et taille dans Réglages → Modèle → Options expertes) ; après 8 minutes sans demande, ninfer rend la mémoire de la carte.
+- Surveillance de la chaleur de la carte du modèle : réflexion plus courte à 94 °C, pause à 100 °C, reprise à 90 °C.
+- Réflexion dosée selon l'étape : longue au départ et après une erreur, courte après un geste simple.
+
+**Une mémoire qui apprend**
+- Après la réponse, quand le PC est calme, l'agent relit la mission et en tire des leçons, visibles dans le volet « Ce que j'ai appris » (Retirer / Remettre).
+- Exploration de vos dossiers, rêve qui range le carnet, bibliothécaire qui signale les souvenirs inutiles ou périmés (rien n'est retiré sans vous), exemples de missions réussies.
+- 21 fiches de méthode fournies, en français et en anglais (bilan de santé, carte du PC, lettre ou CV, tri des mails…). Trois répondent sans le modèle, en une seconde : températures, espace disque, programmes ouverts.
+- Outils forgés : l'agent peut écrire un petit outil de calcul ou de transformation qu'il réutilise (code contrôlé, liste blanche de bibliothèques).
+
+**Des réponses contrôlées**
+- Ce que vous avez demandé est noté au départ et vérifié à la fin : fichier attendu, interdits comme « sans envoyer ».
+- Après une action, le programme cherche lui-même la preuve (document relu, mail retrouvé dans les Envoyés, fenêtre fermée…) ; la réponse se termine par ✅ Prouvé, ⚠ À confirmer ou ❌ Raté.
+- Un succès annoncé sans geste, une promesse non tenue ou un chiffre sans source sont repérés par le programme, corrigés une fois, sinon signalés dans la réponse.
+- Un relecteur indépendant relit les missions qui produisent un fichier ou un mail ; le conseiller cloud vérifie la réponse quand vous dites que la mission est importante.
+
+**Vos accords**
+- « Toujours pour ce geste », « Toute la mission » et « Je m'absente », selon le niveau d'autonomie ; volet « Accords permanents ».
+- Marche arrière jusqu'à un point choisi de la journée ; file des missions ; message pendant une mission pour la guider.
+- Trois garde-fous de plus : le sas (12), les outils forgés (13), la lecture seule (14). Voir [docs/garde-fous.fr.md](docs/garde-fous.fr.md).
+
+**Autres**
+- PDF : conversion en PDF par LibreOffice (ou Stirling-PDF s'il est installé sur ce PC), lecture des pages scannées par la reconnaissance de texte de Stirling-PDF ; une page de PDF se regarde avec pypdfium2.
+- Banc d'essai après un changement, et propositions d'amélioration (Réglages → Autonomie, case décochée par défaut).
+- Rapport du soir : ce qui a raté dans la journée, rangé par symptôme.
+- Tout en anglais : fenêtre, messages, consigne du modèle, et les lectures du programme (refus, pannes, contrôles) dans les deux langues.
+- « Mes données » efface aussi tout ce que l'agent a appris.
+- Une installation existante garde ses règles et son moteur.
+
 ## 1.0.3 (décembre 2026)
 
 - Le module facultatif Hermès ne démarrait plus depuis la 1.0.0 : son serveur d'outils s'arrêtait au lancement sur une erreur (`NameError: name 'tr' is not defined`), et les outils d'Hermès manquaient donc à l'agent. Corrigé.

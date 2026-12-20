@@ -2,7 +2,7 @@
 
 **English: [modules.md](modules.md)**
 
-Toujours inclus : mémoire (carnet), fichiers, PDF, Word et Excel, terminal PowerShell, programmes, logiciels (winget), matériel, planificateur, artefacts. Les autres modules s'activent dans l'assistant ou dans **Réglages → Modules**. Un composant externe s'installe seulement après l'affichage de sa licence et votre case « J'accepte ».
+Toujours inclus : mémoire (carnet), fichiers, PDF, Word et Excel, terminal PowerShell, programmes, logiciels (winget), matériel, planificateur, artefacts, compétences et outils forgés. Les autres modules s'activent dans l'assistant ou dans **Réglages → Modules**. Un composant externe s'installe seulement après l'affichage de sa licence et votre case « J'accepte ».
 
 | Module | Ce qu'il fait | Ce qu'il installe | Données envoyées hors du PC |
 |---|---|---|---|

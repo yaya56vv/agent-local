@@ -22,7 +22,15 @@ Fenêtre (frontend/, pywebview)
 | `noyau/reglages.py` | seule porte d'entrée de la configuration : marqueurs de chemins, modules activés, niveaux d'autonomie, dossier de secrets |
 | `noyau/langue.py`, `langues/*.json` | tous les textes ; ajouter une langue = ajouter un fichier |
 | `noyau/etiquettes.py` | les étiquettes fixes (`ERREUR : `, `REFUS : `, `EN COURS`…) que le programme relit dans ses propres messages : jamais traduites, seul le texte qui les suit l'est |
-| `noyau/agent.py` | boucle de mission, outils internes (plan, artefacts, vision, bloc-notes), garde-fous 1 à 11 |
+| `noyau/agent.py` | boucle de mission, outils internes (plan, artefacts, vision, bloc-notes, question), garde-fous 1 à 14 |
+| `noyau/motifs.py` | les motifs qui lisent la demande ou la réponse du modèle : une table française et, à côté, une table anglaise |
+| `noyau/contrat.py`, `controle.py`, `annonces.py`, `etats.py`, `juge.py` | contrôles de la mission : ce qui a été demandé, chiffres sans source, faux succès, preuve de chaque geste (✅ ⚠ ❌), relecteur indépendant |
+| `noyau/apprentissage.py`, `reve.py`, `bibliotheque.py`, `exemples.py`, `exploration.py` | mémoire qui apprend : leçons de la relecture, rêve, bibliothécaire, exemples de missions réussies, exploration des dossiers |
+| `noyau/competences.py`, `procedures.py`, `enchainement.py`, `reponses_directes.py` | fiches de méthode, procédures de lecture lancées par le programme, étapes obligatoires, réponses sans le modèle |
+| `noyau/accords.py`, `file_missions.py`, `arriere_plan.py` | accords permanents, file des missions, la seule tâche de fond (relecture, exploration, rêve, banc) |
+| `noyau/moteurs.py`, `llm_ninfer.py`, `chauffe.py` | démarrage et arrêt du moteur (llama.cpp ou ninfer), client de ninfer, surveillance de la chaleur de la carte |
+| `noyau/banc.py`, `propositions.py`, `rapport.py` | banc d'essai après un changement, propositions d'amélioration, rapport du soir |
+| `noyau/processus.py` | le seul lanceur de programmes des serveurs MCP |
 | `noyau/llm.py` | client du modèle : flux continu, réflexion bornée, appels d'outils |
 | `noyau/pupitre_mcp.py` | branche les serveurs MCP et classe leurs outils |
 | `noyau/mcp_*.py` | serveurs MCP d'Agent Local (mémoire, terminal, PDF, bureautique, santé, réparation…) |
@@ -45,7 +53,8 @@ Tout est enregistré dans `noyau/donnees/` (ignoré par git, interdit à l'agent
 ## Choix techniques
 
 - **Modèle local servi par llama.cpp officiel** (b12193, CUDA 12.4) : aucune option propre à un fork. Le gabarit de conversation de Qwen est appliqué par le serveur ; les repères de cache (`message_delimiters`) ne sont envoyés que si `llm.reperes_messages` est activé (fork TurboQuant).
-- **Ou par ninfer** (version 1.1.0, RTX 3090 seulement) : `noyau/moteurs.py` démarre et arrête le moteur choisi (`lanceur.moteur`), `noyau/llm.py` reconnaît le moteur qui répond et passe à `noyau/llm_ninfer.py` (/v1/chat/completions en flux continu, amorce de réflexion transmise au gabarit `gabarit_ninfer_amorce.jinja`, plafond de réflexion par `thinking_budget`). Le bouton « Moteur » de la fenêtre bascule de l'un à l'autre quand les deux sont installés.
+- **Ou par ninfer** (version officielle v0.27.0, RTX 3090 seulement ; réserve de ce qu'il a lu sur le disque, veille après 8 minutes sans demande) : `noyau/moteurs.py` démarre et arrête le moteur choisi (`lanceur.moteur`), `noyau/llm.py` reconnaît le moteur qui répond et passe à `noyau/llm_ninfer.py` (/v1/chat/completions en flux continu, amorce de réflexion transmise au gabarit `gabarit_ninfer_amorce.jinja`, plafond de réflexion par `thinking_budget`). Le bouton « Moteur » de la fenêtre bascule de l'un à l'autre quand les deux sont installés.
 - **Mémoire de conversation ≥ 65 536 jetons** : la description des outils occupe à elle seule 15 000 à 27 000 jetons.
-- **Réflexion bornée** : 2 500 jetons au début d'une demande, 400 entre deux outils, pour garder l'agent rapide.
-- **Relecture avant de rendre** : une mission avec un plan de 3 étapes ou plus est relue une fois, chiffres comparés aux résultats bruts des outils.
+- **Réflexion dosée** : 1 500 jetons au début d'une demande (2 500 pour une demande difficile ou une image), puis 150 après un geste simple, 400 après un gros résultat, 1 200 après une erreur ou un refus, pour garder l'agent rapide.
+- **Relecture avant de rendre** : une mission avec un plan de 3 étapes ou plus est relue une fois, chiffres comparés aux résultats bruts des outils ; la relecture garde la même consigne et la même liste d'outils que la mission, pour que le moteur reprenne ce qu'il a déjà lu.
+- **Relecture de fin de mission** : après la réponse, quand le PC est calme, une seule tâche de fond relit la mission et en tire des leçons ; une nouvelle demande l'interrompt toujours.

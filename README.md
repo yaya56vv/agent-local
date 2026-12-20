@@ -50,7 +50,14 @@ It **asks for your approval** before anything that changes something or sends da
 - **Scheduler**: recurring tasks ("every morning at 8, give me the weather").
 - **Memory notebook**: it remembers what you tell it, recalls it automatically, and you can search it.
 - **Conversation history**: pick up any conversation where you left it.
-- **Skills**: it learns procedures and reuses them.
+- **Skills**: it learns procedures and reuses them; 21 method skills are included (health check, PC map, letter or CV, mail sorting…), in English and French.
+
+**It learns and checks itself**
+- **End-of-mission review**: when the PC is quiet, it reviews the mission and draws lessons from it, which you see and remove in the "What I have learned" pane.
+- **Proofs**: after an action, the program checks by itself that it happened (document read back, mail found in Sent, window closed…) and ends the answer with ✅ Proven, ⚠ To be confirmed or ❌ Failed.
+- **Checks**: what you asked for is checked at the end; a success announced without proof or a figure without a source is caught and flagged.
+- **Forged tools**: it writes small calculation tools and reuses them, after a check of their code.
+- **Undo** back to a chosen point, **mission queue**, **"I'm stepping away"**: approvals go to Telegram and the mission goes on.
 
 **You see everything it does**
 - The **live feed** shows its thoughts, its actions and its answers (with filters), a **STOP** button stops it at any time, and a gauge shows how full its memory is.
@@ -75,7 +82,7 @@ Agent Local needs an **NVIDIA graphics card**. The more video memory it has, the
 
 **Measured on 21/11/2026** — RTX 3090 (24 GB) alone, official llama.cpp b12193 (CUDA 12.4), Qwen3.8-27B UD-Q4_K_M + vision, 65,536 tokens, q8_0 cache: loaded in 15 s; 19.3 GB of video memory used; **41.5 tokens/s** for a short answer, 38.9 tokens/s with 9,000 tokens of context; context read at 1,400 tokens/s. Whisper large-v3 dictation on the **same** card: +2.2 GB (21.5 GB in total), a sentence transcribed in 1.8 s. With 131,072 tokens: 21.8 GB, same speed.
 
-**Measured on 26/11/2026, ninfer engine** (version 1.1.0, offered automatically with an RTX 3090) — same card, same Qwen3.8-27B model in .ninfer format, vision included: loaded in 13 s; 20 GB of video memory used with 65,536 tokens (3.4 GB left free for dictation); **about 100 tokens/s** in French and 115 to 190 for code, against 57 and 59 for llama.cpp on the same benchmark; a 14,000-token document read in 5 s (13 s with llama.cpp). That is about **2.5x faster**.
+**Measured on 26/11/2026, ninfer engine** (offered automatically with an RTX 3090; measured with an earlier version of ninfer, 1.2.0 uses the official v0.27.0 release) — same card, same Qwen3.8-27B model in .ninfer format, vision included: loaded in 13 s; 20 GB of video memory used with 65,536 tokens (3.4 GB left free for dictation); **about 100 tokens/s** in French and 115 to 190 for code, against 57 and 59 for llama.cpp on the same benchmark; a 14,000-token document read in 5 s (13 s with llama.cpp). That is about **2.5x faster**.
 Why at least 65,536 tokens? At every step, the agent re-reads the description of all its tools (about 15,000 to 27,000 tokens depending on the enabled modules).
 
 ### Requirements

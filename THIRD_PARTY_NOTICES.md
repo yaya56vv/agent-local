@@ -32,7 +32,7 @@ télécharge depuis leur source officielle après acceptation de leur licence pa
 | @modelcontextprotocol/server-filesystem 2.0.0 | files | MIT | npm | |
 | mcp-remote 0.15.2 | n8n bridge | MIT | npm | |
 | **n8n** | automations (optional) | **Sustainable Use License (not open source)** | Docker Hub (n8nio/n8n 2.46.6, pinned by digest), installed by the wizard after you accept its licence | personal or internal use only |
-| Hermes Agent (Nous Research) | external agent (optional) | MIT | installed by the user | acts outside Agent Local's safeguards |
+| Hermes Agent (Nous Research) | external agent (optional) | MIT | installed by the user | acts outside Agent Local's safeguards; the "cite your sources" and "six boxes" methods of the internet-search and sort-mailbox skills are adapted from its grounded-citations and email-inbox-triage skills (text only) |
 | OpenRouter | cloud advisor (optional) | OpenRouter terms | online service | paid; data sent to a third party, each sending needs approval |
 | Telegram Bot API | remote control (optional) | Telegram terms | online service | |
 | Python libraries (mcp, httpx, pywebview, pythonnet, python-docx, openpyxl, pillow, pypdf, pypdfium2 (PDFium), reportlab) | core | MIT / BSD / Apache-2.0 / PSF / MIT-CMU | PyPI | see requirements.txt |

@@ -2,7 +2,7 @@
 
 **🇫🇷 Version française : [modules.fr.md](modules.fr.md)**
 
-Always included: memory (notebook), files, PDF, Word and Excel, PowerShell terminal, programs, software (winget), hardware, scheduler, artifacts. Other modules activate in the assistant or in **Settings → Modules**. An external component installs only after its license is displayed and your checkbox « I agree » is checked.
+Always included: memory (notebook), files, PDF, Word and Excel, PowerShell terminal, programs, software (winget), hardware, scheduler, artifacts, skills and forged tools. Other modules activate in the assistant or in **Settings → Modules**. An external component installs only after its license is displayed and your checkbox « I agree » is checked.
 
 | Module | What it does | What it installs | Data sent outside the PC |
 |---|---|---|---|

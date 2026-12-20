@@ -50,7 +50,14 @@ Il **demande votre accord** avant toute action qui modifie quelque chose ou envo
 - **Planificateur** : tâches qui reviennent (« tous les matins à 8 h, donne-moi la météo »).
 - **Carnet de mémoire** : il retient ce que vous lui confiez, s'en souvient tout seul, et vous pouvez y chercher.
 - **Historique des conversations** : reprenez n'importe quelle conversation là où elle s'était arrêtée.
-- **Compétences** : il apprend des façons de faire et les réutilise.
+- **Compétences** : il apprend des façons de faire et les réutilise ; 21 fiches de méthode sont fournies (bilan de santé, carte du PC, lettre ou CV, tri des mails…), en français et en anglais.
+
+**Il apprend et se contrôle**
+- **Relecture de fin de mission** : quand le PC est calme, il relit la mission et en tire des leçons, que vous voyez et retirez dans le volet « Ce que j'ai appris ».
+- **Preuves** : après une action, le programme vérifie lui-même qu'elle a eu lieu (document relu, mail retrouvé dans les Envoyés, fenêtre fermée…) et termine la réponse par ✅ Prouvé, ⚠ À confirmer ou ❌ Raté.
+- **Contrôles** : ce que vous avez demandé est vérifié à la fin ; un succès annoncé sans preuve ou un chiffre sans source est repéré et signalé.
+- **Outils forgés** : il écrit de petits outils de calcul qu'il réutilise, après un contrôle de leur code.
+- **Marche arrière** jusqu'à un point choisi, **file des missions**, **« Je m'absente »** : les accords partent sur Telegram et la mission continue.
 
 **Vous voyez tout ce qu'il fait**
 - Le **flux réel** affiche ses pensées, ses actions et ses réponses (avec des filtres), un bouton **STOP** l'arrête à tout moment, et une jauge montre le remplissage de sa mémoire.
@@ -75,7 +82,7 @@ Agent Local a besoin d'une **carte graphique NVIDIA**. Plus elle a de mémoire, 
 
 **Mesuré le 21/11/2026** — RTX 3090 (24 Go) seule, llama.cpp officiel b12193 (CUDA 12.4), Qwen3.8-27B UD-Q4_K_M + vision, 65 536 jetons, cache q8_0 : chargé en 15 s ; 19,3 Go de mémoire vidéo occupés ; **41,5 jetons/s** pour une réponse courte, 38,9 jetons/s avec 9 000 jetons de contexte ; lecture du contexte à 1 400 jetons/s. Dictée Whisper large-v3 sur la **même** carte : +2,2 Go (21,5 Go au total), une phrase transcrite en 1,8 s. Avec 131 072 jetons : 21,8 Go, même vitesse.
 
-**Mesuré le 26/11/2026, moteur ninfer** (version 1.1.0, proposé d'office avec une RTX 3090) — même carte, même modèle Qwen3.8-27B au format .ninfer, vision comprise : chargé en 13 s ; 20 Go de mémoire vidéo occupés avec 65 536 jetons (3,4 Go restent libres pour la dictée) ; **environ 100 jetons/s** en français et 115 à 190 en code, contre 57 et 59 pour llama.cpp sur le même banc d'essai ; un document de 14 000 jetons lu en 5 s (13 s avec llama.cpp). Soit environ **2,5 fois plus rapide**.
+**Mesuré le 26/11/2026, moteur ninfer** (proposé d'office avec une RTX 3090 ; mesure faite avec une version antérieure de ninfer, la 1.2.0 utilise la version officielle v0.27.0) — même carte, même modèle Qwen3.8-27B au format .ninfer, vision comprise : chargé en 13 s ; 20 Go de mémoire vidéo occupés avec 65 536 jetons (3,4 Go restent libres pour la dictée) ; **environ 100 jetons/s** en français et 115 à 190 en code, contre 57 et 59 pour llama.cpp sur le même banc d'essai ; un document de 14 000 jetons lu en 5 s (13 s avec llama.cpp). Soit environ **2,5 fois plus rapide**.
 Pourquoi au moins 65 536 jetons de mémoire ? À chaque étape, l'agent relit la description de tous ses outils (environ 15 000 à 27 000 jetons selon les modules activés).
 
 ### Configuration

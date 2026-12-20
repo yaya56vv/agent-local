@@ -1109,7 +1109,7 @@
  "as.moteur_choix": "Model engine",
  "as.moteur_option_ninfer": "ninfer - about 2.5x faster (recommended)",
  "as.moteur_option_llama": "llama.cpp - any card, GGUF files",
- "as.moteur_aide_ninfer": "The program that runs the model: ninfer (Apache 2.0 licence, ashalliants/ninfer-3090 project), built for Windows and tested on an RTX 3090, downloaded from Agent Local's GitHub page and checked by fingerprint (723 MB, NVIDIA cuBLAS libraries included). It needs NVIDIA driver 580 or newer, checked first.",
+ "as.moteur_aide_ninfer": "The program that runs the model: ninfer (Apache 2.0 licence, ashalliants/ninfer-3090 project), official v0.27.0 release for Windows, downloaded from the project's GitHub page and checked by fingerprint (about 1.2 GB, NVIDIA cuBLAS libraries included). It needs NVIDIA driver 572.61 or newer and the Microsoft Visual C++ 2022 runtime, checked first.",
  "as.programme_ninfer": "ninfer-serve program",
  "app.moteur_chargement": "Loading the {nom} engine (about 15 s for ninfer, 1 to 2 minutes for llama.cpp)…",
  "app.moteur_pret": "{nom} engine ready.",
