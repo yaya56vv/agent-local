@@ -242,7 +242,7 @@ class Pont:
             self._fenetre.evaluate_js(f"window.agentEvenement && window.agentEvenement({json.dumps(evenements)})")
         except Exception as e:
             logging.getLogger("agent_local.fenetre").warning(
-                "affichage impossible (%s) : %s", ", ".join(str(ev.get("type")) for ev in evenements), str(e)[:300])
+                tr("app.affichage_impossible_s_s"), ", ".join(str(ev.get("type")) for ev in evenements), str(e)[:300])
 
     def _suivre_avancement(self, ev):
         a, genre = self._avancement, ev["type"]
@@ -253,7 +253,7 @@ class Pont:
         elif genre == "etape" and not ev.get("echec"):
             a.setdefault("cochees", set()).add(ev.get("numero"))
         elif genre in ("reflexion", "texte"):
-            a["fait"] = "réfléchit" if genre == "reflexion" else "écrit sa réponse"
+            a["fait"] = "réfléchit" if genre == "reflexion" else tr("app.ecrit_sa_reponse")
         elif genre == "resultat_outil" and ev.get("etat"):   # 8q : l'etat de chaque geste, fixe par le programme
             a.setdefault("gestes", {}).setdefault(ev["etat"], 0)
             a["gestes"][ev["etat"]] += 1
@@ -268,8 +268,7 @@ class Pont:
             s = int(s)
             return f"{s // 60} min {s % 60:02d} s" if s >= 60 else f"{s} s"
         a, maintenant = self._avancement, time.monotonic()
-        morceaux = [f"⏳ Où j'en suis (réponse du programme, la mission continue) : mission en cours depuis "
-                    f"{duree(maintenant - a.get('debut', maintenant))}."]
+        morceaux = [tr("app.ou_j_en_suis_reponse", v1=duree(maintenant - a.get('debut', maintenant)))]
         moteur = self._agent._moteur if self._agent else None   # releve au debut de la mission (nom du modele)
         if moteur in moteurs.LOCAUX:
             morceaux.append(f"Modèle : {moteurs.nom_modele(moteur)} ({moteurs.NOMS[moteur]}).")
@@ -277,18 +276,18 @@ class Pont:
         if titres:
             suivante = next((i for i in range(1, len(titres) + 1) if i not in cochees), None)
             morceaux.append(f"Plan : {len(cochees & set(range(1, len(titres) + 1)))} étape(s) sur {len(titres)} faite(s)"
-                            + (f" ; en cours : « {titres[suivante - 1]} »." if suivante else "."))
+                            + (tr("app.en_cours", v1=titres[suivante - 1]) if suivante else "."))
         en_cours = sorted(((debut, cle) for cle, debut in self._agent.pupitre.en_cours.values()), reverse=True) \
             if self._agent else []
         if self._attentes:
-            morceaux.append("J'attends ta réponse à une demande d'accord.")
+            morceaux.append(tr("app.j_attends_ta_reponse_a"))
         elif self._question:
-            morceaux.append("J'attends ta réponse à ma question.")
+            morceaux.append(tr("app.j_attends_ta_reponse_a_2"))
         elif en_cours:
-            morceaux.append("Outil en cours : " + ", ".join(f"{cle} depuis {duree(maintenant - debut)}"
+            morceaux.append(tr("app.outil_en_cours") + ", ".join(f"{cle} depuis {duree(maintenant - debut)}"
                                                            for debut, cle in en_cours) + ".")
         else:
-            morceaux.append(f"Aucun outil en cours : le modèle {a.get('fait', 'réfléchit')}.")
+            morceaux.append(tr("app.aucun_outil_en_cours_le", v1=a.get('fait', 'réfléchit')))
         if a.get("gestes"):
             morceaux.append(f"Gestes : {etats.en_mots(a['gestes'])}.")
         return " ".join(morceaux)
@@ -303,7 +302,7 @@ class Pont:
         elif ev["type"] == "debut_mission":
             self._voix.vider()
         elif ev["type"] == "guidage_pris" and self._telephone and self._telegram:
-            await self._telegram.envoyer_texte("✓ Pris en compte : j'ajuste la suite.")
+            await self._telegram.envoyer_texte(tr("app.pris_en_compte_j_ajuste"))
         elif ev["type"] == "duree_annoncee" and self._telephone and self._telegram:   # la duree annoncee (28/11/2026)
             await self._telegram.envoyer_texte(ev["texte"])
         elif ev["type"] == "question" and ev.get("etat") == "posee":   # la question est aussi dite a voix haute
@@ -327,7 +326,7 @@ class Pont:
 
     async def _d_office(self, appel, mission=False):
         self._accords_auto.append(f"{appel.get('serveur')} › {appel.get('outil')}")
-        qui = "Accord de mission" if mission else "Mission autonome" if self._autonome else "Tu es absent"
+        qui = tr("app.accord_de_mission") if mission else tr("app.mission_autonome") if self._autonome else tr("app.tu_es_absent")
         await self._signaler({"type": "refus_auto", "outil": appel["outil"],
                               "texte": f"{qui} : {appel.get('serveur')} › {appel['outil']} autorise d'office."})
         return True
@@ -482,7 +481,7 @@ class Pont:
         """Reponse a la question unique (bouton de la fenetre ou de Telegram, ou texte libre) : la premiere l'emporte."""
         q, texte = self._question, " ".join(str(texte or "").split())
         if not q or q["id"] != id_question or q.get("repondue") or not texte:
-            return {"ok": False, "raison": "Aucune question en attente."}
+            return {"ok": False, "raison": tr("app.aucune_question_en_attente")}
         q["repondue"] = True   # tout de suite : une seconde reponse (PC ou telephone) est refusee
         self._boucle.call_soon_threadsafe(
             lambda: q["futur"].done() or q["futur"].set_result((texte, "bouton" if source == "bouton" else "libre")))
@@ -547,21 +546,21 @@ class Pont:
                     await self._signaler({"type": "a_verifier", "texte": ligne})
                     if telephone and self._telegram:
                         self._telegram.notifier(ligne)
-                self._agent._ajouter({"role": "assistant", "content": "(Mission arretee a la demande de l'utilisateur.)"})
+                self._agent._ajouter({"role": "assistant", "content": tr("app.mission_arretee_a_la_demande")})
                 memoire.journaliser("mission__arretee", {"conversation": self._agent.conversation},
                                     "arretee par l'utilisateur")
-            await self._signaler({"type": "erreur", "texte": "Mission arretee a ta demande."})
+            await self._signaler({"type": "erreur", "texte": tr("app.mission_arretee_a_ta_demande_2")})
         except Exception as e:
             incident = True
             self._agent._panne()   # une erreur hors du modele (outil, programme) non plus
             if not conversion:
                 raise
-            await self._signaler({"type": "erreur", "texte": f"Proposition de procédure : {e}"})
+            await self._signaler({"type": "erreur", "texte": tr("app.proposition_de_procedure", e=e)})
         finally:
             try:   # 8p : rien ici ne doit empecher l'agent de redevenir libre
                 await self._demandes_perimees()
             except Exception as e:
-                await self._signaler({"type": "erreur", "texte": f"Demandes en attente non closes : {e}"})
+                await self._signaler({"type": "erreur", "texte": tr("app.demandes_en_attente_non_closes", e=e)})
             autonome_fini, absent_fini = self._autonome, self._absent and not self._autonome
             accords_faits, refus = self._accords_auto, self._refus_auto
             titre = tache["titre"] if tache else externe
@@ -604,12 +603,12 @@ class Pont:
                     try:
                         self._agent.garder_exemple(reponse)
                     except Exception as e:   # ne doit jamais gacher la fin d'une mission
-                        await self._signaler({"type": "erreur", "texte": f"Exemple non garde : {e}"})
+                        await self._signaler({"type": "erreur", "texte": tr("app.exemple_non_garde", e=e)})
                 if not annulee:   # le bibliothecaire compte ce qui a servi (une mission arretee par l'utilisateur ne compte pas)
                     try:
                         self._agent.noter_usages(reponse)
                     except Exception as e:
-                        await self._signaler({"type": "erreur", "texte": f"Comptage du bibliothecaire non fait : {e}"})
+                        await self._signaler({"type": "erreur", "texte": tr("app.comptage_du_bibliothecaire_non_fait", e=e)})
                 # le cycle part apres 5 missions de l'utilisateur (fenetre ou Telegram) ; ne comptent pas : voie rapide, reponse
                 # directe (9M), n8n, taches planifiees (autonome), mission arretee ; les temoins ne passent pas ici
                 if not annulee and not autonome_fini and self._agent._voie not in aiguillage.COURTES:
@@ -621,11 +620,11 @@ class Pont:
             if absent_fini:
                 self._passer_absent(False)
             if not (suspendue or incident) and (autonome_fini or absent_fini) and self._telegram:   # compte rendu sur le telephone (26/11/2026)
-                entete = f"🤖 Mission automatique terminée ({titre})" if autonome_fini else "🚶 Mission terminée sans toi"
+                entete = tr("app.mission_automatique_terminee", titre=titre) if autonome_fini else tr("app.mission_terminee_sans_toi")
                 self._telegram.notifier(   # par la file d'envoi, reessayee 24 h (8p)
                     f"{entete} :\n\n{pour_telegram(reponse, self._agent) or '⚠ arrêtée sans réponse (voir la fenêtre)'}"
                     + (f"\n\nAutorisé d'office : {', '.join(dict.fromkeys(accords_faits))}" if accords_faits else "")
-                    + (f"\n\nRefusé (sans ton accord) : {', '.join(dict.fromkeys(refus))}" if refus else ""))
+                    + (tr("app.refuse_sans_ton_accord", v1=', '.join(dict.fromkeys(refus))) if refus else ""))
             duree = time.monotonic() - debut
             if (not (suspendue or incident) and not conversion and not autonome_fini and not absent_fini and not telephone and not annulee and self._telegram
                     and duree >= FIN_LONGUE):
@@ -634,7 +633,7 @@ class Pont:
                 ids, suite = [i for i, _ in restants], "\n".join(t for _, t in restants)
                 await self._signaler({"type": "guidage_jete" if annulee else "guidage_suivant", "ids": ids})
                 if annulee and telephone and self._telegram:
-                    await self._telegram.envoyer_texte("✗ Ton message n'a pas été pris en compte (mission annulée).")
+                    await self._telegram.envoyer_texte(tr("app.ton_message_n_a_pas"))
                 elif suite_prete and telephone:   # repart vers le telephone apres l'envoi de la reponse
                     self._suite_telephone = suite
                 elif suite_prete:
@@ -648,12 +647,12 @@ class Pont:
         minutes, secondes = divmod(int(duree), 60)
         temps = f"{minutes} min {secondes:02d}"
         if not reponse:
-            texte = f"⚠ Mission arrêtée sans réponse après {temps} : voir la fenêtre."
+            texte = tr("app.mission_arretee_sans_reponse_apres", temps=temps)
         elif self._agent.serveurs_utilises() & {"gmail", "yahoo"}:
-            texte = f"✓ Mission terminée ({temps}) : la réponse est dans la fenêtre."
+            texte = tr("app.mission_terminee_la_reponse_est", temps=temps)
         else:
             resume = " ".join(pour_telegram(reponse, self._agent).split())   # 9H : jamais le rapport de la fenetre
-            texte = f"✓ Mission terminée ({temps}) : {resume[:300]}{'…' if len(resume) > 300 else ''}"
+            texte = tr("app.mission_terminee", temps=temps, v1=resume[:300], v2='…' if len(resume) > 300 else '')
         self._telegram.notifier(texte)   # par la file d'envoi (8p) : la fin de mission n'attend jamais Telegram
 
     # --- travail de fond : relecture de fin de mission, exploration OU reve (decisions de l'utilisateur des 27 et 28/11/2026) ---
@@ -664,7 +663,7 @@ class Pont:
         try:
             ligne = chauffe.finir(compteur)
         except Exception as e:
-            ligne = f"🌡 Chauffe : relevé non rangé ({e})."
+            ligne = tr("app.chauffe_releve_non_range", e=e)
         if ligne and montrer:
             await self._signaler({"type": "chauffe_ligne", "texte": ligne})
 
@@ -766,15 +765,15 @@ class Pont:
         jamais pendant une mission ; une demande de l'utilisateur la coupe (tache de fond unique). Renvoie la raison d'un refus,
         ou None (lancee : l'avancement arrive par les evenements)."""
         if self._agent is None or self._occupe or getattr(self, "_bascule", False):
-            return "Une mission ou un changement de moteur est en cours : redemande l'exploration complète ensuite."
+            return tr("app.une_mission_ou_un_changement")
         await self._abandonner_fond()   # ta demande passe avant la relecture, l'exploration courte ou le reve
         if await asyncio.to_thread(moteurs.actif) not in moteurs.LOCAUX:
-            return "Le modèle local ne répond pas : l'exploration complète ne peut pas partir."
+            return tr("app.le_modele_local_ne_repond")
         perimetre = self._perimetre()
         await asyncio.to_thread(exploration.relever_plan, perimetre)   # plan des dossiers : 1 fois par jour au plus
         terrains = await asyncio.to_thread(exploration.a_explorer, {"chemins": [], "texte": ""}, perimetre)
         if not terrains:
-            return "Rien de nouveau à explorer : je connais déjà tout ton ordinateur."
+            return tr("app.rien_de_nouveau_a_explorer")
         self._a_explorer = None
         self._lancer_fond(lambda: exploration.explorer(self._config["llm"]["url"], terrains, perimetre, self._signaler,
                                                        complete=True), "exploration")
@@ -788,14 +787,14 @@ class Pont:
                                                              dict(self._pupitre.etats))
         telegram_repond = await self._telegram.repond()
         if not self._telegram.cle:
-            problemes.append("Telegram non configuré")
+            problemes.append(tr("app.telegram_non_configure"))
         elif not telegram_repond:
-            problemes.append("Telegram ne répond pas")
+            problemes.append(tr("app.telegram_ne_repond_pas"))
         problemes = preparation.internet_coupe(problemes, cloud_joignable, telegram_repond)
         self._preparation = preparation.ligne(problemes)
         await self._signaler({"type": "preparation", "texte": self._preparation})
         if problemes and telegram_repond:
-            await self._telegram.envoyer_texte(f"Agent Local : {self._preparation}")
+            await self._telegram.envoyer_texte(tr("app.agent_local", v1=self._preparation))
 
     def _calme(self, secondes):
         """Rien ne tourne (mission, tache de fond, exploration a faire) depuis au moins `secondes`."""
@@ -845,7 +844,7 @@ class Pont:
             if self._explore_neuf is False and self._reve_dit != self._fin_mission:
                 self._reve_dit = self._fin_mission
                 await self._signaler({"type": "reve", "etat": "rien",
-                                      "texte": "💤 Pas de rêve : l'exploration n'a rien noté de nouveau."})
+                                      "texte": tr("app.pas_de_reve_l_exploration")})
             return
         if await asyncio.to_thread(moteurs.actif) not in moteurs.LOCAUX or await asyncio.to_thread(moteurs.endormi) \
                 or self._occupe:
@@ -861,7 +860,7 @@ class Pont:
             _, attente = await asyncio.wait({tache}, timeout=10)
             if attente:
                 self._fond = tache
-                raise TimeoutError("Le travail de repos ne s’est pas encore arrêté.")
+                raise TimeoutError(tr("app.le_travail_de_repos_ne"))
 
     async def _envoyer_bilan(self):
         """Bilan du cycle (apres 5 missions de l'utilisateur) sur Telegram, ecrit par le programme. Les lecons ne sont marquees
@@ -869,7 +868,7 @@ class Pont:
         texte, ids = apprentissage.preparer_bilan()
         envoi = await self._telegram.envoyer_texte(texte) if self._telegram else None
         if not (envoi and envoi.get("ok")):
-            return "Telegram indisponible : bilan non envoye, les lecons attendent le prochain."
+            return tr("app.telegram_indisponible_bilan_non_envoye")
         apprentissage.marquer_bilan(ids)
         await self._signaler({"type": "lecons_maj"})
         return texte
@@ -913,15 +912,13 @@ class Pont:
         if _ABSENT_SEUL.match(simple) or (self._occupe and not self._autonome and _ABSENT.search(simple)):
             self._passer_absent(True)
             await self._telegram.envoyer_texte(
-                ("🚶 D'accord : je ne te demande plus rien, sauf l'envoi d'un mail et les actions risquées après un "
-                 "contenu extérieur (ici, avec des boutons). " if self._regle("absent_d_office") else
-                 "🚶 D'accord : chaque accord t'arrivera ici, avec des boutons ; la mission continue ce qui n'en "
-                 "dépend pas. ") + "Ça dure jusqu'à la fin de la mission" + (" en cours." if self._occupe else " suivante."))
+                (tr("app.d_accord_je_ne_te") if self._regle("absent_d_office") else
+                 tr("app.d_accord_chaque_accord_t")) + tr("app.ca_dure_jusqu_a_la") + (tr("app.en_cours_2") if self._occupe else " suivante."))
             return
         if _EXPLORATION_COMPLETE.match(simple):
             raison = await self._exploration_complete()
             await self._telegram.envoyer_texte(f"⚠ {raison}" if raison else
-                                               "🗺 Exploration complète lancée : le résumé s'affichera dans la fenêtre du PC.")
+                                               tr("app.exploration_complete_lancee_le_resume"))
             return
         if _OU_EN_ES.match(simple) and (bilan := self._ou_en_es()):   # 8e/8m : reponse du programme, sans le modele
             await self._telegram.envoyer_texte(bilan)
@@ -929,12 +926,12 @@ class Pont:
         if self._occupe and self._telephone and self._pause_mission is not None:   # guidage depuis le telephone
             r = await self._guider(texte)
             await self._telegram.envoyer_texte(
-                "📝 Reçu : la mission se termine, ce sera ta demande suivante." if r.get("etat") == "suivante" else
-                "📝 Reçu : je le lirai après ta réponse à la demande d'accord." if r.get("apres_accord") else
-                "📝 Reçu : je le prends en compte au prochain moment sûr." if r["ok"] else f"⚠ {r['raison']}")
+                tr("app.recu_la_mission_se_termine") if r.get("etat") == "suivante" else
+                tr("app.recu_je_le_lirai_apres") if r.get("apres_accord") else
+                tr("app.recu_je_le_prends_en") if r["ok"] else f"⚠ {r['raison']}")
             return
         if self._occupe:
-            await self._telegram.envoyer_texte("Mission en cours. Utilise /ajouter suivi du texte, ou /stop.")
+            await self._telegram.envoyer_texte(tr("app.mission_en_cours_utilise_ajouter_2"))
             return
         r = self._lancer_mission(texte, telephone=True)
         if not r["ok"]:
@@ -948,7 +945,7 @@ class Pont:
                 reponse = "⚠ " + moteurs.CARTE_OCCUPEE
             # par la file d'envoi (8p) : une coupure de Telegram ne perd plus la reponse, elle part a son retour (24 h)
             self._telegram.notifier(pour_telegram(reponse, self._agent)
-                                    or "⚠ La mission s'est arretee sans reponse (voir la fenetre du PC).")
+                                    or tr("app.la_mission_s_est_arretee_2"))
             extensions = {"code": ".txt", "html": ".html"}
             for id_a in dict.fromkeys(self._artefacts_tel):
                 a = artefacts.lire(id_a)
@@ -976,7 +973,7 @@ class Pont:
                                       {"tache": {k:v for k,v in t.items() if k != "dernier_resultat"}, "fond": True})
                     self._prochain()
                 except Exception as e:
-                    await self._signaler({"type":"erreur", "texte":"Échéance indisponible : "+type(e).__name__})
+                    await self._signaler({"type":"erreur", "texte":tr("app.echeance_indisponible")+type(e).__name__})
             if self._occupe or not self._agent:
                 continue
             if self._absent and self._absent_perime():   # aucune demande dans les 5 minutes : il retombe (8h)
@@ -987,11 +984,11 @@ class Pont:
                 for chemin in await asyncio.to_thread(rapport.ecrire_les_manquants, self._config.get("rapports"),
                                                       None, self._rapports_vus):
                     jour = datetime.strptime(Path(chemin).stem, "%Y-%m-%d")   # un soir manque est rattrape (8h)
-                    rattrape = "" if jour.date() == datetime.now().date() else ", soir manqué rattrapé"
+                    rattrape = "" if jour.date() == datetime.now().date() else tr("app.soir_manque_rattrape")
                     await self._signaler({"type": "rapport_du_soir", "texte":
-                                          f"📝 Rapport de défauts du {jour:%d/%m/%Y}{rattrape} écrit : {chemin}"})
+                                          tr("app.rapport_de_defauts_du_ecrit", jour=jour, rattrape=rattrape, chemin=chemin)})
             except Exception as e:
-                await self._signaler({"type": "erreur", "texte": f"Rapport du soir non écrit : {e}"})
+                await self._signaler({"type": "erreur", "texte": tr("app.rapport_du_soir_non_ecrit", e=e)})
             try:
                 echues = [] if self._file else planificateur.echues()
                 if echues:
@@ -1044,11 +1041,11 @@ class Pont:
 
     def changer_moteur(self, nom):
         if self._occupe:
-            return {"ok": False, "raison": "Une mission est en cours : attends sa fin pour changer de moteur."}
+            return {"ok": False, "raison": tr("app.une_mission_est_en_cours_3")}
         if getattr(self, "_bascule", False):
-            return {"ok": False, "raison": "Un changement de moteur est deja en cours."}
+            return {"ok": False, "raison": tr("app.un_changement_de_moteur_est")}
         if nom not in ("ninfer", "llama"):
-            return {"ok": False, "raison": "Moteur inconnu : ninfer ou llama.cpp seulement."}
+            return {"ok": False, "raison": tr("app.moteur_inconnu_ninfer_ou_llama")}
         self._bascule, self._occupe = True, True   # aucune mission ni tache planifiee pendant le chargement
 
         def travail():
@@ -1094,7 +1091,7 @@ class Pont:
         Si la reponse finale est deja partie, il devient la demande suivante."""
         pause = self._pause_mission
         if pause is None or self._autonome:
-            return {"ok": False, "raison": "Une mission est deja en cours."}
+            return {"ok": False, "raison": tr("app.une_mission_est_deja_en_4")}
         ident = uuid4().hex[:12]
         if pause.guider(ident, texte):
             return {"ok": True, "guidage": ident, "etat": "attente", "apres_accord": bool(self._attentes)}
@@ -1125,7 +1122,7 @@ class Pont:
     def file_ajouter(self, texte, cle, piece=None):
         """Le bouton dédié ne répond jamais à une question ni à un accord."""
         if not isinstance(cle, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{8,90}", cle):
-            return {"ok": False, "raison": "Identifiant de dépôt invalide."}
+            return {"ok": False, "raison": tr("app.identifiant_de_depot_invalide")}
         options = {}
         if piece:
             try:
@@ -1134,14 +1131,14 @@ class Pont:
                     return j
                 options["piece"] = j["chemin"]
                 options["empreinte"] = fm.piece(j["chemin"])
-                texte = (texte.strip() or "Voici une pièce jointe.") + f"\n\n[{etiquettes.tete(etiquettes.PIECE_JOINTE)}{j['chemin']}]"
+                texte = (texte.strip() or tr("app.voici_une_piece_jointe")) + f"\n\n[{etiquettes.tete(etiquettes.PIECE_JOINTE)}{j['chemin']}]"
             except (ValueError, KeyError, TypeError, OSError):
-                return {"ok": False, "raison": "Impossible de conserver cette pièce jointe."}
+                return {"ok": False, "raison": tr("app.impossible_de_conserver_cette_piece")}
         return self._sur_boucle(self._deposer, texte, "PC", cle, options)
 
     def _deposer(self, texte, origine, cle=None, options=None, conversation=None):
         if not self._file or not self._agent:
-            return {"ok": False, "raison": "File locale indisponible."}
+            return {"ok": False, "raison": tr("app.file_locale_indisponible")}
         options = dict(options or {})
         options["ressources"] = sorted(fm.ressources(texte))
         try:
@@ -1149,7 +1146,7 @@ class Pont:
         except ValueError as e:
             return {"ok": False, "raison": str(e)}
         except (OSError, sqlite3.Error):
-            return {"ok": False, "raison": "Enregistrement impossible. Garde ta demande et réessaie."}
+            return {"ok": False, "raison": tr("app.enregistrement_impossible_garde_ta_demande")}
         if not recu.get("deja"):
             self._actualiser_file()
             self._prochain()
@@ -1160,7 +1157,7 @@ class Pont:
 
     def _commande_file(self, ident, version, action):
         if not self._file:
-            return {"ok": False, "raison": "File locale indisponible."}
+            return {"ok": False, "raison": tr("app.file_locale_indisponible")}
         try:
             if action in ("bloquer", "continuer"):
                 self._file.stop(action == "bloquer")
@@ -1169,19 +1166,19 @@ class Pont:
                 preparation = self._depart_file
                 if preparation and preparation["id"] == ident and action in ("annuler", "suspendre"):
                     if preparation["version"] != version:
-                        raise ValueError("La demande a changé.")
+                        raise ValueError(tr("app.la_demande_a_change"))
                     self._file.commande(ident, version, "suspendre")
                     preparation["arret"] = "annulee" if action == "annuler" else "suspendue"
                 elif courant and courant.m["id"] == ident and action == "annuler":
                     if courant.m["version"] != version or not self._en_cours:
-                        raise ValueError("Mission déjà en fin de traitement.")
+                        raise ValueError(tr("app.mission_deja_en_fin_de"))
                     self._en_cours.cancel()
                 else:
                     if action == "ecran":
                         if not any(t["id"] == ident and t["etat"] == "ecran" for t in self._file.liste()):
-                            raise ValueError("Aucune demande d’écran en attente.")
+                            raise ValueError(tr("app.aucune_demande_decran_en_attente"))
                         if self._occupe or self._file.stop() or not (temoin := fm.bureau()):
-                            raise ValueError("Attends que le bureau et la file soient disponibles.")
+                            raise ValueError(tr("app.attends_que_le_bureau_et"))
                         self._file.commande(ident, version, "reprendre")
                         self._prochain((ident, temoin))
                     else:
@@ -1198,7 +1195,7 @@ class Pont:
             self._prochain()
             return {"ok": True}
         except (ValueError, sqlite3.Error) as e:
-            return {"ok": False, "raison": str(e) if isinstance(e, ValueError) else "File indisponible."}
+            return {"ok": False, "raison": str(e) if isinstance(e, ValueError) else tr("app.file_indisponible")}
 
     def _prochain(self, main=None):
         if self._quitter or self._occupe or not self._file or not self._agent:
@@ -1206,7 +1203,7 @@ class Pont:
         try:
             m = self._file.prendre()
         except sqlite3.Error:
-            self._pousser([{"type": "erreur", "texte": "File indisponible. Demandes conservées."}])
+            self._pousser([{"type": "erreur", "texte": tr("app.file_indisponible_demandes_conservees")}])
             return
         if m:
             self._occupe = True
@@ -1227,7 +1224,7 @@ class Pont:
             if m:
                 opts = m["options"]
                 if m.get("arret"):
-                    self._file.finir(m, m["arret"], "Avant le départ")
+                    self._file.finir(m, m["arret"], tr("app.avant_le_depart"))
                     return
                 if opts.get("piece"):
                     try:
@@ -1235,10 +1232,10 @@ class Pont:
                     except OSError:
                         intacte = False
                     if m.get("arret"):
-                        self._file.finir(m, m["arret"], "Avant le départ")
+                        self._file.finir(m, m["arret"], tr("app.avant_le_depart"))
                         return
                     if not intacte:
-                        self._file.finir(m, "ressource", "Pièce absente ou modifiée")
+                        self._file.finir(m, "ressource", tr("app.piece_absente_ou_modifiee"))
                         return
                 suivi = fm.Suivi(self._file, m)
                 suivi.temoin = m.get("temoin")
@@ -1254,13 +1251,13 @@ class Pont:
                         self._agent._relu[m["conversation"]] = m["debut"]
                     await self._signaler({"type": "conversation_reprise", "messages": self._affichage(), "file":m["id"]})
                 if m.get("arret"):
-                    self._file.finir(m, m["arret"], "Avant le départ")
+                    self._file.finir(m, m["arret"], tr("app.avant_le_depart"))
                     return
                 self._depart_file = None
                 if not suivi.reprise:
                     self._file.rattacher(m, self._agent.conversation, len(self._agent.historique))
                     if opts.get("redemarrage") and self._telegram:
-                        self._telegram.notifier(f"N° {m['id']} · Premier départ après redémarrage.")
+                        self._telegram.notifier(tr("app.n_premier_depart_apres_redemarrage", v1=m['id']))
                 self._suivi_file = self._agent._suivi_file = suivi
                 texte = m["texte"]
                 options = {k: opts[k] for k in ("telephone", "externe", "tache") if k in opts}
@@ -1275,11 +1272,11 @@ class Pont:
         except fm.Suspension as attente:
             etat = str(attente)
             if etat == "ecran" and m["options"].get("tache"):
-                motif = "Non fait · écran en attente de ton accord"
+                motif = tr("app.non_fait_ecran_en_attente")
                 self._file.finir(m, "erreur", motif, bilan=motif, duree=time.monotonic()-self._suivi_file.temps)
                 self._pousser([{"type":"taches_maj"}])
                 if self._telegram:
-                    self._telegram.notifier(f"Tâche n° {m['id']} · {motif}. Relance-la depuis le PC.")
+                    self._telegram.notifier(tr("app.tache_n_relance_la_depuis", v1=m['id'], motif=motif))
                 return
             motif = {"prete": "Contrôle n8n différé", "ecran": "Donne la main depuis le PC", "ressource": "Fichier réservé",
                      "moteur": "Vérifie le moteur puis reprends"}.get(etat, "Au point de reprise")
@@ -1290,8 +1287,8 @@ class Pont:
                 self._telegram.notifier(message)
         except Exception as e:
             if m and not m.get("clos"):
-                self._file.finir(m, "interrompue", "Incident à contrôler avant reprise")
-            await self._signaler({"type":"erreur", "texte":"Mission interrompue : " + type(e).__name__})
+                self._file.finir(m, "interrompue", tr("app.incident_a_controler_avant_reprise"))
+            await self._signaler({"type":"erreur", "texte":tr("app.mission_interrompue") + type(e).__name__})
         finally:
             if self._suivi_file:
                 lectures = getattr(self._agent, "_d_avance", {})
@@ -1319,11 +1316,11 @@ class Pont:
 
     def _immediate(self, texte, options):
         if not self._agent:
-            return {"ok": False, "raison": "Agent Local démarre encore."}
+            return {"ok": False, "raison": tr("app.agent_local_demarre_encore")}
         if self._occupe:
-            return {"ok": False, "raison": "Mission en cours. Utilise Ajouter à la file."}
+            return {"ok": False, "raison": tr("app.mission_en_cours_utilise_ajouter")}
         if self._file and self._file.stop():
-            return {"ok": False, "raison": "Départs suspendus. Reprends la file ou ajoute une demande."}
+            return {"ok": False, "raison": tr("app.departs_suspendus_reprends_la_file")}
         if self._file and not (options.get("conversion") or options.get("procedure")):
             externe = bool(options.get("externe"))
             origine = "n8n" if externe else "Telegram" if options.get("telephone") else "PC"
@@ -1343,14 +1340,14 @@ class Pont:
         propre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", Path(nom).name).strip(" .") or "piece-jointe"
         DOSSIER_PIECES_JOINTES.mkdir(parents=True, exist_ok=True)
         if cle is not None and not re.fullmatch(r"[a-zA-Z0-9_-]{8,90}", cle):
-            return {"ok":False, "raison":"Dépôt invalide."}
+            return {"ok":False, "raison":tr("app.depot_invalide")}
         chemin = DOSSIER_PIECES_JOINTES / f"{cle or uuid4().hex}_{propre}"
         try:
             with chemin.open("xb") as f:
                 f.write(donnees)
         except FileExistsError:
             if chemin.is_symlink() or chemin.read_bytes() != donnees:
-                return {"ok":False, "raison":"Pièce différente pour ce dépôt."}
+                return {"ok":False, "raison":tr("app.piece_differente_pour_ce_depot")}
         return {"ok": True, "chemin": str(chemin)}
 
     def repondre_autorisation(self, id_appel, accorde):
@@ -1388,7 +1385,7 @@ class Pont:
                 self._actualiser_file()
             except sqlite3.Error:
                 self._quitter = True
-                self._pousser([{"type":"erreur", "texte":"Stop non enregistré. Vérifie le disque avant de relancer."}])
+                self._pousser([{"type":"erreur", "texte":tr("app.stop_non_enregistre_verifie_le")}])
         if self._occupe and self._en_cours and not self._en_cours.done():
             self._en_cours.cancel()
         self._boucle.call_soon_threadsafe(self._voix.vider)
@@ -1397,20 +1394,20 @@ class Pont:
     async def _piloter_pause(self, consigne):
         pause = self._pause_mission
         if pause is None:
-            return {"ok": False, "raison": "Aucune mission à mettre en pause ou à reprendre."}
+            return {"ok": False, "raison": tr("app.aucune_mission_a_mettre_en")}
         if consigne is None and pause.demander():
             await self._signaler({"type": "pause_demandee"})
             return {"ok": True}
         if consigne is not None and pause.reprendre(consigne):
             return {"ok": True}
-        return {"ok": False, "raison": "La mission a changé d’état."}
+        return {"ok": False, "raison": tr("app.la_mission_a_change_detat")}
 
     def mission_pause(self):
         return asyncio.run_coroutine_threadsafe(self._piloter_pause(None), self._boucle).result(timeout=10)
 
     def mission_reprendre(self, consigne):
         if not isinstance(consigne, str) or len(consigne) > 4000:
-            return {"ok": False, "raison": "La consigne doit compter au maximum 4 000 caractères."}
+            return {"ok": False, "raison": tr("app.la_consigne_doit_compter_au")}
         return asyncio.run_coroutine_threadsafe(
             self._piloter_pause(consigne.strip()), self._boucle).result(timeout=10)
 
@@ -1449,21 +1446,21 @@ class Pont:
             try:
                 fiche["procedure"] = procedures.lire(fiche["nom"])
             except (OSError, ValueError):
-                fiche["erreur_procedure"] = "La procédure enregistrée est illisible. Tu peux en proposer une nouvelle."
+                fiche["erreur_procedure"] = tr("app.la_procedure_enregistree_est_illisible")
         return fiche
 
     def procedure_proposer(self, nom):
         fiche = competences.lire(nom)
         if not fiche:
-            return {"ok": False, "raison": "Compétence introuvable."}
-        return self._lancer_mission(f"Préparer une procédure pour « {fiche['nom']} »", conversion=fiche)
+            return {"ok": False, "raison": tr("app.competence_introuvable")}
+        return self._lancer_mission(tr("app.preparer_une_procedure_pour", v1=fiche['nom']), conversion=fiche)
 
     def procedure_enregistrer(self, id_proposition):
         proposition = self._proposition
         if self._occupe:
-            return {"ok": False, "raison": "Attends la fin de la mission en cours."}
+            return {"ok": False, "raison": tr("app.attends_la_fin_de_la")}
         if not proposition or proposition["id"] != id_proposition:
-            return {"ok": False, "raison": "Cette proposition n’est plus disponible."}
+            return {"ok": False, "raison": tr("app.cette_proposition_nest_plus_disponible")}
         try:
             procedures.preparer(self._pupitre, proposition["definition"])
             procedures.enregistrer(proposition["nom"], proposition["definition"])
@@ -1474,16 +1471,16 @@ class Pont:
 
     def procedure_executer(self, nom, valeurs):
         if not isinstance(valeurs, dict):
-            return {"ok": False, "raison": "Les paramètres de la procédure sont invalides."}
+            return {"ok": False, "raison": tr("app.les_parametres_de_la_procedure")}
         try:
             fiche = competences.lire(nom)
             definition = procedures.lire(fiche["nom"]) if fiche else None
             if definition is None:
-                return {"ok": False, "raison": "Aucune procédure enregistrée pour cette compétence."}
+                return {"ok": False, "raison": tr("app.aucune_procedure_enregistree_pour_cette")}
             etapes = procedures.preparer(self._pupitre, definition, valeurs)
         except (OSError, ValueError) as e:
             return {"ok": False, "raison": str(e)}
-        return self._lancer_mission(f"Exécuter la procédure « {fiche['nom']} » et rendre le bilan.",
+        return self._lancer_mission(tr("app.executer_la_procedure_et_rendre", v1=fiche['nom']),
                                     procedure={"fiche": fiche, "etapes": etapes})
 
     def memoire_lister(self):
@@ -1504,10 +1501,10 @@ class Pont:
 
     def nouvelle_conversation(self):
         if self._occupe:
-            return {"ok": False, "raison": "Une mission est en cours."}
+            return {"ok": False, "raison": tr("app.une_mission_est_en_cours")}
         def nouvelle():
             if self._occupe:
-                return {"ok":False, "raison":"Une mission est en cours."}
+                return {"ok":False, "raison":tr("app.une_mission_est_en_cours")}
             self._agent.nouvelle_conversation()
             return {"ok":True}
         return self._sur_boucle(nouvelle)
@@ -1522,7 +1519,7 @@ class Pont:
     def revenir(self, point, remettre=None):
         """`remettre` : les fichiers modifies depuis que l'utilisateur a choisi de « Remettre quand meme »."""
         if self._occupe:
-            return {"ok": False, "texte": "Une mission est en cours : attends sa fin pour revenir en arrière."}
+            return {"ok": False, "texte": tr("app.une_mission_est_en_cours_4")}
         return filet.revenir_avant(point, memoire.BASE.parent / "journal.jsonl",
                                    self._agent.auth.get("zones_interdites", []), remettre or [])
 
@@ -1543,7 +1540,7 @@ class Pont:
 
         def reprendre():
             if self._occupe or (self._file and self._file.suivie(id_conversation)):
-                return {"ok":False, "raison":"Mission réservée. Utilise le panneau de file."}
+                return {"ok":False, "raison":tr("app.mission_reservee_utilise_le_panneau")}
             self._agent.reprendre_conversation(id_conversation)
             return {"ok": True, "messages": self._affichage()}
         return self._sur_boucle(reprendre)
@@ -1570,7 +1567,7 @@ class Pont:
         """Seule porte entre la fenetre et assistant.py : liste fermee de fonctions."""
         import assistant as module
         if fonction not in module.FONCTIONS_FENETRE:
-            return {"ok": False, "message": "fonction inconnue"}
+            return {"ok": False, "message": tr("app.fonction_inconnue")}
         resultat = getattr(module, fonction)(*(parametres or []))
         if isinstance(resultat, dict) and resultat.get("fermer") and self._fenetre:
             threading.Timer(1.0, self._fenetre.destroy).start()
@@ -1611,7 +1608,7 @@ class Pont:
             await self._telegram.envoyer_texte(tr("app.une_mission_est_deja_en_3"))
             return
         if self._file and self._file.suivie(int(id_conversation)):
-            await self._telegram.envoyer_texte("Cette demande est déjà dans la file.")
+            await self._telegram.envoyer_texte(tr("app.cette_demande_est_deja_dans"))
             return
         self._agent.reprendre_conversation(int(id_conversation))
         await self._signaler({"type": "conversation_reprise", "messages": self._affichage()})
@@ -1662,16 +1659,16 @@ def zone_de_notification(pont):
         def cacher():   # hors du gestionnaire de fermeture (sinon la fenetre attendrait sa propre reponse)
             pont._fenetre.hide()
             try:
-                icone.notify("Agent Local continue en arrière-plan. Clic droit sur l'icône > Quitter pour l'arrêter.",
-                             "Agent Local")
+                icone.notify(tr("app.agent_local_continue_en_arriere"),
+                             tr("app.agent_local_2"))
             except Exception:
                 pass
         threading.Timer(0.1, cacher).start()
         return False   # la fenetre est cachee, pas fermee
 
-    icone = pystray.Icon("agent_local", image, "Agent Local (actif)", pystray.Menu(
-        pystray.MenuItem("Ouvrir Agent Local", ouvrir, default=True),
-        pystray.MenuItem("Quitter Agent Local (libère la carte graphique)", quitter)))
+    icone = pystray.Icon("agent_local", image, tr("app.agent_local_actif"), pystray.Menu(
+        pystray.MenuItem(tr("app.ouvrir_agent_local"), ouvrir, default=True),
+        pystray.MenuItem(tr("app.quitter_agent_local_libere_la"), quitter)))
     pont._fenetre.events.closing += fermeture
     icone.run_detached()
 
