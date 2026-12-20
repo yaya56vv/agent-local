@@ -1805,8 +1805,12 @@ class Agent:
         # Consigne : celle de config.json si l'utilisateur l'a remplacee, sinon celle de la langue choisie.
         prenom = config["utilisateur"].get("prenom", "").strip() or tr("commun.utilisateur_par_defaut")
         sortie = config["utilisateur"]["dossier_sortie"]
-        self.consigne = (config.get("consigne_systeme") or tr("consigne.systeme", prenom="{prenom}", sortie="{sortie}")
-                         ).replace("{prenom}", prenom).replace("{PRENOM}", prenom).replace("{sortie}", sortie).replace("{SORTIE}", sortie)
+        # le paragraphe du niveau de prudence ne depend que du reglage : la consigne reste fixe pendant la mission
+        niveau = config.get("autorisations", {}).get("mode") or "prudent"
+        self.consigne = (config.get("consigne_systeme") or tr("consigne.systeme", prenom="{prenom}", sortie="{sortie}",
+                                                              prudence="{prudence}")
+                         ).replace("{prudence}", tr(f"consigne.prudence.{niveau}", prenom="{prenom}", sortie="{sortie}")
+                                   ).replace("{prenom}", prenom).replace("{PRENOM}", prenom).replace("{sortie}", sortie).replace("{SORTIE}", sortie)
         self.auth = config.get("autorisations", {})
         _DOSSIERS_OUVRABLES[:] = self.auth.get("dossiers_personnels", [])   # ouvrir un document sans accord (8c)
         self.tache_planifiee = False   # mis a jour par app.py pendant une tache planifiee (garde-fou 11)
