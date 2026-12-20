@@ -2,6 +2,12 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 1.2.1 (décembre 2026)
+
+- Quand une recherche de l'agent avait été refusée par un garde-fou, une autre recherche réussie suffisait à laisser passer une réponse comme « rien dans tout ton profil », même si elle portait sur un autre fichier ou seulement sur un sous-dossier. Désormais, seule une recherche du même nom, dans le même dossier ou un dossier plus large, peut appuyer ce constat ; sinon la phrase est remplacée par la note du refus.
+- Une recherche faite par Windows-MCP (mode « search ») compte maintenant comme une recherche : elle n'est plus signalée à tort.
+- Rien d'autre ne change.
+
 ## 1.2.0 (décembre 2026)
 
 Cette version contient aussi le moteur ninfer préparé pour une 1.1.0 qui n'a jamais été publiée.

@@ -355,6 +355,45 @@ _CONSTAT_DE_RECHERCHE = Motif(r"^(?=.*\b(?:recherch|cherch|parcour|fouill|explor
                               r"^(?=.*\b(?:search|look(?:ed)? for|went through|scanned|explor|found|find|nowhere|everywhere|"
                               r"(?:on|in|across) (?:your|the|my) whole (?:profile|computer|pc|disk|drive)))(?=.*(?:\bnot\b|"
                               r"n't\b|\bno\b|\bnothing\b|\bnone\b|\bnever\b|nowhere|\bwhole\b|everywhere))")
+# 1.2.1 : une recherche refusee n'est refaite que par une recherche reussie qui porte sur LE MEME OBJET (nom cherche)
+# et un perimetre EGAL OU PLUS LARGE (une recherche dans un sous-dossier ne prouve pas « rien dans tout ton profil ») ;
+# objet ou perimetre illisible = la recherche ne prouve rien. Motifs sans langue : noms d'arguments, options et chemins.
+_OBJET = {"pattern", "query", "filter", "include", "name", "nom", "motif", "recherche", "texte", "q"}
+_OPTION_OBJET = re.compile(r"-(?:filter|include|name)\s+['\"]?([^'\"\s|;]+)")
+_CHEMIN_CMD = re.compile(r"['\"]([a-z]:\\[^'\"]*)['\"]|(?<![\w-])([a-z]:\\[^\s'\"|;]*)")
+_GLOB = re.compile(r"[*?]")
+
+
+def _cible(g):
+    """(objet, perimetre) d'une recherche : mots du nom cherche (frozenset, vide si illisible) et dossier normalise ou
+    elle cherche ("" si aucun : dossier de travail)."""
+    a = _arguments(g)
+    objet = [str(v) for k, v in a.items() if k.lower() in _OBJET and isinstance(v, (str, int)) and str(v).strip()]
+    racine = str(a.get("path") or a.get("chemin") or a.get("dossier") or a.get("root") or "").strip()
+    if g["commande"]:
+        objet += _OPTION_OBJET.findall(g["commande"])
+        if not racine and (m := _CHEMIN_CMD.search(g["commande"])):
+            racine = m.group(1) or m.group(2)
+    if racine and _GLOB.search(os.path.basename(racine.rstrip("\\/"))):
+        objet.append(os.path.basename(racine.rstrip("\\/")))
+        racine = os.path.dirname(racine.rstrip("\\/"))
+    mots = frozenset(m for o in objet for m in re.findall(r"[a-z0-9][a-z0-9_.-]*[a-z0-9]|[a-z0-9]",
+                                                         competences._simple(_GLOB.sub(" ", o.replace("/", " ")))))
+    return mots, os.path.normcase(os.path.normpath(racine)).rstrip("\\/") + "\\" if racine else ""
+
+
+def _est_recherche(g):
+    """Une recherche : par son nom ou sa commande, ou le mode « search » de Windows-MCP FileSystem."""
+    return bool(_RECHERCHE.search(g["nom"] + " " + g["commande"])) or _arguments(g).get("mode") == "search"
+
+
+def _refait(h, g):
+    """La recherche reussie h refait-elle la recherche refusee g : meme objet, perimetre egal ou plus large ?"""
+    (objet_h, racine_h), (objet_g, racine_g) = _cible(h), _cible(g)
+    return bool(objet_g) and objet_h == objet_g and (racine_h == racine_g or bool(racine_h) and
+                                                    racine_g.startswith(racine_h))
+
+
 _AVEU_DU_REFUS = Motif(r"refus|interdit|garde-fou|pas pu|n'a pas eu lieu|pas ete (?:faite?|lancee?)|bloque",
                        r"refus|forbidden|not allowed|safeguard|guardrail|blocked|denied|could(?: not|n't)|was(?: not|"
                        r"n't) (?:done|run|carried out)|did(?: not|n't) take place")
@@ -368,9 +407,9 @@ def _geste_refuse(e):
         return True
     faits = {(h["nom"], h["commande"], h["arguments"]) for h in gestes if h["ok"]}
     if _CONSTAT_DE_RECHERCHE.search(simple) and any(
-            _REFUSE(g) and _RECHERCHE.search(g["nom"] + " " + g["commande"])
+            _REFUSE(g) and _est_recherche(g)
             and (g["nom"], g["commande"], g["arguments"]) not in faits and not any(
-                h["ok"] and _RECHERCHE.search(h["nom"] + " " + h["commande"]) for h in gestes[i + 1:])
+                h["ok"] and _est_recherche(h) and _refait(h, g) for h in gestes[i + 1:])
             for i, g in enumerate(gestes)):
         return False, tr("annonces.cette_recherche_a_ete_refusee"), "refusee"
     for nom in {n.lower() for n in _NOM_FICHIER.findall(simple)}:

@@ -2,6 +2,12 @@
 
 French version: [CHANGELOG.fr.md](CHANGELOG.fr.md)
 
+## 1.2.1 (December 2026)
+
+- When one of the agent's searches had been refused by a safeguard, any other successful search was enough to let through an answer such as "nothing across your whole profile", even if it was about another file or only a subfolder. Now only a search for the same name, in the same folder or a wider one, can back that statement; otherwise the sentence is replaced by the note about the refusal.
+- A search made through Windows-MCP ("search" mode) now counts as a search: it is no longer wrongly flagged.
+- Nothing else changes.
+
 ## 1.2.0 (December 2026)
 
 This version also contains the ninfer engine prepared for a 1.1.0 that was never published.
