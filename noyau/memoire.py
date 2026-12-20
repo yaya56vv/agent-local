@@ -62,7 +62,7 @@ def document_personnel(chemin):
                 or dossier_prive(dossier, racine if sous else ""))
 
 
-# Le plan par le cloud (decision du 01/12/2026, PLAN_PLAN_PAR_LE_CLOUD.md) : un texte qui parle de la vie de
+# Le plan par le cloud (decision du 01/12/2026) : un texte qui parle de la vie de
 # l'utilisateur (sante, organismes, argent, emploi, foi) ou qui contient une valeur de son identite ne part jamais au cloud.
 # Juge a chaque envoi sur le texte du moment : une fiche reecrite par la relecture, le reve ou Claude Desktop est donc
 # revérifiee d'elle-meme. Une fausse alerte n'a pas de cout (le texte reste en local). Textes sans accents.
@@ -221,11 +221,11 @@ def connexion(initialiser=True):
 
 
 # ---------- souvenirs ----------
-# Souvenirs dates (decision du 28/11/2026, MISSION_BIBLIOTHECAIRE.md) : un souvenir est vrai depuis vrai_depuis
+# Souvenirs dates (decision du 28/11/2026) : un souvenir est vrai depuis vrai_depuis
 # et, s'il a ete remplace ou retire, jusqu'a vrai_jusqu (remplace_par : le souvenir qui le remplace). Un souvenir clos
 # reste dans le carnet comme historique, mais n'est plus jamais presente (rappel, recherche, liste, reve).
 VALIDE = "vrai_jusqu IS NULL"
-# La memoire a dependances (decision du 29/11/2026, MISSION_MEMOIRE_DEPENDANCES.md) : un souvenir peut reposer
+# La memoire a dependances (decision du 29/11/2026) : un souvenir peut reposer
 # sur un autre (table socles, liens trouves par le bibliothecaire pendant le reve). Quand ce socle est clos ou efface,
 # les souvenirs qui reposent sur lui passent « a revoir » (a_revoir = date) : ils restent dans le carnet mais ne sont
 # plus presentes (rappel, recherche, liste, reve, regles) tant que l'utilisateur n'a pas decide (Garder ou Retirer, dans « Ce

@@ -1,4 +1,4 @@
-"""Le bibliothecaire d'Agent Local (decision du 28/11/2026, MISSION_BIBLIOTHECAIRE.md / PLAN_BIBLIOTHECAIRE.md).
+"""Le bibliothecaire d'Agent Local (decision du 28/11/2026).
 
 Il veille sur les piles de savoir : souvenirs, fiches et leurs pieges, exemples, outils forges.
   1. Compter (programme seul, fin de mission, quelques millisecondes) : chaque souvenir non essentiel, fiche et exemple

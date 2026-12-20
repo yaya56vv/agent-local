@@ -1,5 +1,4 @@
-"""Les regles durables de l'utilisateur, controlees par le programme (decision du 28/11/2026,
-MISSION_CONTROLES_ET_GESTES.md / PLAN_CONTROLES_ET_GESTES.md, partie A).
+"""Les regles durables de l'utilisateur, controlees par le programme (decision du 28/11/2026).
 
 Une regle reste un souvenir du carnet (meme date, meme Retirer / Remettre dans « Ce que j'ai appris ») : aucune table
 de plus. Au debut d'une mission, le programme lit dans son texte, par des motifs fixes, s'il exige une chose qu'il sait

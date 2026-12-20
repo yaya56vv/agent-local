@@ -1,4 +1,4 @@
-"""Le controle des donnees sans source (decision du 28/11/2026, MISSION_CONTROLE_CHIFFRES.md).
+"""Le controle des donnees sans source (decision du 28/11/2026).
 
 Avant d'afficher une reponse, le PROGRAMME (pas le modele) verifie que chaque donnee precise de la reponse figure dans
 ce que la mission a reellement lu. Cas d'origine (28/11/2026) : un numero de telephone invente et un jour

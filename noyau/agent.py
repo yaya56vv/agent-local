@@ -788,7 +788,7 @@ OUTILS_INTERNES = [
             "chemin": {"type": "string", "description": "Chemin complet de l'image ou du PDF, ex. C:\\Users\\Nom\\Pictures\\photo.jpg"},
             "page": {"type": "integer", "description": "Pour un PDF : la page a regarder (1 par defaut)"},
             "ecran": {"type": "boolean", "description": "true pour photographier l'ecran a la place d'un fichier"}}}}},
-    # La question unique (decision du 27/11/2026, MISSION_QUESTION.md) : toujours dans la liste, meme quand le
+    # La question unique (decision du 27/11/2026) : toujours dans la liste, meme quand le
     # programme la refuse, pour que la liste d'outils (debut de conversation garde en cache) ne change jamais.
     {"type": "function", "function": {
         "name": "poser_question",
@@ -809,7 +809,7 @@ OUTILS_INTERNES = [
             "choix": {"type": "array", "items": {"type": "string"},
                       "description": "2 ou 3 choix courts, TON CONSEIL EN PREMIER ; l'utilisateur peut aussi repondre librement"},
             "pourquoi": {"type": "string", "description": "En une phrase, ce qui change selon la reponse"}}}}},
-    # Le tri des outils (decision du 29/11/2026, PLAN_TRI_OUTILS.md) : libre, sans accord ; absent quand le
+    # Le tri des outils (decision du 29/11/2026) : libre, sans accord ; absent quand le
     # tri est coupe (« tri_outils »: false).
     {"type": "function", "function": {
         "name": "chercher_outil",
@@ -1058,11 +1058,11 @@ _RE_ANNONCE = re.compile(r"\b(est|sont|ete|été|j'ai|bien)\s+(bien\s+)?(enregis
 # declenchait la verification a tort. Un chemin cite avec une de ces marques d'absence, ou une annonce niee, ne compte plus.
 _RE_ABSENCE = re.compile(r"n['’]existe (pas|plus)|introuvable|inexistant|absent|pas (été )?trouv|aucun fichier|"
                          r"n['’](a|ont) pas été (cré|enregistr|écrit)", re.IGNORECASE)
-# Prevoir puis verifier (decision du 27/11/2026, MISSION_PREVOIR_VERIFIER.md) : apres une action qui modifie,
+# Prevoir puis verifier (decision du 27/11/2026) : apres une action qui modifie,
 # le PROGRAMME controle sur le disque que le resultat attendu est la (instantane, aucun travail du modele). Les outils
 # absents (navigateur, mails, n8n, Hermes, logiciels, PowerShell libre) ne sont pas controles : on ne sait pas d'avance
 # ce qu'ils doivent produire. Cle : outil, ou « outil:mode » pour Windows-MCP.
-# La construction n8n (decision du 29/11/2026, PLAN_N8N_CONSTRUCTION.md, regle 6). Le programme lit la fiche du
+# La construction n8n (decision du 29/11/2026, regle 6). Le programme lit la fiche du
 # workflow (n8n__get_workflow_details) et decide : un workflow non publie se construit librement (rien ne tourne) ; un
 # workflow publie ne se modifie qu'avec l'accord de l'utilisateur ; un test qui executerait pour de vrai une etape autre qu'un
 # calcul sur demande l'accord ; publier, depublier, archiver demandent TOUJOURS l'accord (marque accord_utilisateur : sur
@@ -1112,9 +1112,9 @@ _CONTROLES = {
 # 9G : les controles qui ne visent pas un fichier (la lecture seule ne les refuse pas)
 _SANS_FICHIER = ("programme", "saisie", "arret", "envoi")
 _AVEC_MODE = ("windows__FileSystem", "windows__App", "windows__Process")
-# Alleger le fil par paliers (decision du 27/11/2026, MISSION_FIL_REPARATION.md, partie A). 9e (decision de
-# l'utilisateur du 13/12/2026, Q3) : 48 000 caracteres avec Qwen3.8 (188 416 jetons de memoire) ; 24 000 pour un modele a
-# petite memoire (Qwen4, 66 560 jetons ; pas dans la version publique 1.2.0)
+# Alleger le fil par paliers (decision du 27/11/2026). 9e (decision de
+# l'utilisateur du 13/12/2026, Q3) : 48 000 caracteres avec une grande memoire de conversation (ninfer, 188 416 jetons) ;
+# 24 000 avec une memoire plus petite (65 536 jetons par defaut avec llama.cpp)
 PALIER_CARACTERES, PALIER_GRAND, RESULTATS_ENTIERS, RESULTAT_COUPE = 24000, 48000, 3, 1500
 PALIER_FENETRE = 30   # messages dont la fenetre des anciens messages peut grandir avant de sauter (8o)
 # Reparation ciblee (partie B) : (type, libelle, mots reperes sans accents, remede). L'ordre compte : le premier qui
@@ -1215,7 +1215,7 @@ ATTENTE_PROGRAMME = 3   # secondes au plus, pour vérifier le programme demandé
 _NOM_DE_LECTURE = re.compile(r"^(re)?chercher|^lire|^lister|^liste|^infos?_|^etat|^details|^get_|^read|^list|^search|"
                              r"^find|^query|snapshot|^screenshot|^controlstatus", re.IGNORECASE)
 _RE_NEGATION = re.compile(r"\bne\b|\bn['’]|\bpas\b|\brien\b|\baucune?\b|\bjamais\b", re.IGNORECASE)
-# Le sas pour les contenus etrangers (decision du 28/11/2026, MISSION_SECURITE_SOURIS.md, garde-fou 12).
+# Le sas pour les contenus etrangers (decision du 28/11/2026, garde-fou 12).
 # 1. Marquage : le resultat d'un outil exterieur est entoure d'une marque tiree au hasard a chaque mission. Elle est
 #    ajoutee a l'ENVOI (_alleger), jamais dans le texte enregistre : le carnet garde le texte d'origine et, a part, la
 #    marque et la longueur du texte de l'outil (cle « exterieur »). Le fil envoye reste identique d'une etape a l'autre
@@ -1735,7 +1735,7 @@ def _fichier_annonce_absent(reponse, ecrits, debut=None, en_attente="", consigne
 
 class PauseMission:
     """Les demandes du cockpit sont appliquées aux points sûrs de la mission : la pause, et les messages que l'utilisateur écrit
-    pendant la mission (guidage, 27/11/2026, MISSION_GUIDAGE.md). Une seule file : la consigne de reprise d'une pause
+    pendant la mission (guidage, 27/11/2026). Une seule file : la consigne de reprise d'une pause
     et les messages de guidage y entrent dans l'ordre, et sont lus ensemble au prochain point sûr (jamais pendant une
     action)."""
 
@@ -1800,6 +1800,7 @@ class Agent:
         self._temoin = temoin
         self.conf = config["llm"]
         self.conf_mem = config.get("memoire", {})
+        self._memoire_jetons = int(config.get("lanceur", {}).get("contexte") or 65536)   # 9e : taille du palier
         # Consigne : celle de config.json si l'utilisateur l'a remplacee, sinon celle de la langue choisie.
         prenom = config["utilisateur"].get("prenom", "").strip() or tr("commun.utilisateur_par_defaut")
         sortie = config["utilisateur"]["dossier_sortie"]
@@ -2657,7 +2658,7 @@ class Agent:
     def _lancer_lectures_d_avance(self, demande, fiches):
         """8j (interrupteur « lectures_d_avance ») : des la demande, les lectures qu'un courrier ou un fichier joint
         appelle toujours (exemples suivis : fiche, lire_pdf, infos_pdf) partent pendant le premier tour du modele (l'OCR
-        tourne sur le processeur pendant que la 3090 reflechit). Le resultat est garde de cote, jamais montre : seul le
+        tourne sur le processeur pendant que la carte reflechit). Le resultat est garde de cote, jamais montre : seul le
         MEME appel demande par le modele le recoit, en passant par _executer et tous ses garde-fous ; sinon il est jete
         a la mission suivante. Seulement des outils de lecture en « auto », hors zone interdite, dans le perimetre de
         l'outil fichiers ; jamais un envoi, une ecriture, un clic, un programme, Internet ni un outil soumis a accord."""
@@ -2910,14 +2911,14 @@ class Agent:
         return garde
 
     def _palier(self):
-        """9e : la taille du palier d'allegement, fixe pour toute la vie d'Agent Local (modele choisi au lancement) :
-        celui de Qwen3.8, seul modele de la version publique 1.2.0."""
-        return PALIER_GRAND
+        """9e : la taille du palier d'allegement, fixe pour toute la vie d'Agent Local : grand palier a partir de 128 000
+        jetons de memoire de conversation (reglage « contexte » du lanceur, lu au lancement), petit en dessous."""
+        return PALIER_GRAND if self._memoire_jetons >= 131072 else PALIER_CARACTERES
 
     @staticmethod
     def _alleger(messages, bruts=False, masquer=True, par_outil=True, palier=PALIER_CARACTERES):
-        """Les resultats d'outils s'accumulent et le modele les relit a chaque etape. Decision de l'utilisateur du 27/11/2026
-        (MISSION_FIL_REPARATION.md, partie A) : l'allegement se fait PAR PALIERS, jamais en glissant. Rien ne bouge tant
+        """Les resultats d'outils s'accumulent et le modele les relit a chaque etape. Decision de l'utilisateur du 27/11/2026 :
+        l'allegement se fait PAR PALIERS, jamais en glissant. Rien ne bouge tant
         que les resultats entiers accumules depuis le dernier palier ne depassent pas palier (Agent._palier) ; a ce moment,
         une seule fois, tout resultat plus ancien que les RESULTATS_ENTIERS derniers est allege, puis plus rien ne bouge
         jusqu'au palier suivant (le debut du fil reste identique, le moteur garde sa reserve). Calcul sur le seul fil,
@@ -3200,7 +3201,7 @@ class Agent:
             + [s["texte"] for s, _, outils in self._regles if not outils]))
         # outils forges proches de la demande (27/11/2026) ; mission sans l'utilisateur = pas de forge (garde-fou 13)
         self._outils_rappel, self._autonome = forge.rechercher(objectif), autonome
-        # au plus UN exemple de mission reussie, seulement s'il ressemble vraiment (MISSION_EXEMPLES.md)
+        # au plus UN exemple de mission reussie, seulement s'il ressemble vraiment
         disponibles = set(self.pupitre.outils) | _NOMS_INTERNES
         self._exemple_rappel = None if (procedure or suite) else exemples.chercher(
             demande, disponibles, propositions.reglage("seuil_exemples", exemples.SEUIL, essai=bool(self._temoin)))
@@ -3861,7 +3862,7 @@ class Agent:
                                    self.mission_reussie(reponse))
 
     def garder_exemple(self, reponse):
-        """Mission reussie : le programme garde sa trace comme exemple (MISSION_EXEMPLES.md). Quelques millisecondes,
+        """Mission reussie : le programme garde sa trace comme exemple. Quelques millisecondes,
         aucun modele."""
         if not self.mission_reussie(reponse) or self._voie in aiguillage.COURTES:
             return None   # voie rapide (aiguillage, 27/11/2026) ou reponse directe (9M, Q2.5) : pas d'exemple garde
@@ -4297,7 +4298,7 @@ class Agent:
         return resultat
 
     async def _choisir_outils(self, demande, fiches, procedure):
-        """Le tri des outils (decision du 29/11/2026, PLAN_TRI_OUTILS.md) : la base et au plus deux tiroirs fixes,
+        """Le tri des outils (decision du 29/11/2026) : la base et au plus deux tiroirs fixes,
         choisis par le programme au debut de la mission et fixes jusqu'a sa fin, seulement si « tri_outils » est vrai
         (garde si le banc est aussi rapide)."""
         self._tri = self.conf.get("tri_outils", True)
@@ -4825,7 +4826,7 @@ class Agent:
             _journaliser("lecture_seule__levee", {"demande": " ".join(objectif.split())[:300]}, source)
 
     async def _poser_question(self, arguments):
-        """La question unique (decision du 27/11/2026, MISSION_QUESTION.md). Le modele decide de la poser ; le
+        """La question unique (decision du 27/11/2026). Le modele decide de la poser ; le
         programme garantit : une seule par mission, jamais apres une action qui modifie, jamais sur une question
         courte, jamais a l'utilisateur pendant une mission sans lui (le conseil est pris), et un choix deja appris est applique
         sans le deranger. Sans reponse dans le delai, le conseil est pris. Le choix pris sans l'utilisateur est annonce en tete
@@ -4913,7 +4914,7 @@ class Agent:
         _journaliser(f"refus__{sorte}", {"outil": nom}, "", mission="temoin" if self._temoin else self._id_mission)
 
     def _reparer(self, appel, resultat):
-        """Reparation ciblee (decision du 27/11/2026, MISSION_FIL_REPARATION.md, partie B) : le programme
+        """Reparation ciblee (decision du 27/11/2026) : le programme
         reconnait le type de panne et ajoute le remede adapte. A la LIMITE_PANNES-ieme panne du meme type SUR LE MEME
         OUTIL dans la mission (8s : trois ecritures refusees avaient bloque Hermes des son premier refus), les actions
         qui ont echoue ainsi (meme outil, meme cible) sont bloquees, pas l'outil entier, et l'utilisateur est prevenu a la fin de

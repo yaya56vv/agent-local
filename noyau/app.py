@@ -263,7 +263,7 @@ class Pont:
         a, maintenant = self._avancement, time.monotonic()
         morceaux = [f"⏳ Où j'en suis (réponse du programme, la mission continue) : mission en cours depuis "
                     f"{duree(maintenant - a.get('debut', maintenant))}."]
-        moteur = self._agent._moteur if self._agent else None   # releve au debut de la mission (9B : nom du modele)
+        moteur = self._agent._moteur if self._agent else None   # releve au debut de la mission (nom du modele)
         if moteur in moteurs.LOCAUX:
             morceaux.append(f"Modèle : {moteurs.nom_modele(moteur)} ({moteurs.NOMS[moteur]}).")
         titres, cochees = a.get("titres") or [], a.get("cochees") or set()
@@ -451,7 +451,7 @@ class Pont:
         return {"ok": accords.retirer(id_accord)}
 
     async def _questionner(self, infos):
-        """La question unique (decision du 27/11/2026, MISSION_QUESTION.md) : attend la premiere reponse, bouton
+        """La question unique (decision du 27/11/2026) : attend la premiere reponse, bouton
         ou texte libre, de la fenetre ou du telephone (si la mission vient de Telegram). Sans reponse en 10 minutes :
         (None, "delai"), et l'agent prend son conseil. Ce n'est PAS un accord : _demander reste a part, inchange."""
         futur = self._boucle.create_future()
@@ -503,7 +503,7 @@ class Pont:
         reponse, annulee, debut = None, False, time.monotonic()
         suivi = self._suivi_file
         suspendue = incident = False
-        compteur = chauffe.commencer("mission")   # la chauffe de la 3090 pendant la mission (29/11/2026)
+        compteur = chauffe.commencer("mission")   # la chauffe de la carte du modele pendant la mission (29/11/2026)
         self._agent.compteur_chauffe = compteur   # 9M : ses pauses sont retirees du temps du modele (chronometre)
         try:
             await self._signaler({"type": "debut_mission", "texte": texte, "pause_possible": pause is not None,
@@ -680,7 +680,7 @@ class Pont:
             except asyncio.CancelledError:
                 await self._signaler({"type": evenement, "etat": "abandon"})
                 raise
-            except Exception as e:   # un rate ici ne doit rien gacher (ex. : 3090 reprise par un autre programme)
+            except Exception as e:   # un rate ici ne doit rien gacher (ex. : carte reprise par un autre programme)
                 await self._signaler({"type": evenement, "etat": "erreur", "texte": str(e)})
             finally:
                 self._derniere_activite = time.monotonic()
@@ -722,9 +722,9 @@ class Pont:
         self._lancer_fond(relire, "apprentissage")
 
     async def _explorer_si_calme(self):
-        """L'exploration du terrain (MISSION_EXPLORATION.md) : une mission a fini, 3 min sans demande depuis sa fin,
+        """L'exploration du terrain : une mission a fini, 3 min sans demande depuis sa fin,
         aucune tache planifiee dans les 5 min, modele LOCAL du chef en service ET eveille (la reveiller ou reprendre une
-        3090 prise ailleurs : jamais pour cela). Sans terrain nouveau, aucun appel au modele. Le
+        carte du modele prise ailleurs : jamais pour cela). Sans terrain nouveau, aucun appel au modele. Le
         reve suit l'exploration si elle a note du neuf (_explore_neuf) ; la veille de ninfer (8 min) vient apres."""
         if (self._a_explorer is None or self._occupe or (self._fond and not self._fond.done())
                 or time.monotonic() - self._fin_mission < exploration.APRES):
@@ -772,7 +772,7 @@ class Pont:
         return None
 
     async def _controle_preparation(self):
-        """Le controle de preparation (MISSION_PREPARATION_PASSATION.md) : le programme seul, a part, verifie les
+        """Le controle de preparation : le programme seul, a part, verifie les
         branchements qui se cassent en silence ; une ligne dans le fil, un message Telegram seulement s'il y a un
         probleme. Rien n'est repare."""
         problemes, cloud_joignable = await asyncio.to_thread(preparation.controler, self._config,
@@ -805,9 +805,9 @@ class Pont:
                      temoin={"serveurs": banc.SERVEURS, "dossier": str(banc.SEANCE)})   # 9N : sa seance seule
 
     async def _banc_si_calme(self):
-        """Le banc d'essai (MISSION_BANC_ESSAI.md) : seulement apres un changement, 10 min de calme, aucune tache
+        """Le banc d'essai : seulement apres un changement, 10 min de calme, aucune tache
         planifiee dans les 10 min, modele LOCAL du chef en service et aucun autre programme
-        sur la 3090 (L'utilisateur, 28/11/2026). Le clavier ne compte plus (L'utilisateur, 29/11/2026 : le banc ne pilote pas l'ecran).
+        sur la carte du modele (L'utilisateur, 28/11/2026). Le clavier ne compte plus (L'utilisateur, 29/11/2026 : le banc ne pilote pas l'ecran).
         Sinon il attend le prochain moment libre."""
         if not self._calme(banc.CALME):
             return
@@ -815,8 +815,8 @@ class Pont:
         if not origine or planificateur.mission_prevue_avant(banc.ECART_TACHE):
             return
         moteur = await asyncio.to_thread(moteurs.actif)
-        if moteur not in ("ninfer", "llama"):   # 9B (L'utilisateur, 12/12/2026) : jamais sous Qwen4, remis a plus tard ; le banc
-            return                              # juge les propositions pour les deux modeles, sur Qwen3.8
+        if moteur not in ("ninfer", "llama"):   # modele du chef pas en service : remis a plus tard
+            return
         if not await asyncio.to_thread(banc.carte_libre, await asyncio.to_thread(moteurs.endormi)) or self._occupe:
             return
         proposition = origine == "proposition"   # en essai : garde si tout reussit, annule tout seul sinon
@@ -825,9 +825,9 @@ class Pont:
                                               garder=propositions.valider if proposition else None), "banc")
 
     async def _rever_si_inactif(self):
-        """Le reve (MISSION_REVE.md) : peu apres l'exploration du temps calme, si elle a note du neuf (decision de l'utilisateur du
+        """Le reve : peu apres l'exploration du temps calme, si elle a note du neuf (decision de l'utilisateur du
         29/11/2026), aucun travail en cours, aucune tache planifiee dans les 20 min, modele LOCAL d'Agent Local en service
-        et eveille (sinon la 3090 est prise ailleurs ou rendue : rien, sans erreur). La pause de
+        et eveille (sinon la carte est prise ailleurs ou rendue : rien, sans erreur). La pause de
         la chauffe s'applique (llm.discuter). Sinon, une ligne dit pourquoi, une fois par temps calme."""
         if (self._occupe or (self._fond and not self._fond.done()) or self._a_explorer is not None
                 or planificateur.mission_prevue_avant(reve.ECART_TACHE)):
@@ -935,7 +935,7 @@ class Pont:
         self._telephone, self._artefacts_tel, self._suite_telephone = True, [], None
         try:
             reponse = await self._mission(texte, telephone=True)
-            if not reponse and await asyncio.to_thread(moteurs.endormi):   # reveil rate : 3090 prise ailleurs
+            if not reponse and await asyncio.to_thread(moteurs.endormi):   # reveil rate : carte prise ailleurs
                 reponse = "⚠ " + moteurs.CARTE_OCCUPEE
             # par la file d'envoi (8p) : une coupure de Telegram ne perd plus la reponse, elle part a son retour (24 h)
             self._telegram.notifier(pour_telegram(reponse, self._agent)
@@ -1038,9 +1038,8 @@ class Pont:
             return {"ok": False, "raison": "Une mission est en cours : attends sa fin pour changer de moteur."}
         if getattr(self, "_bascule", False):
             return {"ok": False, "raison": "Un changement de moteur est deja en cours."}
-        if moteurs.actif() == "qwen4" or nom not in ("ninfer", "llama"):   # 9B : Qwen4 se choisit au lancement seulement
-            return {"ok": False, "raison": "llama.cpp n'a que Qwen3.8 : pour changer de modèle, quitte Agent Local et "
-                                          "choisis Qwen3.8 dans la fenêtre du lancement."}
+        if nom not in ("ninfer", "llama"):
+            return {"ok": False, "raison": "Moteur inconnu : ninfer ou llama.cpp seulement."}
         self._bascule, self._occupe = True, True   # aucune mission ni tache planifiee pendant le chargement
 
         def travail():
@@ -1081,7 +1080,7 @@ class Pont:
         return self._lancer_mission(texte)
 
     async def _guider(self, texte):
-        """Guidage (MISSION_GUIDAGE.md) : un message de l'utilisateur pendant SA mission (fenetre ou telephone ; jamais une
+        """Guidage : un message de l'utilisateur pendant SA mission (fenetre ou telephone ; jamais une
         mission sans lui) est lu au prochain point sur, a la fin du fil. Il ne repond jamais a une demande d'accord.
         Si la reponse finale est deja partie, il devient la demande suivante."""
         pause = self._pause_mission
@@ -1629,7 +1628,7 @@ def ecrire_textes_interface():
 
 def zone_de_notification(pont):
     """ARRIERE-PLAN (26/11/2026) : la croix de la fenetre la CACHE seulement ; Agent Local reste
-    actif dans la zone de notification (pres de l'horloge) pour Telegram, les taches planifiees et n8n, et la 3090
+    actif dans la zone de notification (pres de l'horloge) pour Telegram, les taches planifiees et n8n, et la carte
     reste occupee. Pour l'arreter vraiment et liberer la carte : clic droit sur l'icone > Quitter Agent Local."""
     import pystray
     from PIL import Image, ImageDraw

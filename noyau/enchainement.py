@@ -1,4 +1,4 @@
-"""Le garde-fou d'enchainement (decision du 28/11/2026, MISSION_CONTROLES_ET_GESTES.md, partie B).
+"""Le garde-fou d'enchainement (decision du 28/11/2026).
 
 Une fiche dont l'ordre compte declare ses etapes obligatoires dans etapes.json, a cote de SKILL.md (comme
 procedure.json) : le modele ne l'ecrit jamais, une fiche amelioree garde donc ses etapes. Pour ces fiches seulement :

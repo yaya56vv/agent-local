@@ -111,7 +111,7 @@ _derniere_mesure = {"jetons": 0, "caracteres": 0}
 
 
 def _reperer_reprise(messages, prets):
-    """Reprise de ninfer (decision du 28/11/2026, PLAN_REFLEXION_DOSEE.md). ninfer pose son point de sauvegarde
+    """Reprise de ninfer (decision du 28/11/2026). ninfer pose son point de sauvegarde
     automatique a la fin de la requete, donc sur le message de contexte de la fin, qui change a chaque etape : la
     reprise repartait toujours du meme ancien point et toute la mission etait relue (jusqu'a 21 000 jetons, 16 s, par
     etape du Bloc-notes). Le message JUSTE AVANT le contexte recoit la marque prompt_cache_breakpoint : l'etape suivante

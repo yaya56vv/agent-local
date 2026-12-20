@@ -1,4 +1,4 @@
-"""La question unique (decision du 27/11/2026, MISSION_QUESTION.md / PLAN_QUESTION.md).
+"""La question unique (decision du 27/11/2026).
 
 Devant une demande vraiment floue, le modele peut poser UNE question a l'utilisateur (outil interne poser_question) ; agent.py
 garantit le reste (une seule par mission, aucune apres une action qui modifie, aucune sur une question courte, aucune

@@ -54,7 +54,7 @@ CLOTURE_REFLEXION = tr("llm.cloture_reflexion")
 # modele repartait du debut de la mission. Une amorce et un budget a part, moyens.
 AMORCE_RELECTURE = tr("llm.amorce_relecture")
 BUDGET_RELECTURE = 1200
-# Reflexion dosee (decision du 28/11/2026, PLAN_REFLEXION_DOSEE.md). Mesure sur ninfer : apres un petit resultat
+# Reflexion dosee (decision du 28/11/2026). Mesure sur ninfer : apres un petit resultat
 # reussi, 227 jetons de reflexion en mediane pour un geste evident ; apres un REFUS, le modele plafonnait a 400 en
 # reecrivant tout a la main. Le programme decide d'apres les resultats du tour, sans rien demander au modele.
 BUDGET_ROUTINE = 150        # clic, frappe, etape cochee, petit fichier relu...

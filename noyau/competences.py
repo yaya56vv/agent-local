@@ -304,16 +304,16 @@ def carte_proche(texte):
     return meilleure[1]
 
 
-# Indication par le SENS (decision du 01/12/2026, PLAN_RECHERCHE_FICHES.md) : quand les mots ne trouvent rien,
+# Indication par le SENS (decision du 01/12/2026) : quand les mots ne trouvent rien,
 # la demande est comparee aux exemples des cartes par le modele embeddinggemma d'Ollama, sur le PROCESSEUR SEUL.
-# Mesure (190 demandes, 3090 a 0 Mo) : 147 justes contre 136 par les mots, aucun nouveau rate, seuil 0,85 a 0,87
+# Mesure (190 demandes, carte du modele a 0 Mo) : 147 justes contre 136 par les mots, aucun nouveau rate, seuil 0,85 a 0,87
 # stable ; 180 ms (456 au pire) modele charge. bge-m3 ecarte (nouveaux rates a tout seuil). L'index est calcule au
 # lancement et apres une mission, jamais pendant ; Ollama n'est jamais lance pendant une mission. Index perime, Ollama
 # absent ou lent : l'indication reste celle des mots. Retour arriere : "indication_par_le_sens": false (section llm).
 MODELE_SENS, SEUIL_SENS = "embeddinggemma", 0.86
 OLLAMA = "http://127.0.0.1:11434"
 _SUR_LE_PROCESSEUR = {"CUDA_VISIBLE_DEVICES": "-1", "GGML_VK_VISIBLE_DEVICES": "-1", "OLLAMA_VULKAN": "0",
-                      "OLLAMA_LLM_LIBRARY": "cpu"}   # cacher les cartes a CUDA ne suffit pas : Vulkan voit la 3090
+                      "OLLAMA_LLM_LIBRARY": "cpu"}   # cacher les cartes a CUDA ne suffit pas : Vulkan les voit
 _index_sens = {"exemples": None, "vecteurs": []}
 
 

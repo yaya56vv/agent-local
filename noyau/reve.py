@@ -1,4 +1,4 @@
-"""Le reve d'Agent Local (decision du 27/11/2026, MISSION_REVE.md / PLAN_REVE.md).
+"""Le reve d'Agent Local (decision du 27/11/2026).
 
 Peu apres chaque exploration du temps calme qui a note du neuf (decision du 29/11/2026 ; conditions verifiees
 par app.py), le modele LOCAL relit
@@ -6,7 +6,7 @@ ses conversations et range sa memoire, par petits morceaux interruptibles :
   1. notes d'une conversation a la fois (gardees dans reve_notes : le reve suivant ne les refait pas) ;
   2. doublons reperes par le programme (souvenirs, pieges d'une fiche, fiches, exemples de missions reussies),
      confirmes un par un par le modele ;
-  3. le bibliothecaire (bibliotheque.py, MISSION_BIBLIOTHECAIRE.md) : ce qui accompagne un echec ou ne sert plus
+  3. le bibliothecaire (bibliotheque.py) : ce qui accompagne un echec ou ne sert plus
      (calcul seul), puis des paires du meme sujet jugees par le modele (contradiction -> signalement ; fait plus
      recent -> remplacement date d'un souvenir) ;
   4. synthese sur plusieurs conversations : souvenir contredit -> remplacement ; habitude ou erreur qui revient dans
@@ -193,7 +193,7 @@ def _doublons():
             candidats.append((f"p:{f['nom']}:" + "|".join(g), "pieges", (f["nom"], g)))
     for g in _grouper(fiches, lambda f: f["description"]):
         candidats.append((f"f:{g[0]['nom']}|{g[1]['nom']}", "fiches", g[:2]))
-    import exemples   # exemples de missions reussies presque identiques (MISSION_EXEMPLES.md)
+    import exemples   # exemples de missions reussies presque identiques
     for g in _grouper(exemples.lister("en_place"), lambda e: e["demande"]):
         candidats.append(("e:" + ",".join(str(e["id"]) for e in g), "exemples", g))
     return [c for c in candidats if c[0] not in refuses]
@@ -281,7 +281,7 @@ async def rever(url, signaler):
         if remplacement:
             ecrit(remplacement, "remplacement", {"souvenirs": [paire["a"][1], paire["b"][1]]})
 
-    # 3 bis. les propositions d'amelioration (MISSION_PROPOSITIONS.md) : UN appel, au plus 2 propositions, jugees
+    # 3 bis. les propositions d'amelioration : UN appel, au plus 2 propositions, jugees
     # ensuite par le conseiller cloud au cycle ; rien n'est applique ici
     if reste() and propositions.actives():
         bilan["propositions"] = await propositions.proposer(url)

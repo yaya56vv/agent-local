@@ -1,4 +1,4 @@
-"""La boite a outils forges par Agent Local (decision du 27/11/2026, MISSION_OUTILS.md / PLAN_OUTILS.md).
+"""La boite a outils forges par Agent Local (decision du 27/11/2026).
 
 Un outil forge est un petit CALCUL ecrit par le modele : une fonction `executer(**arguments)` qui recoit des donnees
 et rend un resultat. Le programme garde la main :
@@ -34,7 +34,7 @@ DOSSIER = ICI / "outils_forges"
 CORBEILLE = DOSSIER / "_corbeille"
 EXECUTEUR = ICI / "forge_executeur.py"
 
-# Limites validees par l'utilisateur le 27/11/2026 (PLAN_OUTILS.md, 2.6)
+# Limites validees par l'utilisateur le 27/11/2026
 LIGNES_MAX = 200
 TESTS_MIN, TESTS_MAX = 2, 10
 DELAI_TEST, DELAI_TESTS, DELAI_EXECUTION = 10, 60, 30   # secondes

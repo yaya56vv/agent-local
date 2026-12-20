@@ -1,4 +1,4 @@
-"""Les accords permanents : « Toujours pour ce geste » (decision du 29/11/2026, regle 6, PLAN_ACCORDS_ALLEGES.md).
+"""Les accords permanents : « Toujours pour ce geste » (decision du 29/11/2026, regle 6).
 
 Un accord vaut pour CE geste : le meme outil sur la meme cible exacte (memes fichiers, meme commande, memes
 expediteurs vers le meme dossier, meme workflow, meme cle du registre), jamais pour une famille entiere. Il est range

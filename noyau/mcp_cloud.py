@@ -49,7 +49,7 @@ def _lire_reglages():
     return cle, modele
 
 
-# Renforcement du 27/11/2026 (decision de l'utilisateur, MISSION_OUTILS.md) : les adresses e-mail et les chemins des dossiers
+# Renforcement du 27/11/2026 (decision de l'utilisateur) : les adresses e-mail et les chemins des dossiers
 # personnels (C:\Users\<nom>\...) ne partent jamais : ils sont remplaces par un repere neutre ([ADRESSE_1],
 # [CHEMIN_1]...) avant l'envoi, et remis a leur place dans la reponse. Meme chose pour les numeros de telephone
 # francais ([TELEPHONE_1]...).

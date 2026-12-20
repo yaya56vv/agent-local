@@ -630,8 +630,6 @@
  "ui.agent_v2.etape_v1": "Étape {v1}",
  "ui.agent_v2.note_le_v1": "Noté le {v1}",
  "ui.agent_v2.date_a_heure": "{v1} à {v2}",
- "commun.prefixe_erreur": "ERREUR",
- "commun.prefixe_refus": "REFUS",
  "assistant.pilote_aucune_carte": "Aucune carte graphique NVIDIA détectée : llama.cpp ne peut pas être installé.",
  "assistant.pilote_trop_ancien": "Votre pilote NVIDIA (version {version}) est trop ancien pour cette version de llama.cpp, qui demande la version {minimum} ou plus récente. Installez le dernier pilote depuis le site de NVIDIA, redémarrez, puis revenez à cet écran.",
  "assistant.lien_pilotes_nvidia": "https://www.nvidia.com/fr-fr/drivers/",

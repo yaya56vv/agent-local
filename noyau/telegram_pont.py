@@ -10,7 +10,7 @@ Messages texte = missions ; messages vocaux = transcrits par Whisper (module dic
 Envoi (8p) : une panne reseau ne leve plus rien ; les notifications passent par une file reessayee 24 h (notifier).
 Commandes : /nouvelle (conversation neuve), /stop (arreter la mission).
 Reponse au bilan (27/11/2026 ; apres 5 missions de l'utilisateur depuis le 28/11/2026) : « retire 2 et 4 » retire ces lecons au lieu de lancer une mission.
-Question unique (27/11/2026, MISSION_QUESTION.md) : pendant une mission du telephone, la question part avec un bouton par
+Question unique (27/11/2026) : pendant une mission du telephone, la question part avec un bouton par
 choix (prefixe q:, distinct des accords oui:/non:) ; un message ecrit pendant la question en est la reponse.
 """
 import asyncio

@@ -1,15 +1,15 @@
-"""Ce que l'agent apprend tout seul (decision du 27/11/2026, MISSION_MEMOIRE_AUTO.md).
+"""Ce que l'agent apprend tout seul (decision du 27/11/2026).
 
 Un registre unique (table lecons du carnet) note chaque lecon : celles de la relecture de fin de mission
 (origine 'relecture') et ce que l'agent ecrit lui-meme pendant une mission (origine 'mission', depuis les MCP
 memoire et competences). Toute lecon se retire et se remet : seul l'utilisateur le fait (fenetre ou Telegram).
 Sortes : fait (carnet), piege (ligne ajoutee a une fiche), methode (nouvelle fiche), fiche (fiche amelioree),
-et depuis le reve (origine 'reve', MISSION_REVE.md) : fusion (souvenirs, pieges d'une fiche ou deux fiches) et
+et depuis le reve (origine 'reve') : fusion (souvenirs, pieges d'une fiche ou deux fiches) et
 remplacement (souvenir contredit). Le reve ne touche jamais un souvenir essentiel.
-Outils forges (forge.py, MISSION_OUTILS.md) : sorte outil (creation ou amelioration), retirable et remise.
-Question unique (questions.py, MISSION_QUESTION.md) : sorte choix (origine 'question'), un souvenir comme un fait.
-Aiguillage (aiguillage.py, MISSION_AIGUILLAGE.md) : sorte voie (origine 'aiguillage'), lue par l'aiguillage seul.
-Bibliothecaire (bibliotheque.py, MISSION_BIBLIOTHECAIRE.md) : sorte signalement (origine 'bibliothecaire') ; Retirer
+Outils forges (forge.py) : sorte outil (creation ou amelioration), retirable et remise.
+Question unique (questions.py) : sorte choix (origine 'question'), un souvenir comme un fait.
+Aiguillage (aiguillage.py) : sorte voie (origine 'aiguillage'), lue par l'aiguillage seul.
+Bibliothecaire (bibliotheque.py) : sorte signalement (origine 'bibliothecaire') ; Retirer
 retire l'element signale, Remettre le remet. Souvenirs dates : un remplacement ajoute le nouveau souvenir et clot
 l'ancien, garde comme historique.
 Le modele propose ; ce module verifie (doublons, format) et ecrit. Une lecon automatique n'est jamais essentielle,
@@ -194,7 +194,7 @@ def _fait(l, origine, paroles=None):
     return f"{texte} (remplace : « {ancien['texte']} »)" if ancien else texte
 
 
-# ---------- ranger un fait : souvenirs dates (decision du 28/11/2026, MISSION_BIBLIOTHECAIRE.md) ----------
+# ---------- ranger un fait : souvenirs dates (decision du 28/11/2026) ----------
 CHIFFRES = re.compile(r"\d+(?:[.,:/h-]\d+)*")   # versions, dates, heures, montants
 SEUIL_PROCHE = 0.5
 
@@ -293,7 +293,7 @@ def appliquer(lecons, origine="relecture", maximum=MAX_PAR_MISSION, paroles=None
     return resultats
 
 
-# ---------- changements du reve (MISSION_REVE.md) : le reve propose, ces fonctions verifient et ecrivent ----------
+# ---------- changements du reve : le reve propose, ces fonctions verifient et ecrivent ----------
 def _souvenir_modifiable(id_s):
     s = memoire.lire(id_s)
     if not s or s["vrai_jusqu"]:
@@ -535,7 +535,7 @@ def remettre(id_lecon):
     return f"Remis : {libelle(l)}"
 
 
-# ---------- memoire a dependances (decision du 29/11/2026, MISSION_MEMOIRE_DEPENDANCES.md) ----------
+# ---------- memoire a dependances (decision du 29/11/2026) ----------
 def noter_a_revoir(ids, id_socle, texte_socle):
     """memoire._socle_change : une lecon « a revoir » par souvenir, en attente de l'utilisateur (Garder ou Retirer)."""
     for i in ids:

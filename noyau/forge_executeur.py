@@ -1,4 +1,4 @@
-"""Le vigile des outils forges (decision du 27/11/2026, MISSION_OUTILS.md / PLAN_OUTILS.md).
+"""Le vigile des outils forges (decision du 27/11/2026).
 
 Lance par forge.py dans un processus a part : `python -I -B forge_executeur.py`, dossier de travail vide, delai limite.
 Recoit sur l'entree standard {"code": ..., "arguments": {...}} et rend sur la sortie standard

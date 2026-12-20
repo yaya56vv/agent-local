@@ -1,4 +1,4 @@
-"""Les missions reussies gardees comme exemples (decision du 27/11/2026, MISSION_EXEMPLES.md / PLAN_EXEMPLES.md).
+"""Les missions reussies gardees comme exemples (decision du 27/11/2026).
 
 Un exemple est la TRACE de ce qui a marche : la demande, le plan, les outils dans l'ordre, les pieges evites (essais
 rates avant le bon outil), le temps. Il est ecrit par le PROGRAMME a partir du fil de la mission (aucun modele : gratuit,
@@ -43,7 +43,7 @@ SEUIL, MOTS_MIN = 0.6, 3              # ressemblance : 60 % des mots importants 
 SERVEURS_SANS_ARGUMENTS = ("gmail", "yahoo", "navigateur")   # seul le nom de l'outil est garde
 OUTILS_IGNORES = ("plan_mission", "etape_faite", "noter", "poser_question")   # outils internes de suivi
 CHAMPS_VERSION = ("demande", "etapes", "appels", "pieges", "outils", "duree", "meilleure_duree", "reussites")
-# La duree annoncee (decision du 28/11/2026, MISSION_DUREE_ANNONCEE.md) : colonne « durees » = les DUREES_GARDEES
+# La duree annoncee (decision du 28/11/2026) : colonne « durees » = les DUREES_GARDEES
 # dernieres durees de travail reussies [secondes, moteur], hors attente de l'utilisateur. Une mesure, pas un contenu : elle
 # n'entre pas dans les versions du registre (CHAMPS_VERSION) et le modele ne la lit pas.
 DUREES_GARDEES, MISSION_LONGUE = 5, 180   # secondes : au-dela, « mission longue »
