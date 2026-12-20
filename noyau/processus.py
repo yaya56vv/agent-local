@@ -10,6 +10,7 @@ ouverte : le 30/11, une commande est restee figee 7 minutes malgre son delai de 
 """
 import asyncio
 import subprocess
+from langue import t as tr
 
 SANS_FENETRE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FIN_APRES_ARRET = 5   # secondes d'attente de la sortie, une fois l'arbre arrete
@@ -19,7 +20,7 @@ class DelaiDepasse(Exception):
     """Le delai est passe : l'arbre des programmes a ete arrete. `sortie` = ce qui avait ete ecrit avant."""
 
     def __init__(self, delai, sortie=""):
-        super().__init__(f"delai depasse ({delai} s)")
+        super().__init__(tr("processus.delai_depasse_s", delai=delai))
         self.delai, self.sortie = delai, sortie
 
 

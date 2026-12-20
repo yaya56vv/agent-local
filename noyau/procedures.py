@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 import competences
 import enchainement
 import reponses_directes
+from langue import t as tr
 
 
 # Les indications MCP seules ne suffisent pas à déclarer un outil réexécutable.
@@ -41,11 +42,11 @@ _FIN = re.compile(r"[\s?!.…]+$")
 
 OUTIL_PROPOSITION = {"type": "function", "function": {
     "name": "proposer_procedure",
-    "description": "Présente la procédure à l'utilisateur pour qu’il puisse la vérifier et l’enregistrer.",
+    "description": tr("procedures.presente_la_procedure_a_l"),
     "parameters": {"type": "object", "required": ["etapes", "parametres"], "properties": {
         "etapes": {"type": "array", "items": {"type": "object", "required": ["titre", "outil", "arguments"],
             "properties": {"titre": {"type": "string"}, "outil": {"type": "string"}, "arguments": {"type": "object"}}}},
-        "parametres": {"type": "object", "description": "Nom de chaque paramètre et valeur proposée par défaut."},
+        "parametres": {"type": "object", "description": tr("procedures.nom_de_chaque_parametre_et")},
     }},
 }}
 
@@ -59,11 +60,10 @@ def preparer(pupitre, definition, valeurs=None):
     """Valide la définition entière avant l'exécution et résout les arguments."""
     if not isinstance(definition, dict) or not {"etapes", "parametres"} <= set(definition) <= {
             "etapes", "parametres", *DU_PROGRAMME}:
-        raise ValueError("La procédure doit contenir des étapes et des paramètres.")
+        raise ValueError(tr("procedures.la_procedure_doit_contenir_des"))
     if "reponse" in definition and (definition["reponse"] not in reponses_directes.GABARITS
                                     or not definition.get("demande") or definition["parametres"]):
-        raise ValueError("La réponse directe de la procédure est invalide (gabarit inconnu, phrase « demande » "
-                         "absente ou paramètres).")
+        raise ValueError(tr("procedures.la_reponse_directe_de_la"))
     for cle in MOTIFS:
         if cle in definition:
             try:
@@ -71,17 +71,17 @@ def preparer(pupitre, definition, valeurs=None):
                     raise re.error("")
                 re.compile(definition[cle])
             except re.error:
-                raise ValueError(f"La phrase « {cle} » de la procédure est invalide.") from None
+                raise ValueError(tr("procedures.la_phrase_de_la_procedure", cle=cle)) from None
     if len(json.dumps(definition, ensure_ascii=False, allow_nan=False)) > 16000:
-        raise ValueError("La définition de la procédure est trop longue.")
+        raise ValueError(tr("procedures.la_definition_de_la_procedure"))
     etapes, parametres = definition["etapes"], definition["parametres"]
     if not isinstance(etapes, list) or not 1 <= len(etapes) <= MAX_ETAPES:
-        raise ValueError(f"Une procédure doit avoir entre 1 et {MAX_ETAPES} étapes.")
+        raise ValueError(tr("procedures.une_procedure_doit_avoir_entre", MAX_ETAPES=MAX_ETAPES))
     if not isinstance(parametres, dict) or len(parametres) > MAX_ETAPES or any(
         not isinstance(nom, str) or not NOM_PARAMETRE.fullmatch(nom) or type(valeur) not in TYPES_PARAMETRES
         for nom, valeur in parametres.items()
     ):
-        raise ValueError("Les paramètres doivent avoir un nom simple et une valeur par défaut.")
+        raise ValueError(tr("procedures.les_parametres_doivent_avoir_un"))
     proposition = valeurs is None
     if proposition:
         valeurs = parametres
@@ -91,7 +91,7 @@ def preparer(pupitre, definition, valeurs=None):
         and not (type(defaut) is float and type(valeurs[nom]) is int)
         for nom, defaut in parametres.items()
     ):
-        raise ValueError("Les paramètres fournis ne correspondent pas à ceux de la procédure.")
+        raise ValueError(tr("procedures.les_parametres_fournis_ne_correspondent"))
 
     outils = outils_disponibles(pupitre)
     resultat, references = [], set()
@@ -100,9 +100,9 @@ def preparer(pupitre, definition, valeurs=None):
             raise ValueError(f"Étape {i} incomplète.")
         titre, nom, arguments = etape["titre"], etape["outil"], etape["arguments"]
         if not isinstance(titre, str) or not titre.strip() or len(titre) > 160:
-            raise ValueError(f"Titre invalide à l’étape {i}.")
+            raise ValueError(tr("procedures.titre_invalide_a_letape", i=i))
         if not isinstance(nom, str) or nom not in outils or not isinstance(arguments, dict):
-            raise ValueError(f"Outil absent, indisponible ou non pris en charge à l’étape {i}.")
+            raise ValueError(tr("procedures.outil_absent_indisponible_ou_non", i=i))
         schema = outils[nom]["schema"]
         resolus = {}
         for cle, valeur in arguments.items():
@@ -110,24 +110,24 @@ def preparer(pupitre, definition, valeurs=None):
             if isinstance(valeur, str) and ("{{" in valeur or "}}" in valeur):
                 reference = REFERENCE.fullmatch(valeur)
                 if not reference or reference[1] not in valeurs:
-                    raise ValueError(f"Paramètre inconnu ou mal placé à l’étape {i}.")
+                    raise ValueError(tr("procedures.parametre_inconnu_ou_mal_place", i=i))
                 references.add(reference[1])
                 valeur = valeurs[reference[1]]
             if cle == "chemin" and not (proposition and reference and valeur == ""):
                 # L'outil et les garde-fous doivent recevoir le même chemin absolu,
                 # y compris lorsqu'une jonction Windows redirige vers un autre dossier.
                 if not isinstance(valeur, str) or not CHEMIN_LOCAL.fullmatch(valeur):
-                    raise ValueError(f"Indique un chemin complet sur C: ou E: à l’étape {i}.")
+                    raise ValueError(tr("procedures.indique_un_chemin_complet_sur", i=i))
                 valeur = str(Path(valeur).resolve())
                 if not CHEMIN_LOCAL.fullmatch(valeur):
-                    raise ValueError(f"Emplacement de fichier non pris en charge à l’étape {i}.")
+                    raise ValueError(tr("procedures.emplacement_de_fichier_non_pris", i=i))
             resolus[cle] = valeur
         erreur = next(Draft202012Validator({**schema, "additionalProperties": False}).iter_errors(resolus), None)
         if erreur:
-            raise ValueError(f"Arguments invalides à l’étape {i} ({nom}) : {erreur.message}")
+            raise ValueError(tr("procedures.arguments_invalides_a_letape", i=i, nom=nom, v1=erreur.message))
         resultat.append({"titre": titre.strip(), "outil": nom, "arguments": resolus})
     if references != set(parametres):
-        raise ValueError("La procédure déclare des paramètres inutilisés.")
+        raise ValueError(tr("procedures.la_procedure_declare_des_parametres"))
     return resultat
 
 
@@ -136,7 +136,7 @@ def _chemin(nom):
     dossier = competences.CLASSEUR.resolve() / propre
     chemin = dossier / "procedure.json"
     if not competences.NOM_VALIDE.fullmatch(propre) or chemin.resolve() != chemin:
-        raise ValueError("Emplacement de la compétence invalide.")
+        raise ValueError(tr("procedures.emplacement_de_la_competence_invalide"))
     return chemin
 
 
@@ -148,14 +148,14 @@ def lire(nom):
     if (not isinstance(definition, dict) or not isinstance(definition.get("etapes"), list)
             or not isinstance(definition.get("parametres"), dict)
             or any(not isinstance(etape, dict) for etape in definition["etapes"])):
-        raise ValueError("La procédure enregistrée est illisible.")
+        raise ValueError(tr("procedures.la_procedure_enregistree_est_illisible"))
     return definition
 
 
 def enregistrer(nom, definition):
     chemin = _chemin(nom)
     if not (chemin.parent / "SKILL.md").is_file():
-        raise ValueError("Cette compétence n’existe plus.")
+        raise ValueError(tr("procedures.cette_competence_nexiste_plus"))
     # Une interruption pendant l'écriture laisse intacte la version enregistrée.
     fichier = NamedTemporaryFile(mode="w", encoding="utf-8", dir=chemin.parent, delete=False)
     provisoire = chemin.parent / fichier.name

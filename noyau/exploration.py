@@ -25,6 +25,7 @@ import apprentissage
 import filet
 import memoire
 from mcp_cloud import _contient_sensible
+from langue import t as tr
 
 # Reglages valides par l'utilisateur le 28/11/2026
 APRES = 3 * 60            # secondes apres la fin de la derniere mission (L'utilisateur, 29/11/2026 ; avant : 5 min)
@@ -49,12 +50,7 @@ SANS_INTERET = re.compile(r"redistributable|runtime|\bupdate\b|correctif|hotfix|
 SCHEMA = """CREATE TABLE IF NOT EXISTS terrains (cle TEXT PRIMARY KEY, genre TEXT NOT NULL, nom TEXT NOT NULL,
   empreinte TEXT, quand TEXT NOT NULL)"""
 CONSIGNE = (
-    "Tu es Agent Local. Tu decouvres l'ordinateur de l'utilisateur pour etre plus rapide et plus juste dans tes prochaines "
-    "missions. Le programme a releve ci-dessous UN element (un dossier ou un logiciel). Ecris UNE note courte "
-    f"({NOTE_MAX} caracteres au plus), en francais : ce que c'est, ou c'est (le chemin exact, tel qu'il est ecrit), et "
-    "a quoi ca sert ou ce qu'on y range. N'invente rien : pour un logiciel que tu ne connais pas, dis seulement ce qui "
-    "est releve. N'ecris « vide » que si le releve dit DOSSIER VIDE. N'appelle aucun outil. Reponds UNIQUEMENT en JSON : {\"note\": \"...\"}, ou {\"note\": \"\"} s'il n'y "
-    "a rien d'utile a retenir.")
+    tr("exploration.tu_es_agent_local_tu", NOTE_MAX=NOTE_MAX))
 
 
 def _cnx():
@@ -311,20 +307,18 @@ def _description(t, perimetre):
                 programmes = sorted(e.name for e in os.scandir(l["dossier"]) if e.name.lower().endswith(".exe"))[:15]
             except OSError:
                 pass
-        return (f"LOGICIEL : {l['nom']}\nversion : {l['version'] or '?'}\nediteur : {l['editeur'] or '?'}\n"
-                f"dossier d'installation : {l['dossier'] or '?'}\nprogrammes dans ce dossier : "
-                f"{', '.join(programmes) or '?'}")
+        return (tr("exploration.logiciel_version_editeur_dossier_d", v1=l['nom'], v2=l['version'] or '?', v3=l['editeur'] or '?', v4=l['dossier'] or '?', v5=', '.join(programmes) or '?'))
     lignes = [f"DOSSIER : {t['nom']}"]
     releves = _releve(t["nom"], perimetre)
     # 29/11/2026 : « 0 fichier(s) dans le dossier lui-meme » devenait « dossier vide, mais contenant 71 fichiers » :
     # le programme ecrit lui-meme le total, et « vide » seulement quand c'est vrai (verifier refuse le reste)
     t["total"] = sum(sum(v[0].values()) for v in releves.values())
     sous = len([r for r in releves if r != "."])
-    lignes.append("TOTAL : DOSSIER VIDE (aucun fichier, aucun sous-dossier)" if not t["total"] and not sous else
-                  f"TOTAL : {t['total']} fichier(s) en tout, dans le dossier et ses {sous} sous-dossier(s) releves"
-                  + (" ; aucun fichier pose directement dans le dossier lui-meme (tout est range dans ses sous-dossiers)"
+    lignes.append(tr("exploration.total_dossier_vide_aucun_fichier") if not t["total"] and not sous else
+                  tr("exploration.total_fichier_s_en_tout", v1=t['total'], sous=sous)
+                  + (tr("exploration.aucun_fichier_pose_directement_dans")
                      if t["total"] and not sum(releves.get(".", (Counter(),))[0].values()) else "")
-                  + (" ; aucun fichier (seulement des sous-dossiers vides)" if not t["total"] else ""))
+                  + (tr("exploration.aucun_fichier_seulement_des_sous") if not t["total"] else ""))
     for rel, releve in sorted(releves.items()):
         types, de, a = releve
         nb = sum(types.values())
@@ -341,8 +335,7 @@ def _note_telechargements(t, perimetre):
     if not types:
         return None
     n = sum(types.values())
-    return (f"Le dossier Telechargements ({t['nom']}) contient {n} fichier{'s' if n > 1 else ''}, surtout des "
-            f"{', '.join(ext for ext, _ in types.most_common(3))} (releve du {datetime.now():%d/%m/%Y}).")
+    return (tr("exploration.le_dossier_telechargements_contient_fichier", v1=t['nom'], n=n, v2='s' if n > 1 else '', v3=', '.join(ext for ext, _ in types.most_common(3)), v4=datetime.now()))
 
 
 # ---------- verifier ----------

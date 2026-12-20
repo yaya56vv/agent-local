@@ -25,6 +25,7 @@ from datetime import datetime
 
 import memoire
 import reglages
+from langue import t as tr
 
 URL_LHM = "http://127.0.0.1:8085/data.json"
 PAUSE, REPRISE, PAUSE_MAX = 100, 90, 90   # seuils abaisses par l'utilisateur le 29/11/2026, reprise a 90 le 30/11 (8m)
@@ -32,8 +33,8 @@ ADAPTER = 94                              # a partir de la, le modele recoit la 
 CHAUD = 100                               # le temps passe au-dessus est compte
 PAS, PAS_PAUSE, PAS_REPOS = 3, 5, 60      # secondes entre deux releves : au travail (8m ; 10 avant), en pause, au repos
 FRAIS = 120                               # un releve plus vieux ne decide de rien (ex. : reveil apres la veille)
-NOMS = {"mission": "une mission", "apprentissage": "la relecture de fin de mission", "exploration": "l'exploration",
-        "reve": "le rêve", "banc": "le banc d'essai"}
+NOMS = {"mission": tr("chauffe.une_mission"), "apprentissage": tr("chauffe.la_relecture_de_fin_de"), "exploration": "l'exploration",
+        "reve": tr("chauffe.le_reve"), "banc": tr("chauffe.le_banc_d_essai")}
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS chauffe (id INTEGER PRIMARY KEY, quand TEXT NOT NULL, travail TEXT NOT NULL,
   duree REAL NOT NULL, mesures INTEGER NOT NULL, memoire REAL, puce REAL, secondes_chaudes REAL NOT NULL DEFAULT 0,
@@ -101,8 +102,7 @@ def _bridage():
 
 # L'outil donne lui-meme les limites de la carte du modele (jamais celles d'une autre carte) et dit si elle travaille.
 TRAVAILLE = 100   # watts : au-dessus, la carte travaille (au repos, modele charge : une quinzaine de watts)
-_LIMITES = {"GPU Slowdown Temp": "ralentissement", "GPU Shutdown Temp": "arret", "GPU Max Operating Temp": "maximum de "
-            "fonctionnement", "Memory Max Operating Temp": "memoire"}
+_LIMITES = {"GPU Slowdown Temp": "ralentissement", "GPU Shutdown Temp": "arret", "GPU Max Operating Temp": tr("chauffe.maximum_de_fonctionnement"), "Memory Max Operating Temp": "memoire"}
 
 
 def _limites():
@@ -232,8 +232,7 @@ async def pause_si_chaud():
         return
     _pauses += 1
     debut = time.monotonic()
-    await _dire({"type": "chauffe_ligne", "texte": f"⏸ Pause de chauffe : mémoire de la carte graphique à {r['memoire']:.0f} °C. "
-                 f"Je reprends dès {REPRISE} °C (au plus {PAUSE_MAX} s)."})
+    await _dire({"type": "chauffe_ligne", "texte": tr("chauffe.pause_de_chauffe_memoire_de", v1=r['memoire'], REPRISE=REPRISE, PAUSE_MAX=PAUSE_MAX)})
     while time.monotonic() - debut < PAUSE_MAX:
         await asyncio.sleep(min(PAS_PAUSE, PAUSE_MAX - (time.monotonic() - debut)))
         r = await relever_une_fois()
@@ -242,8 +241,8 @@ async def pause_si_chaud():
     attente = time.monotonic() - debut
     for c in list(_compteurs):
         c.pauses += attente
-    etat = f"mémoire à {r['memoire']:.0f} °C" if r else "mesure indisponible"
-    await _dire({"type": "chauffe_ligne", "texte": f"▶ Reprise après {attente:.0f} s de pause ({etat})."})
+    etat = f"mémoire à {r['memoire']:.0f} °C" if r else tr("chauffe.mesure_indisponible")
+    await _dire({"type": "chauffe_ligne", "texte": tr("chauffe.reprise_apres_s_de_pause", attente=attente, etat=etat)})
 
 
 def consigne():
@@ -251,9 +250,7 @@ def consigne():
     r = _chaud(ADAPTER)
     if not r:
         return ""
-    return (f"\nCARTE GRAPHIQUE CHAUDE : la memoire de la carte graphique est a {r['memoire']:.0f} °C (pause automatique a "
-            f"{PAUSE} °C). Reflechis court, regroupe tes actions dans le meme tour, et remets a plus tard tout travail "
-            "lourd qui n'est pas indispensable (dis-le a l'utilisateur).")
+    return (tr("chauffe.carte_graphique_chaude_la_memoire", v1=r['memoire'], PAUSE=PAUSE))
 
 
 # ---------- un compteur par mission et par travail du temps calme ----------
@@ -269,7 +266,7 @@ def finir(c):
     if not c.essais:
         return ""
     if not c.releves:
-        return ("🌡 Chauffe : mesure indisponible (LibreHardwareMonitor ne répond pas)."
+        return (tr("chauffe.chauffe_mesure_indisponible_librehardwaremonitor_ne")
                 if reglages.OUTILS_ADMIN["sante"].exists() else "")
     m = max(r["memoire"] for r in c.releves)
     puces = [r["puce"] for r in c.releves if r["puce"] is not None]
@@ -283,16 +280,16 @@ def finir(c):
                     "bridage, pauses) VALUES (?,?,?,?,?,?,?,?,?,?)",
                     (datetime.now().isoformat(timespec="seconds"), c.travail, round(time.monotonic() - c.debut, 1),
                      len(c.releves), m, puce, chaudes, puissance, int(bridage), round(c.pauses, 1)))
-    morceaux = [f"mémoire {m:.0f} °C au plus"]
+    morceaux = [tr("chauffe.memoire_c_au_plus", m=m)]
     if puce is not None:
         morceaux.append(f"puce {puce:.0f} °C")
-    morceaux.append(f"environ {chaudes} s au-dessus de {CHAUD} °C" if chaudes else f"jamais au-dessus de {CHAUD} °C")
+    morceaux.append(tr("chauffe.environ_s_au_dessus_de_2", chaudes=chaudes, CHAUD=CHAUD) if chaudes else tr("chauffe.jamais_au_dessus_de_c", CHAUD=CHAUD))
     if puissance is not None:
-        morceaux.append(f"{puissance:.0f} W en moyenne")
+        morceaux.append(tr("chauffe.w_en_moyenne", puissance=puissance))
     if bridage:
-        morceaux.append("la carte s'est bridée pour refroidir")
+        morceaux.append(tr("chauffe.la_carte_s_est_bridee"))
     if c.pauses:
-        morceaux.append(f"{c.pauses:.0f} s de pause de chauffe")
+        morceaux.append(tr("chauffe.s_de_pause_de_chauffe", v1=c.pauses))
     return "🌡 Chauffe : " + ", ".join(morceaux) + "."
 
 
@@ -310,11 +307,10 @@ def ligne_bilan():
         return ""
     pire = max(lignes, key=lambda l: l["memoire"])
     pauses = sum(1 for l in lignes if l["pauses"])
-    texte = (f"🌡 Chauffe : {len(lignes)} travaux mesurés ; le plus chaud, {NOMS.get(pire['travail'], pire['travail'])} "
-             f"{_quand(pire['quand'])}, mémoire à {pire['memoire']:.0f} °C")
-    texte += f" (environ {pire['secondes_chaudes']:.0f} s au-dessus de {CHAUD} °C)." if pire["secondes_chaudes"] else "."
+    texte = (tr("chauffe.chauffe_travaux_mesures_le_plus", v1=len(lignes), v2=NOMS.get(pire['travail'], pire['travail']), v3=_quand(pire['quand']), v4=pire['memoire']))
+    texte += tr("chauffe.environ_s_au_dessus_de", v1=pire['secondes_chaudes'], CHAUD=CHAUD) if pire["secondes_chaudes"] else "."
     if pauses:
-        texte += f" Pauses de chauffe : {pauses}."
+        texte += tr("chauffe.pauses_de_chauffe", pauses=pauses)
     return texte
 
 
@@ -327,29 +323,27 @@ def ligne_outil(donnees):
     """La tete de l'outil sante__temperatures : la carte du modele maintenant, la pause d'Agent Local et les derniers travaux."""
     r = releve(donnees)
     if not r:
-        return "CHAUFFE DE LA CARTE DU MODELE : mesure indisponible (capteur de la memoire non lu)."
-    texte = f"CHAUFFE DE LA CARTE DU MODELE (compteur d'Agent Local) : memoire {r['memoire']:g} °C"
+        return tr("chauffe.chauffe_de_la_carte_du_2")
+    texte = tr("chauffe.chauffe_de_la_carte_du", v1=r['memoire'])
     if r["puce"] is not None:
         texte += f", puce {r['puce']:g} °C"
     if r["puissance"] is not None:
         texte += f", {r['puissance']:g} W"
     if r["bridage"]:
-        texte += ", bridage thermique en cours"
+        texte += tr("chauffe.bridage_thermique_en_cours")
     if r["puissance"] is not None:
-        texte += (" : LA CARTE TRAVAILLE en ce moment (mesure prise pendant ou juste apres une demande au modele "
-                  "local), ce ne sont pas des valeurs de repos" if r["puissance"] >= TRAVAILLE else " : carte au repos")
+        texte += (tr("chauffe.la_carte_travaille_en_ce") if r["puissance"] >= TRAVAILLE else tr("chauffe.carte_au_repos"))
     if (limites := _limites()):
         puce = ", ".join(f"{nom} {v:g} °C" for nom, v in limites.items() if nom != "memoire" and v is not None)
-        texte += (f". Limites NVIDIA de la PUCE de cette carte : {puce or 'non donnees'} ; pour sa MEMOIRE, "
+        texte += (tr("chauffe.limites_nvidia_de_la_puce", v1=puce or 'non donnees')
                   + (f"{limites['memoire']:g} °C" if limites.get("memoire") is not None else
-                     "NVIDIA ne donne aucune limite (nvidia-smi : N/A)")
-                  + " (nvidia-smi sans -i montre aussi les autres cartes : leurs limites ne valent pas pour celle-ci)")
-    texte += (f". Pause automatique avant chaque demande au modele a partir de {PAUSE} °C (reprise a {REPRISE} °C, "
-              f"{PAUSE_MAX} s au plus) : " + ("elle s'applique en ce moment." if r["memoire"] >= PAUSE else "pas en ce moment."))
+                     tr("chauffe.nvidia_ne_donne_aucune_limite"))
+                  + tr("chauffe.nvidia_smi_sans_i_montre"))
+    texte += (tr("chauffe.pause_automatique_avant_chaque_demande", PAUSE=PAUSE, REPRISE=REPRISE, PAUSE_MAX=PAUSE_MAX) + (tr("chauffe.elle_s_applique_en_ce") if r["memoire"] >= PAUSE else tr("chauffe.pas_en_ce_moment")))
     with _cnx() as c:
         derniers = [dict(l) for l in c.execute("SELECT * FROM chauffe ORDER BY id DESC LIMIT 3")]
     if derniers:
-        texte += " Derniers travaux mesures : " + " ; ".join(
+        texte += tr("chauffe.derniers_travaux_mesures") + " ; ".join(
             f"{NOMS.get(l['travail'], l['travail'])} {_quand(l['quand'])}, memoire {l['memoire']:.0f} °C au plus"
             for l in derniers) + "."
     return texte

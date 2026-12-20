@@ -19,6 +19,7 @@ import secrets
 from aiohttp import web
 
 import reglages
+from langue import t as tr
 
 PORT = 8096
 FICHIER_JETON = reglages.chemin_secret("porte-n8n.txt")
@@ -41,20 +42,20 @@ async def demarrer(pont):
 
     async def mission(requete):
         if not _autorise(requete, attendu):
-            return web.json_response({"ok": False, "raison": "jeton absent ou faux"}, status=401)
+            return web.json_response({"ok": False, "raison": tr("arriere_plan.jeton_absent_ou_faux")}, status=401)
         try:
             corps = await requete.json()
         except (json.JSONDecodeError, ValueError):
-            return web.json_response({"ok": False, "raison": "le corps doit etre du JSON"}, status=400)
+            return web.json_response({"ok": False, "raison": tr("arriere_plan.le_corps_doit_etre_du")}, status=400)
         texte = corps.get("texte") if isinstance(corps, dict) else None
         titre = str(corps.get("titre") or "n8n")[:80] if isinstance(corps, dict) else "n8n"
         if not isinstance(texte, str) or not texte.strip() or len(texte) > TEXTE_MAX:
-            return web.json_response({"ok": False, "raison": f"'texte' obligatoire ({TEXTE_MAX} caracteres au plus)"},
+            return web.json_response({"ok": False, "raison": tr("arriere_plan.texte_obligatoire_caracteres_au_plus", TEXTE_MAX=TEXTE_MAX)},
                                      status=400)
         if corps.get("file") is True:
             cle = corps.get("id_demande")
             if not isinstance(cle, str) or not cle.strip() or len(cle) > 128:
-                return web.json_response({"ok": False, "raison": "id_demande obligatoire"}, status=400)
+                return web.json_response({"ok": False, "raison": tr("arriere_plan.id_demande_obligatoire")}, status=400)
             r = pont._deposer(texte.strip(), "n8n", cle, {"externe": titre, "fond": True})
         else:
             r = pont.mission_externe(texte.strip(), titre)

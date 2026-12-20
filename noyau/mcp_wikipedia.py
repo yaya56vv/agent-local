@@ -167,7 +167,7 @@ class _Documents:
             titre = re.sub(r"^(?:slide|投影片)\s+\d+\s*:\s*", "", titre, flags=re.I)
             page_pdf = f"Page {numero}"
             yield f"page-{numero}", f"{titre} · {page_pdf}" if titre else page_pdf, (
-                texte or "Cette page contient des éléments à consulter dans le PDF."
+                texte or tr("mcp_wikipedia.cette_page_contient_des_elements")
             )
 
     @staticmethod
@@ -220,7 +220,7 @@ class _Fonds:
 
     def _mention(self):
         date = self.date or datetime.fromtimestamp(self.fichier.stat().st_mtime).strftime("%Y-%m-%d")
-        return f"{self.titre} · {self.langue} · archive locale {date}"
+        return tr("mcp_wikipedia.archive_locale", v1=self.titre, v2=self.langue, date=date)
 
     def source(self, chemin):
         indication = self._mention()
@@ -229,7 +229,7 @@ class _Fonds:
             origine = self.origine
             if urlsplit(origine).path.lower().endswith(".pdf"):
                 origine += f"#page={numero}"
-            return f"{indication}\nPDF local {self.fichier.name}, page {numero}\nOriginal {origine}"
+            return tr("mcp_wikipedia.pdf_local_page_original", indication=indication, v1=self.fichier.name, numero=numero, origine=origine)
         if self.origine:
             origine = self.origine
             if re.fullmatch(r"[a-f0-9]{40}", self.lecteur.revision):
@@ -301,7 +301,7 @@ def chercher_wikipedia(requete: str, nombre: int = 8, source: str = "") -> str:
             extrait = ""
         lignes.append(f"- {titre} ({fonds._mention()})\n  Référence {fonds.identifiant}::{chemin}"
                       + (f"\n  {extrait}" if extrait else ""))
-    absents = "\nFonds indisponibles : " + ", ".join(indisponibles) if indisponibles else ""
+    absents = tr("mcp_wikipedia.fonds_indisponibles") + ", ".join(indisponibles) if indisponibles else ""
     if not lignes:
         return tr("mcp_wikipedia.aucun_article_trouve_pour_essaie", requete=requete) + absents
     return tr("mcp_wikipedia.resultats_pour", requete=requete) + "\n".join(lignes) + absents

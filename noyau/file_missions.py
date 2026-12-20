@@ -9,12 +9,13 @@ import time
 from uuid import uuid4
 
 import memoire
+from langue import t as tr
 
 FIN = ("terminee", "annulee", "erreur")
 ATTENTE = ("suspendue", "interrompue", "ecran", "ressource", "moteur")
-ETATS = {"prete": "En file", "active": "En cours", "suspension": "Suspension demandée",
+ETATS = {"prete": tr("file_missions.en_file"), "active": tr("file_missions.en_cours"), "suspension": tr("file_missions.suspension_demandee"),
          "cloture": "Finalisation", "suspendue": "Suspendue", "interrompue": "À reprendre",
-         "ecran": "Attend l’écran", "ressource": "Fichier à vérifier", "moteur": "Attend le moteur",
+         "ecran": "Attend l’écran", "ressource": "Fichier à vérifier", "moteur": tr("file_missions.attend_le_moteur"),
          "terminee": "Terminée", "annulee": "Annulée", "erreur": "À contrôler"}
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS file_missions (
@@ -56,7 +57,7 @@ def cle_envoi(envoi):
 
 def motif_annulation(suivi):
     if any(a.get("etat") in ("reussi", "a_confirmer") for a in suivi.get("appels", {}).values()):
-        return "Effets déjà partis à contrôler"
+        return tr("file_missions.effets_deja_partis_a_controler")
     return ""
 
 
@@ -104,7 +105,7 @@ class File:
 
     def ajouter(self, texte, origine, requete=None, options=None, conversation=None):
         if not isinstance(texte, str) or not texte.strip() or len(texte) > 100000:
-            raise ValueError("Consigne vide ou trop longue.")
+            raise ValueError(tr("file_missions.consigne_vide_ou_trop_longue"))
         options = options or {}
         signature = empreinte([texte, options])
         cle = empreinte([origine, requete or uuid4().hex])
@@ -113,7 +114,7 @@ class File:
             vu = c.execute("SELECT id,signature,etat FROM file_missions WHERE requete=?", (cle,)).fetchone()
             if vu:
                 if vu["signature"] != signature:
-                    raise ValueError("Ce numéro correspond déjà à une autre demande.")
+                    raise ValueError(tr("file_missions.ce_numero_correspond_deja_a"))
                 return dict(ok=True, id=vu["id"], etat=vu["etat"], deja=True)
             ident = c.execute("""INSERT INTO file_missions
                 (origine,requete,signature,texte,options,etat,cree,maj,conversation)
@@ -148,7 +149,7 @@ class File:
         with self.transaction() as c:
             m = c.execute("SELECT * FROM file_missions WHERE id=? AND version=?", (ident, version)).fetchone()
             if not m:
-                raise ValueError("La demande a changé. Actualise la file.")
+                raise ValueError(tr("file_missions.la_demande_a_change_actualise"))
             etat = m["etat"]
             now = self.temps()
             if action == "premier" and etat == "prete":
@@ -158,11 +159,11 @@ class File:
             elif action == "reprendre" and etat in ATTENTE:
                 self._changer(c, ident, now, etat="prete", motif="", priorite=now)
             elif action == "annuler" and (etat in ATTENTE or etat == "prete"):
-                self._clore_tache(c, json.loads(m["options"]), "Occurrence annulée avant la fin.")
+                self._clore_tache(c, json.loads(m["options"]), tr("file_missions.occurrence_annulee_avant_la_fin"))
                 self._changer(c, ident, now, etat="annulee", motif=motif_annulation(json.loads(m["suivi"])),
                               texte="", options="{}", suivi="{}")
             else:
-                raise ValueError("Action incompatible avec l’état actuel de la mission.")
+                raise ValueError(tr("file_missions.action_incompatible_avec_letat_actuel"))
 
     def prendre(self):
         now = self.temps()
@@ -184,13 +185,13 @@ class File:
                 besoins = set(opts.get("ressources", [])) | set(m["suivi"].get("ressources", []))
                 if any(proprietaires.get(k, m["id"]) != m["id"] for k in besoins):
                     if m["motif"] != "Fichier réservé":
-                        self._changer(c, m["id"], now, motif="Fichier réservé")
+                        self._changer(c, m["id"], now, motif=tr("file_missions.fichier_reserve"))
                     continue
                 t = opts.get("tache")
                 if t and m["debut"] is None and not c.execute("""SELECT 1 FROM taches WHERE id=? AND active=1
                     AND prochaine=? AND consigne=? AND titre=?""",
                     (t["id"],t["prochaine"],m["texte"],t["titre"])).fetchone():
-                    self._changer(c, m["id"], now, etat="annulee", motif="Échéance modifiée ou retirée",
+                    self._changer(c, m["id"], now, etat="annulee", motif=tr("file_missions.echeance_modifiee_ou_retiree"),
                                   texte="", options="{}", suivi="{}")
                     continue
                 self._changer(c, m["id"], now, etat="active", priorite=0, motif="")

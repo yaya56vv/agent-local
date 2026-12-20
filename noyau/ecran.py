@@ -16,6 +16,7 @@ from ctypes import wintypes
 import psutil
 
 import competences
+from langue import t as tr
 
 # Un fichier de cles, d'apres son nom (titre de fenetre ou d'onglet, sur le texte sans accents)
 FICHIER_DE_CLES = re.compile(r"[\w.-]*\.(?:env|pem|key|pfx|p12|kdbx|ppk)\b|\bid_rsa|\bcle-mcp|\bjeton|\btoken|\bsecret"
@@ -31,7 +32,7 @@ _CLES = (
 _MOT = re.compile(r"^.*\(\d+,\s*\d+\) word \".*$", re.MULTILINE)
 _VALEUR = re.compile(r"\[(value|selected):\"(?:[^\"\\]|\\.)*\"\]")
 _ELEMENT = re.compile(r"\((\d+),\s*(\d+)\)\s+(.+?)\s+\"((?:[^\"\\]|\\.)*)\"")
-MASQUE = "[contenu masque par Agent Local : fichier de cles]"
+MASQUE = tr("ecran.contenu_masque_par_agent_local")
 
 
 def decoder(texte):
@@ -186,9 +187,9 @@ def croix_sous(loc):
     return None
 
 
-NOMS_PROGRAMMES = {"soffice.bin": "LibreOffice", "soffice.exe": "LibreOffice", "excel.exe": "Microsoft Excel",
-                    "winword.exe": "Microsoft Word", "notepad.exe": "Bloc-notes", "acrord32.exe": "Adobe Reader",
-                    "msedge.exe": "Microsoft Edge", "chrome.exe": "Google Chrome", "explorer.exe": "Explorateur de fichiers",
+NOMS_PROGRAMMES = {"soffice.bin": "LibreOffice", "soffice.exe": "LibreOffice", "excel.exe": tr("ecran.microsoft_excel"),
+                    "winword.exe": tr("ecran.microsoft_word"), "notepad.exe": "Bloc-notes", "acrord32.exe": tr("ecran.adobe_reader"),
+                    "msedge.exe": tr("ecran.microsoft_edge"), "chrome.exe": tr("ecran.google_chrome"), "explorer.exe": tr("ecran.explorateur_de_fichiers"),
                     "photos.exe": "Photos",
                     "mspaint.exe": "Paint", "systemsettings.exe": "Paramètres",
                     # 8e : le lanceur de Calc puis soffice.bin sont UN seul programme (« LibreOffice, scalc.exe » faisait
@@ -207,16 +208,16 @@ def preuve_lancement(arguments, recu, depuis):
             p = psutil.Process(pid)
             if (p.create_time() >= depuis and os.path.normcase(p.exe()) == os.path.normcase(os.path.normpath(chemin))
                     and p.is_running()):
-                return "processus de l’exécutable demandé vérifié, fenêtre non vérifiée"
+                return tr("ecran.processus_de_lexecutable_demande_verifie")
         except (psutil.Error, OSError, TypeError, KeyError, ValueError):
             pass
         return None
     cible = str(arguments.get("nom") or arguments.get("name") or "")
     h, programme, titre, _ = premier_plan()
     if h and correspond(cible, programme, titre):
-        return "fenêtre du programme demandé au premier plan, éventuellement déjà ouverte"
+        return tr("ecran.fenetre_du_programme_demande_au")
     if cible and _nouvelle_fenetre(cible, depuis):
-        return "nouvelle fenêtre du programme demandé en arrière-plan, ne tape rien sans la mettre devant"
+        return tr("ecran.nouvelle_fenetre_du_programme_demande")
     return None
 
 

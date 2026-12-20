@@ -64,7 +64,7 @@ ADRESSES_UTILISATEUR = {}   # {adresse: compte}, rempli par app.py (preparation.
 
 def _mail_dit(m):
     compte = ADRESSES_UTILISATEUR.get(m.group(0).lower())
-    return f"ta boîte {compte.capitalize()}" if compte else f"une adresse {m.group(1).capitalize()}"
+    return tr("voix.ta_boite", v1=compte.capitalize()) if compte else tr("voix.une_adresse", v1=m.group(1).capitalize())
 
 
 def _site(hote):
@@ -173,7 +173,7 @@ class Voix:
         while not self.file.empty():
             _, numero, phrase = self.file.get_nowait()
             if time.monotonic() < self.secours_jusqua:
-                _noter(f"phrase {numero} abandonnee (Stop ou nouvelle demande) : {phrase}")
+                _noter(tr("voix.phrase_abandonnee_stop_ou_nouvelle", numero=numero, phrase=phrase))
         self.pousser([{"type": "voix_stop"}])
 
     def _envoyer(self, texte):
@@ -194,13 +194,13 @@ class Voix:
             except Exception:
                 pass
         self.secours_jusqua = time.monotonic() + SECOURS_DUREE
-        _noter("voix principale injoignable au lancement : la voix de secours est demarree tout de suite")
+        _noter(tr("voix.voix_principale_injoignable_au_lancement"))
         try:
             debut = time.monotonic()
             await self._secours("Bonjour.", delai=180)   # chauffe : le premier son est jete
-            _noter(f"voix de secours prete en {time.monotonic() - debut:.1f} s")
+            _noter(tr("voix.voix_de_secours_prete_en", v1=time.monotonic() - debut))
         except Exception as e:
-            _noter(f"la voix de secours ne demarre pas ({e})")
+            _noter(tr("voix.la_voix_de_secours_ne", e=e))
 
     async def _principale(self, phrase):
         audio = bytearray()
@@ -214,7 +214,7 @@ class Voix:
             generation, numero, phrase = await self.file.get()
             if generation != self.generation or not self.nom:
                 if time.monotonic() < self.secours_jusqua:
-                    _noter(f"phrase {numero} abandonnee (Stop ou nouvelle demande) : {phrase}")
+                    _noter(tr("voix.phrase_abandonnee_stop_ou_nouvelle_2", numero=numero, phrase=phrase))
                 continue
             audio, format_audio = bytearray(), "mpeg"
             secours = time.monotonic() < self.secours_jusqua
@@ -230,21 +230,20 @@ class Voix:
                         self.erreur_signalee = True
                         self.pousser([{"type": "voix_erreur", "texte": tr("voix.voix_henri_injoignable_internet_coupe")}])
             if not audio:   # voix de secours locale XTTS, sans Internet
-                _noter(f"phrase {numero} envoyee a la voix de secours : {phrase}")
+                _noter(tr("voix.phrase_envoyee_a_la_voix", numero=numero, phrase=phrase))
                 self.pousser([{"type": "voix_etat", "etat": "prepare", "voix": tr("voix.nom_secours")}])
                 try:
                     debut = time.monotonic()
                     audio, format_audio = await self._secours(phrase), "wav"
-                    _noter(f"phrase {numero} lue par la voix de secours en {time.monotonic() - debut:.1f} s"
-                           + ("" if generation == self.generation else ", abandonnee (Stop ou nouvelle demande)"))
+                    _noter(tr("voix.phrase_lue_par_la_voix", numero=numero, v1=time.monotonic() - debut)
+                           + ("" if generation == self.generation else tr("voix.abandonnee_stop_ou_nouvelle_demande")))
                 except httpx.TimeoutException:
-                    _noter(f"phrase {numero} sautee : la voix de secours n'a pas repondu en {delai_pour(phrase)} s ; "
-                           "phrase suivante")
+                    _noter(tr("voix.phrase_sautee_la_voix_de", numero=numero, v1=delai_pour(phrase)))
                     self.pousser([{"type": "voix_etat", "etat": "erreur", "voix": tr("voix.nom_secours"),
                                    "texte": tr("voix.phrase_sautee", delai=delai_pour(phrase))}])
                     continue
                 except Exception as e:
-                    _noter(f"phrase {numero} perdue, voix de secours en erreur ({e})")
+                    _noter(tr("voix.phrase_perdue_voix_de_secours", numero=numero, e=e))
                     self.pousser([{"type": "voix_etat", "etat": "erreur", "voix": tr("voix.nom_secours"),
                                    "texte": tr("voix.voix_de_secours_indisponible_le", e=e)}])
                     self.pousser([{"type": "voix_erreur", "texte": tr("voix.voix_de_secours_indisponible_le", e=e)}])
@@ -272,7 +271,7 @@ class Voix:
             pass
         if not (self.xtts_serveur and self.xtts_python and self.xtts_licence):
             raise RuntimeError(tr("voix.aucune_voix_de_secours_hors"))
-        _noter("demarrage du serveur XTTS (voix de secours)")
+        _noter(tr("voix.demarrage_du_serveur_xtts_voix"))
         subprocess.Popen([self.xtts_python, self.xtts_serveur], cwd=os.path.dirname(self.xtts_serveur),
                          env={**os.environ, "XTTS_LICENCE_ACCEPTEE": "1"},
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

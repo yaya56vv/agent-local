@@ -15,6 +15,7 @@ from pathlib import Path
 
 import mcp_cloud
 import reglages
+from langue import t as tr
 
 DISQUE_POURCENT, DISQUE_GO = 10, 20   # avertir sous 10 % OU sous 20 Go libres (decision de l'utilisateur)
 CREDIT_MIN = 0.20                     # dollars restants sur la cle OpenRouter
@@ -25,13 +26,13 @@ SANS_FENETRE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 def _cloud():
     e = mcp_cloud.lire_cle(delai=10)
     if not e["configure"]:
-        return "clé OpenRouter absente", False
+        return tr("preparation.cle_openrouter_absente"), False
     if e["erreur"]:
         return "OpenRouter injoignable", False
     if e["code"] != 200:
-        return "clé OpenRouter refusée", True
+        return tr("preparation.cle_openrouter_refusee"), True
     if e["reste"] is not None and float(e["reste"]) < CREDIT_MIN:
-        return "clé OpenRouter sans crédit", True
+        return tr("preparation.cle_openrouter_sans_credit"), True
     return None, True
 
 
@@ -79,7 +80,7 @@ def _connexion_mail(nom, conf):
     if reglages is None:
         return None
     if not reglages:
-        return f"{nom} : réglages illisibles"
+        return tr("preparation.reglages_illisibles", nom=nom)
     try:
         # certificat du serveur VERIFIE (nom et autorite) : sans cela, imaplib accepte n'importe quel serveur et le mot
         # de passe pourrait partir chez un imposteur sur le reseau
@@ -87,7 +88,7 @@ def _connexion_mail(nom, conf):
                                   int(reglages.get("MCP_EMAIL_SERVER_IMAP_PORT") or 993),
                                   ssl_context=ssl.create_default_context(), timeout=10)
     except ssl.SSLError:
-        return f"{nom} : certificat du serveur refusé"
+        return tr("preparation.certificat_du_serveur_refuse", nom=nom)
     except (OSError, KeyError, ValueError):
         return f"{nom} injoignable"
     try:
@@ -95,7 +96,7 @@ def _connexion_mail(nom, conf):
                     reglages.get("MCP_EMAIL_SERVER_PASSWORD", ""))
         return None
     except imaplib.IMAP4.error:
-        return f"{nom} refuse le mot de passe"
+        return tr("preparation.refuse_le_mot_de_passe", nom=nom)
     finally:
         try:
             boite.logout()
@@ -112,7 +113,7 @@ def _disques():
             continue
         libre = u.free / 2**30
         if libre < DISQUE_GO or u.free < u.total * DISQUE_POURCENT / 100:
-            problemes.append(f"disque {lettre} presque plein ({libre:.0f} Go libres)")
+            problemes.append(tr("preparation.disque_presque_plein_go_libres", lettre=lettre, libre=libre))
     return problemes
 
 
@@ -121,17 +122,17 @@ def controler(config, etats):
     probleme_cloud, cloud_joignable = _cloud()
     problemes = [probleme_cloud] if probleme_cloud else []
     if any(s.get("command") == "docker" for s in config["mcp_servers"].values()) and not _docker():
-        problemes.append("Docker arrêté")
+        problemes.append(tr("preparation.docker_arrete"))
     for nom in ("gmail", "yahoo"):
         conf = config["mcp_servers"].get(nom)
         if conf and (raison := _connexion_mail(nom.capitalize(), conf)):
             problemes.append(raison)
     en_erreur = [n for n, e in etats.items() if e != "branche"]
     if en_erreur:
-        problemes.append("serveurs d'outils en erreur : " + ", ".join(en_erreur))
+        problemes.append(tr("preparation.serveurs_d_outils_en_erreur") + ", ".join(en_erreur))
     zim = (config.get("wikipedia") or {}).get("fichier_zim") if "wikipedia" in config["mcp_servers"] else None
     if zim and not os.path.isfile(zim):
-        problemes.append("bibliothèque hors ligne introuvable")
+        problemes.append(tr("preparation.bibliotheque_hors_ligne_introuvable"))
     problemes += _disques()
     return problemes, cloud_joignable
 

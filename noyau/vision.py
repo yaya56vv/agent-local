@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PIL import Image, ImageGrab
+from langue import t as tr
 
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
 COTE_MAX = 1600            # au-dela, l'image est reduite : une capture 4K couterait des milliers de jetons
@@ -35,7 +36,7 @@ def _dessiner(chemin, page, cote_voulu, redresser):
     doc = pypdfium2.PdfDocument(chemin)
     try:
         if not 1 <= page <= len(doc):
-            raise ValueError(f"ce PDF a {len(doc)} page(s) : donne une page entre 1 et {len(doc)}")
+            raise ValueError(tr("vision.ce_pdf_a_page_s", v1=len(doc)))
         p = doc[page - 1]
         cote = max(p.get_size()) or 1
         image = p.render(scale=cote_voulu / cote).to_pil().convert("RGB")
