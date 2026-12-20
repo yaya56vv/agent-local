@@ -58,7 +58,7 @@
   function dessiner() {
     const corps = $a('art-corps');
     if (!courant) return;
-    $a('art-titre').textContent = `📄 ${courant.titre || 'Artefact'}`;
+    $a('art-titre').textContent = `📄 ${courant.titre || T('ui.artefacts.artefact')}`;
     $a('art-version').textContent = courant.version ? `v${courant.version}` : T('ui.artefacts.en_ecriture');
     $a('art-vue').textContent = vue === 'apercu' ? T('ui.artefacts.source') : T('ui.artefacts.apercu');
     if (vue === 'source' || courant.enCours || courant.type === 'code') {

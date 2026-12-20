@@ -145,7 +145,7 @@
                 ></textarea>
                 <div id="chat-buttons" class="chat-buttons">
                     <button id="ajouter-file" class="file-btn" type="button" hidden
-                            title="Nouvelle mission indépendante, même pendant une question">+ Ajouter à la file</button>
+                            title="Nouvelle mission indépendante, même pendant une question" data-i18n-title="ui.page.nouvelle_mission_independante_meme_pendant"><span data-i18n="ui.page.ajouter_a_la_file">+ Ajouter à la file</span></button>
                     <div class="chat-buttons-row">
                         <label for="file-input" class="file-button" title="Joindre un fichier" data-i18n-title="ui.page.joindre_un_fichier">
                             <i class="fas fa-paperclip"></i>
@@ -220,10 +220,10 @@
                 <span class="mission-etat-badge inactive" id="mission-etat-badge"><span data-i18n="ui.page.inactif">Inactif</span></span>
             </div>
 
-            <section id="file-panel" hidden aria-label="File des missions">
+            <section id="file-panel" hidden aria-label="File des missions" data-i18n-aria-label="ui.page.file_des_missions">
                 <div class="file-entete">
                     <button id="file-ouvrir" type="button" aria-expanded="false" aria-controls="file-liste">File · 0</button>
-                    <button id="file-stop" type="button" class="file-btn">Geler les départs</button>
+                    <button id="file-stop" type="button" class="file-btn"><span data-i18n="ui.page.geler_les_departs">Geler les départs</span></button>
                 </div>
                 <div id="file-info" role="status" aria-live="polite"></div>
                 <div id="file-liste" hidden></div>
@@ -257,14 +257,14 @@
                 <!-- Boutons de contrôle -->
                 <div class="mission-controles">
                     <button id="btn-mission-pause" type="button" class="mission-btn mission-btn-pause" disabled data-i18n="ui.page.pause">Pause</button>
-                    <button id="btn-mission-annuler" class="mission-btn danger-outline" title="Stop · arrêter et geler les prochains départs" aria-label="Stop" data-i18n-title="ui.page.annuler_mission">
+                    <button id="btn-mission-annuler" class="mission-btn danger-outline" title="Stop · arrêter et geler les prochains départs" aria-label="Stop" data-i18n-aria-label="ui.page.stop" data-i18n-title="ui.page.annuler_mission">
                         <i class="fas fa-times"></i>
                     </button>
                 </div>
                 <form id="mission-reprise" hidden>
-                    <label for="mission-consigne">Consigne pour la suite (facultative)</label>
+                    <label for="mission-consigne"><span data-i18n="ui.page.consigne_pour_la_suite_facultative">Consigne pour la suite (facultative)</span></label>
                     <textarea id="mission-consigne" class="mission-input" rows="2" maxlength="4000"></textarea>
-                    <button type="submit" class="mission-btn mission-btn-reprendre">Reprendre</button>
+                    <button type="submit" class="mission-btn mission-btn-reprendre"><span data-i18n="ui.page.reprendre">Reprendre</span></button>
                 </form>
             </div>
 
@@ -328,12 +328,12 @@
                 <i class="fas fa-times"></i> <span data-i18n="ui.page.refuser">Refuser</span>
             </button>
             <button class="btn-modal btn-success" id="confirm-mission-btn" hidden
-                    title="Plus aucune demande d'accord pour cette mission, sauf les gestes listés ci-dessus">
-                <i class="fas fa-layer-group"></i> Toute la mission
+                    title="Plus aucune demande d'accord pour cette mission, sauf les gestes listés ci-dessus" data-i18n-title="ui.page.plus_aucune_demande_d_accord">
+                <i class="fas fa-layer-group"></i> <span data-i18n="ui.page.toute_la_mission">Toute la mission</span>
             </button>
             <button class="btn-modal btn-success" id="confirm-always-btn" hidden
-                    title="Autoriser ce geste précis à chaque fois (même outil, même cible) : retirable dans « Accords permanents »">
-                <i class="fas fa-infinity"></i> Toujours
+                    title="Autoriser ce geste précis à chaque fois (même outil, même cible) : retirable dans « Accords permanents »" data-i18n-title="ui.page.autoriser_ce_geste_precis_a">
+                <i class="fas fa-infinity"></i> <span data-i18n="ui.page.toujours">Toujours</span>
             </button>
             <button class="btn-modal btn-success" id="confirm-approve-btn">
                 <i class="fas fa-check"></i> <span data-i18n="ui.page.autoriser">Autoriser</span>
