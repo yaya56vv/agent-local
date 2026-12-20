@@ -2706,5 +2706,12 @@
  "voix.le_site": "the {v1} site",
  "voix.le_fichier": "the file {v1}",
  "voix.ton_dossier": "your {v1} folder",
- "voix.un_identifiant": "an identifier"
+ "voix.un_identifiant": "an identifier",
+ "contrat.type_ecrit": "{v1} written",
+ "aiguillage.tiroir_bureau": "Office",
+ "aiguillage.tiroir_web": "Web",
+ "aiguillage.tiroir_pc": "PC",
+ "aiguillage.tiroir_ecran": "Screen",
+ "aiguillage.tiroir_mails": "Mail",
+ "aiguillage.tiroir_automatismes": "Automations"
 }

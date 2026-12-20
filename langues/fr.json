@@ -2706,5 +2706,12 @@
  "voix.le_site": "le site {v1}",
  "voix.le_fichier": "le fichier {v1}",
  "voix.ton_dossier": "ton dossier {v1}",
- "voix.un_identifiant": "un identifiant"
+ "voix.un_identifiant": "un identifiant",
+ "contrat.type_ecrit": "{v1} écrit",
+ "aiguillage.tiroir_bureau": "Bureau",
+ "aiguillage.tiroir_web": "Web",
+ "aiguillage.tiroir_pc": "PC",
+ "aiguillage.tiroir_ecran": "Écran",
+ "aiguillage.tiroir_mails": "Mails",
+ "aiguillage.tiroir_automatismes": "Automatismes"
 }

@@ -108,6 +108,7 @@ def _debut_de_phrase(texte):
 
 CARACTERES_PAR_JETON = 3.0   # estimation prudente avant l'envoi ; la jauge prend ensuite le vrai chiffre
 _derniere_mesure = {"jetons": 0, "caracteres": 0}
+ETALON_MIN = 2000   # un message plus court (reveil du banc) : les jetons du gabarit faussent le rapport
 
 
 def _reperer_reprise(messages, prets):
@@ -252,9 +253,10 @@ async def discuter(url, messages, outils, temperature=0.6, reflexion=None):
     if (montre := filtre.ajouter(attente) + filtre.finir()):
         yield ("reflexion", montre)
     pensee = _sans_phrase_anglaise(pensee)
-    if usage and usage.get("prompt_tokens"):   # la vraie mesure : elle sert a la jauge et a la prochaine estimation
+    if usage and usage.get("prompt_tokens") and caracteres >= ETALON_MIN:   # la vraie mesure : la prochaine estimation
         _derniere_mesure.update(jetons=max(1, usage["prompt_tokens"] - llm.vision.JETONS_PAR_IMAGE * len(images)),
                                 caracteres=caracteres)
+    if usage and usage.get("prompt_tokens"):   # la jauge prend toujours le vrai chiffre
         yield ("memoire", {"jetons": usage["prompt_tokens"] + usage.get("completion_tokens", 0), "limite": limite})
     tool_calls = [{"id": a["id"], "type": "function", "function": {"name": a["nom"], "arguments": a["arguments"] or "{}"}}
                   for _, a in sorted(appels.items()) if a["nom"]]

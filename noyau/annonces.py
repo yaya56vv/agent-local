@@ -632,7 +632,7 @@ _PROMESSE = Motif(r"\bje (?:m'en occupe|m'y mets|vais|recupere|lance|relance|te 
 _PROPOSITION = Motif(r"\bsi tu (?:veux|le souhaites|es d'accord|preferes|le veux)|\bdis-moi\b|\bveux-tu\b|"
                      r"\btu veux que\b|\bsouhaites-tu\b|\bje te propose\b|\bproposition\b|\bje peux\b|\bsi besoin\b|"
                      r"\bquand tu (?:veux|voudras)\b|\bsur ton accord\b|\bavec ton accord\b",
-                     r"\bif you (?:want|wish|like|agree|prefer|'d like)|\blet me know\b|\bwould you like\b|"
+                     r"\bif you (?:want|wish|like|agree|prefer|'d like|'d rather|would rather)|\bjust say so\b|\blet me know\b|\bwould you like\b|"
                      r"\bdo you want\b|\bshall i\b|\bshould i\b|\bi can\b|\bi could\b|\bi suggest\b|\bi propose\b|"
                      r"\bproposal\b|\bif needed\b|\bif necessary\b|\bwhenever you (?:want|like)\b|"
                      r"\bwith your (?:approval|agreement|permission|go-ahead)\b")

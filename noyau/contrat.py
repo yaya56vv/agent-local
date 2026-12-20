@@ -66,7 +66,7 @@ _TACHE = Motif(r"\b(planifie|planifier|programme une|programmer une|chaque (jour
                r"mercredi|jeudi|vendredi|samedi|dimanche)|tous les (jours|matins|soirs|lundis|mardis|mercredis|"
                r"jeudis|vendredis|samedis|dimanches|mois)|toutes les semaines)\b",
                r"\b(schedule|every (day|morning|evening|night|week|month|monday|tuesday|wednesday|thursday|friday|"
-               r"saturday|sunday)|each (day|morning|evening|week|month)|daily|weekly|monthly)\b")
+               r"saturday|sunday)|each (day|morning|evening|week|month)|(?:daily|weekly|monthly)(?=\s*(?:$|[.,;!?)]|\b(?:at|on|from|starting|until|before|by)\b)))\b")
 # 8s (grande epreuve du 02/12 : « un declencheur planifie chaque matin » DANS un workflow n8n avait fait attendre, puis
 # creer, une tache du planificateur d'Agent Local) : une phrase qui parle de n8n ou d'un workflow n'en demande jamais
 # en anglais, « schedule » demande une tache : la table anglaise remplace la francaise (seul=True)
@@ -314,7 +314,7 @@ def etablir(demande, rapide=False, lecture_seule=False, production=False):
                     and not _a_lire(s, m.start()) and not (m.start() and s[m.start()-1] == ".")
                     for m in motif.finditer(s)):
                 c["livrables"].append({"genre": "fichier", "cible": "." + ext,
-                                       "libelle": f"{_TYPE_LIBELLE[ext]} écrit",
+                                       "libelle": tr("contrat.type_ecrit", v1=_TYPE_LIBELLE[ext]),
                                        "source": absentes[0][0] if absentes else None})
     if phrase_mail(a_lire) and "envoi" not in interdit:
         adresses = _ADRESSE.findall(a_lire)

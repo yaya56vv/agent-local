@@ -140,8 +140,7 @@ BASE = ("memoire", "recherche", "competences", "forge", "fichiers", "terminal", 
 TIROIRS = {"bureau": ("bureautique", "pdf"), "web": ("navigateur", "wikipedia"),
            "pc": ("sante", "materiel", "reparation", "logiciels", "programmes"), "ecran": ("windows",),
            "mails": ("gmail", "yahoo"), "automatismes": ("n8n", "planificateur", "hermes")}
-NOMS_TIROIRS = {"bureau": "Bureau", "web": "Web", "pc": "PC", "ecran": "Écran", "mails": "Mails",
-                "automatismes": "Automatismes"}
+NOMS_TIROIRS = {n: tr(f"aiguillage.tiroir_{n}") for n in ("bureau", "web", "pc", "ecran", "mails", "automatismes")}
 _MOTS_TIROIRS = {   # textes compares sans accents ni majuscules (_texte)
     "bureau": Motif(r"\b(word|excel|docx?|xlsx?|pdf|lettre|cv|tableur|feuille de calcul|document)",
                     r"\b(word|excel|docx?|xlsx?|pdf|letter|cv|resume|spreadsheet|document)"),
@@ -160,8 +159,8 @@ _MOTS_TIROIRS = {   # textes compares sans accents ni majuscules (_texte)
                           r"matin|soir|semaine|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|"
                           r"rappelle-moi|hermes)",
                           r"\b(n8n|workflow|automation|schedul|every (day|morning|evening|month|week|hour|monday|tuesday|"
-                          r"wednesday|thursday|friday|saturday|sunday)|each (day|morning|evening|week|month)|daily|weekly|"
-                          r"monthly|remind me|hermes)"),
+                          r"wednesday|thursday|friday|saturday|sunday)|each (day|morning|evening|week|month)|"
+                          r"(?:daily|weekly|monthly)(?=\s*(?:$|[.,;!?)]|\b(?:at|on|from|starting|until|before|by)\b))|remind me|hermes)"),
 }
 
 
