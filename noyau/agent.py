@@ -111,7 +111,12 @@ def _zone_du_chemin(chemin, zones):
     normal = _chemin_normal(chemin)
     if normal is None:
         return PERIPHERIQUE if zones else None
-    return _dans_zone(normal, zones) or _dans_zone(_reel(normal), zones)
+    if (zone := _dans_zone(normal, zones)):
+        return zone
+    reel = _reel(normal)
+    if _chemin_normal(reel) is None:   # lien local dont la cible est un chemin reseau ou de peripherique (revue)
+        return PERIPHERIQUE if zones else None
+    return _dans_zone(reel, zones)
 
 
 def _zone_affichee(zone):
@@ -5286,6 +5291,13 @@ class Agent:
             return etiquettes.tete(etiquettes.ERREUR) + tr("agent.arguments_illisibles_json_invalide")
         if (o := self.pupitre.outils.get(cle)):
             arguments = _retyper(arguments, o["schema"])
+        # 1.2.2 (revue de securite) : un chemin reseau ou de peripherique, ou un lien local qui mene a un tel chemin, est
+        # refuse ICI, avant tout test d'existence (banc, verrous d'un document ouvert, ecriture libre, « remplacer ») : le
+        # tester ouvrirait une connexion SMB vers une machine choisie par un contenu exterieur
+        zones = self.auth.get("zones_interdites", [])
+        if (reseau := next((c for c in filet.chemins(arguments) if _zone_du_chemin(c, zones) == PERIPHERIQUE), None)):
+            return etiquettes.tete(etiquettes.REFUS) + tr("agent.est_dans_une_zone_interdite", chemin=reseau,
+                                                          zone=_zone_affichee(PERIPHERIQUE))
         suivi_file = getattr(self, "_suivi_file", None)
         if suivi_file and (suivi_file.suspendre or (fm.interactif(cle, arguments) and
                 suivi_file.obstacle(cle, arguments, None) in ("ecran", "ressource"))):

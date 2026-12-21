@@ -15,7 +15,7 @@ An AI model can be wrong or be manipulated by what it reads (a web page, an e-ma
 are **in the code**, never only in the model's instructions:
 
 - **Autonomy levels** (Cautious by default): what changes something or sends data needs your approval.
-- **Forbidden zone**: the installation folder (code, settings, memory) cannot be read or modified by the agent, whatever the command, including through a link or a junction, or with wildcards. Network and device paths are refused by default.
+- **Forbidden zone**: the installation folder (code, settings, memory) cannot be read or modified by the agent, whatever the command, including through a link or a junction, or with wildcards. Network and device paths given to its tools are refused by default.
 - **No permanent deletion**: deletion goes to the Recycle Bin, with your approval.
 - **Safety net**: a copy of every file is kept before it is modified (7 days), with an "Undo last change" button.
 - **Browser**: no password, code or card number is ever typed by the agent; local and private network addresses are refused.
@@ -29,6 +29,6 @@ Details: [docs/garde-fous.md](docs/garde-fous.md) (English) · [docs/garde-fous.
 
 - Modules marked "advanced" (Hermes, n8n, cloud advisor, Telegram, mail) send data to third parties or act outside the safeguards. They are off by default.
 - In Autonomous mode, the agent acts alone in your personal folders and programs: use it only once you know how it behaves.
-- **Network shares (since 1.2.2)**: network and device paths (`\\server\share`, a NAS, `\\localhost\C$`, `\\?\UNC\…`) are refused by default, because checking them would open a network connection chosen by what the agent has read. The agent can no longer read a network share through its tools.
-  *Partages réseau (depuis la 1.2.2) : les chemins réseau et de périphérique (`\\serveur\partage`, un NAS, `\\localhost\C$`, `\\?\UNC\…`) sont refusés par défaut, car les vérifier ouvrirait une connexion réseau choisie par ce que l'agent a lu. L'agent ne peut plus lire un partage réseau par ses outils.*
+- **Network shares (since 1.2.2)**: network and device paths (`\\server\share`, a NAS, `\\localhost\C$`, `\\?\UNC\…`) given to the agent's tools are refused by default, because checking them would open a network connection chosen by what the agent has read. The agent can no longer read a network share through its tools. A network path written inside a PowerShell command is not covered by this refusal yet.
+  *Partages réseau (depuis la 1.2.2) : les chemins réseau et de périphérique (`\\serveur\partage`, un NAS, `\\localhost\C$`, `\\?\UNC\…`) donnés aux outils de l'agent sont refusés par défaut, car les vérifier ouvrirait une connexion réseau choisie par ce que l'agent a lu. L'agent ne peut plus lire un partage réseau par ses outils. Un chemin réseau écrit dans une commande PowerShell n'est pas encore concerné par ce refus.*
 - The integrity check of LibreHardwareMonitor freezes the files as they were when you installed them; it cannot prove they were genuine at that moment.
