@@ -2,6 +2,10 @@
 
 French version: [CHANGELOG.fr.md](CHANGELOG.fr.md)
 
+## 1.2.3 (December 2026)
+
+- A text such as "A: meeting on Tuesday" or "Q: why?" was taken for a path and refused, even in a note, a plan or an artifact; it is no longer refused. Real paths (`c:temp`, `C:folder\…`, `\\server\…`, `C: \..\…`) are still refused. Nothing else changes.
+
 ## 1.2.2 (December 2026)
 
 Security fixes only.

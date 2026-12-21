@@ -35,11 +35,14 @@ def chemins(valeur):
         v = valeur.replace("/", "\\")   # « \\/serveur » ou « /\\serveur » : classes une fois les barres ramenees
         if v[1:3] == ":\\":
             yield os.path.abspath(v)
-        elif v.startswith(("\\\\", "\\?")) or re.match(r"[A-Za-z]:(?!\\)", v):
+        elif re.match(r"\\\\(?!\s)|\\\?|[A-Za-z]:(?![\\\s])", v) or (
+                re.match(r"[A-Za-z]:\s|\\\\\s", v) and "\\" in v[2:]):
             # 1.2.2 : chemin reseau ou de peripherique (\\\\…, \\??\\…) ou relatif a un lecteur (« C:dossier ») :
-            # rendu tel quel, le garde-fou 1 le ramene a « X:\\… » ou le refuse par defaut
+            # rendu tel quel, le garde-fou 1 le ramene a « X:\\… » ou le refuse par defaut.
+            # 1.2.3 : suivi d'un espace et sans aucune barre ensuite, c'est un texte (« A: rendez-vous », « \\\\ note ») ;
+            # avec une barre (« C: \\..\\..\\x »), Windows le lit comme un chemin : refuse par defaut
             yield valeur
-        elif v[0] == "\\":
+        elif v[0] == "\\" and v[1] != "\\":
             # chemin depuis la racine du lecteur courant (« \\Users\\… », « /Users/… ») : compte s'il mene a un dossier
             # qui existe sur ce lecteur LOCAL (« /webhook/abc » d'une adresse n'est pas un chemin) ; jamais de test
             # d'existence sur un chemin reseau

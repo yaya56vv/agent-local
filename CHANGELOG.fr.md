@@ -2,6 +2,10 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 1.2.3 (décembre 2026)
+
+- Un texte comme « A: rendez-vous mardi » ou « Q: pourquoi ? » était pris pour un chemin et refusé, même dans une note, un plan ou un artefact ; il ne l'est plus. Les vrais chemins (`c:temp`, `C:dossier\…`, `\\serveur\…`, `C: \..\…`) restent refusés. Rien d'autre ne change.
+
 ## 1.2.2 (décembre 2026)
 
 Corrections de sécurité seulement.
