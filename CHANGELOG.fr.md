@@ -2,6 +2,16 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 1.2.2 (décembre 2026)
+
+Corrections de sécurité seulement.
+
+- Un **lien ou une jonction** qui mène dans la zone interdite (le dossier d'installation) ne passe plus : un chemin donné à un outil, ou aux « yeux » de l'agent, est vérifié par son chemin écrit et par sa cible réelle. Une recherche lancée depuis une jonction placée au-dessus de la zone saute la zone, comme une recherche ordinaire le faisait déjà.
+- Les autres écritures d'un même chemin sont reconnues : `\\?\C:\…`, `\\.\C:\…`, un chemin depuis la racine du lecteur (`\Users\…`, `/Users/…`), des barres mélangées.
+- Une commande PowerShell qui atteint la zone par des **jokers** (`…\Agent*\*.json`) ou avec un accent écrit en deux caractères est refusée, comme une commande qui nomme la zone.
+- **Les chemins réseau et de périphérique sont refusés par défaut** : `\\serveur\partage\…`, les partages de ce PC sous n'importe quel nom (`\\localhost\C$\…`), `\\?\UNC\…`, `\??\…`, `GLOBALROOT`, `Volume{…}`, et un chemin relatif à un lecteur (`C:dossier`). Ils ne sont jamais ouverts pour être vérifiés : ouvrir un chemin réseau choisi par une page web ou un mail pourrait envoyer l'empreinte de votre connexion Windows à une autre machine. **Limite connue : l'agent ne peut plus lire un partage réseau ni un NAS par ses outils.**
+- Rien d'autre ne change.
+
 ## 1.2.1 (décembre 2026)
 
 - Quand une recherche de l'agent avait été refusée par un garde-fou, une autre recherche réussie suffisait à laisser passer une réponse comme « rien dans tout ton profil », même si elle portait sur un autre fichier ou seulement sur un sous-dossier. Désormais, seule une recherche du même nom, dans le même dossier ou un dossier plus large, peut appuyer ce constat ; sinon la phrase est remplacée par la note du refus.

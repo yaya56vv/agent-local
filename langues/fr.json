@@ -2159,6 +2159,7 @@
  "agent.l_ecran_a_change_depuis": "l'ecran a change depuis ton dernier Snapshot : en ({v1},{v2}) il y avait {v3} « {v4} », il y a maintenant ",
  "agent.autre_chose": "autre chose",
  "agent.est_dans_une_zone_interdite_3": "{chemin} est dans une zone interdite.",
+ "agent.chemin_reseau_ou_peripherique": "chemin réseau ou de périphérique",
  "agent.agent_local_n_a_pas": "Agent Local n'a pas lance la commande : il a envoye ses cibles a la Corbeille de Windows (recuperables).\n",
  "agent.en_echec": " ; en echec : {v1}",
  "agent.outils_de_cette_demande_en": "Outils de cette demande, en plus de ta liste",

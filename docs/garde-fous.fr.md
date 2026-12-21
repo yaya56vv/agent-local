@@ -37,7 +37,7 @@ Gardent toujours leur propre accord, même avec « Toute la mission » ou « Je 
 
 ## Toujours actifs
 
-1. **Zone interdite** (garde-fous 1 et 6) : le dossier d'installation (code, réglages, carnet, conversations) ne peut être ni lu ni modifié, par aucun outil. Une commande PowerShell, une mission Hermès ou un chemin qui le cite sont refusés, quelle que soit leur écriture (`/` ou `\`, variables `%USERPROFILE%` et `$env:USERPROFILE`, `~`, nom court `8.3`).
+1. **Zone interdite** (garde-fous 1 et 6) : le dossier d'installation (code, réglages, carnet, conversations) ne peut être ni lu ni modifié, par aucun outil. Une commande PowerShell, une mission Hermès ou un chemin qui le cite sont refusés, quelle que soit leur écriture (`/` ou `\`, variables `%USERPROFILE%` et `$env:USERPROFILE`, `~`, nom court `8.3`, jokers, accent écrit en deux caractères). Un chemin est vérifié par ce qui est écrit et par sa cible réelle (lien, jonction). Les chemins réseau et de périphérique (`\\serveur\partage`, `\\localhost\C$`, `\\?\UNC\…`, `\??\…`) et les chemins relatifs à un lecteur (`C:dossier`) sont refusés par défaut, sans être ouverts (depuis la 1.2.2) : un partage réseau ne se lit plus par les outils de l'agent.
 2. **Écraser un fichier** redemande l'accord (garde-fou 2), sauf, aux niveaux Équilibré et Autonome, un fichier de 50 Mo au plus que le filet copie avant.
 3. **Journal** de tout ce qui modifie (garde-fou 3), visible et effaçable dans Réglages → Mes données. Les refus du programme y sont notés aussi.
 4. **Navigateur** (garde-fou 4, `garde_navigateur.py`) : jamais de mot de passe, de code ou de numéro de carte tapé par l'agent ; adresses locales et du réseau privé refusées ; seulement http et https ; envoi de formulaire et boutons d'engagement sur accord.

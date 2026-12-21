@@ -6,6 +6,7 @@ d'avant une mission ou un tour ; un fichier cree depuis part a la Corbeille.
 Regles : copies gardees 7 jours, fichiers de plus de 50 Mo jamais copies (l'agent demande alors l'accord de l'utilisateur),
 dossier plafonne a 5 Go (les copies les plus anciennes partent d'abord). Nettoyage a chaque lancement.
 """
+import fnmatch
 import json
 import os
 import re
@@ -29,8 +30,24 @@ JOURS_GARDES = 7
 def chemins(valeur):
     """Les chaines des arguments qui ressemblent a un chemin Windows (casse d'origine conservee)."""
     if isinstance(valeur, str):
-        if len(valeur) > 2 and "\n" not in valeur and (valeur[1:3] in (":\\", ":/") or valeur.startswith("\\\\")):
-            yield os.path.abspath(valeur)
+        if len(valeur) <= 2 or "\n" in valeur:
+            return
+        v = valeur.replace("/", "\\")   # « \\/serveur » ou « /\\serveur » : classes une fois les barres ramenees
+        if v[1:3] == ":\\":
+            yield os.path.abspath(v)
+        elif v.startswith(("\\\\", "\\?")) or re.match(r"[A-Za-z]:(?!\\)", v):
+            # 1.2.2 : chemin reseau ou de peripherique (\\\\…, \\??\\…) ou relatif a un lecteur (« C:dossier ») :
+            # rendu tel quel, le garde-fou 1 le ramene a « X:\\… » ou le refuse par defaut
+            yield valeur
+        elif v[0] == "\\":
+            # chemin depuis la racine du lecteur courant (« \\Users\\… », « /Users/… ») : compte s'il mene a un dossier
+            # qui existe sur ce lecteur LOCAL (« /webhook/abc » d'une adresse n'est pas un chemin) ; jamais de test
+            # d'existence sur un chemin reseau
+            plein = os.path.abspath(v)
+            if plein[1:3] != ":\\":
+                yield valeur
+            elif os.path.exists(os.path.join(plein[:3], plein[3:].split("\\")[0])):
+                yield plein
     elif isinstance(valeur, dict):
         for v in valeur.values():
             yield from chemins(v)
@@ -52,7 +69,8 @@ def _nom_court(chemin):
 def _normaliser(texte):
     """Texte libre en minuscules, variables du profil remplacees, barres et espaces ramenes a une seule forme."""
     profil = os.environ.get("USERPROFILE", "").lower()
-    t = str(texte or "").lower().replace("/", "\\")
+    # 1.2.2 : un accent ecrit en deux caracteres (e + accent) est ramene a sa forme habituelle
+    t = unicodedata.normalize("NFC", str(texte or "")).lower().replace("/", "\\")
     for forme in ("${env:userprofile}", "$env:userprofile", "%userprofile%", "${home}", "$home",
                   "%homedrive%%homepath%"):
         t = t.replace(forme, profil)
@@ -98,9 +116,27 @@ def zone_citee(texte, zones):
         if court:
             formes.add(court)
             formes.add("\\".join(court.split("\\")[-2:]))   # ex. docume~1\projet~1
-        if any(f and f in t for f in formes):
+        if any(f and f in t for f in formes) or _joker_vers(t, zone):
             return z
     return None
+
+
+def _joker_vers(t, zone):
+    """1.2.2 : un chemin a jokers (*, ?, [..]) de la commande qui peut designer la zone ou un fichier dedans
+    (« Documents\\Agent*\\*.json »), compare morceau par morceau avec les regles des jokers."""
+    morceaux_zone = zone.split("\\")
+    # entre guillemets, un chemin peut avoir des espaces ; sans guillemets, il s'arrete au premier espace
+    for c in ("".join(g) for g in re.findall(r"'([a-z]:\\[^']*)'|\"([a-z]:\\[^\"]*)\"|([a-z]:\\[^\s'\";|,)]*)", t)):
+        c = c.strip(" .").rstrip("\\")
+        if not re.search(r"[*?\[]", c):
+            continue
+        morceaux = c.split("\\")
+        # « Documents\\* » ou « Documents\\Agent* » ne montrent que le nom du dossier : seulement s'ils y descendent
+        # (-Recurse, copie…) ; « Documents\\Agent*\\*.json » entre dans la zone
+        if (len(morceaux) > len(morceaux_zone) or len(morceaux) == len(morceaux_zone) and _RECURSIF.search(t)) and all(
+                fnmatch.fnmatchcase(z, m) for z, m in zip(morceaux_zone, morceaux)):
+            return True
+    return False
 
 
 _PHRASES = re.compile(r"[^\n.;!?]+(?:[.;!?](?=\S)[^\n.;!?]*)*")   # « essai.md » ne coupe pas la phrase

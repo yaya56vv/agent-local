@@ -80,6 +80,45 @@ def _dans_zone(chemin, zones):
     return None
 
 
+PERIPHERIQUE = "chemin reseau ou de peripherique"   # 1.2.2 : refuse par defaut (pseudo-zone)
+
+
+def _chemin_normal(chemin):
+    """Le chemin sous sa forme habituelle « X:\\… » pour les comparaisons, ou None (1.2.2) : seuls « \\\\?\\X:\\… » et
+    « \\\\.\\X:\\… » sont ramenes a « X:\\… ». Tout le reste qui n'est pas un chemin ordinaire (chemin reseau, partage
+    de ce PC sous n'importe quel nom, \\??\\, GLOBALROOT, Volume{…}, « X:dossier » relatif a un lecteur) donne None :
+    refuse par defaut, jamais resolu (aucune connexion reseau)."""
+    c = str(chemin).replace("/", "\\")
+    if c[:4] in ("\\\\?\\", "\\\\.\\") and re.match(r"[A-Za-z]:\\", c[4:]):
+        c = c[4:]
+    if c.startswith("\\\\") or c.startswith("\\?") or re.match(r"[A-Za-z]:(?!\\)", c):
+        return None
+    return os.path.abspath(c)
+
+
+def _reel(chemin):
+    """Le chemin reel (lien, jonction suivis) d'un chemin LOCAL sur un lecteur ; un chemin reseau n'est jamais resolu :
+    le resoudre ouvrirait une connexion SMB vers une machine choisie par un contenu exterieur, qui pourrait recevoir
+    l'empreinte de connexion Windows (1.2.2)."""
+    normal = _chemin_normal(chemin)
+    return normal if normal is None or normal[1:2] != ":" else os.path.realpath(normal)
+
+
+def _zone_du_chemin(chemin, zones):
+    """La zone ou se trouve ce chemin, d'apres son chemin ecrit (forme habituelle) ET son chemin reel (lien, jonction ;
+    1.2.2), ou None. Une forme qu'on ne sait pas ramener a un lecteur est refusee par defaut (PERIPHERIQUE). Seule
+    verification d'un chemin donne a un outil (garde-fou 1, regarder)."""
+    normal = _chemin_normal(chemin)
+    if normal is None:
+        return PERIPHERIQUE if zones else None
+    return _dans_zone(normal, zones) or _dans_zone(_reel(normal), zones)
+
+
+def _zone_affichee(zone):
+    """Le nom de la zone dans un refus, dans la langue de l'utilisateur pour la pseudo-zone."""
+    return tr("agent.chemin_reseau_ou_peripherique") if zone == PERIPHERIQUE else zone
+
+
 def _sous_chemin(dossier, zone):
     """Chemin de la zone sous le dossier, avec la casse reelle du disque et des barres « / » : le motif d'exclusion du
     serveur fichiers (minimatch, sensible a la casse) l'ecarte alors de la recherche (verifie le 28/11/2026)."""
@@ -4187,11 +4226,14 @@ class Agent:
             chemin, resultat = vision.capturer_ecran(), None
         else:
             chemin = str(arguments.get("chemin") or "").strip().strip('"')
-            normal = os.path.normcase(os.path.abspath(chemin)) if chemin else ""
-            zone = _dans_zone(normal, self.auth.get("zones_interdites", [])) if chemin else None
-            hors = chemin and not zone and not _dans_zone(normal, self.dossiers_lisibles)
+            normal = os.path.normcase(_chemin_normal(chemin) or "") if chemin else ""
+            zone = _zone_du_chemin(chemin, self.auth.get("zones_interdites", [])) if chemin else None
+            # d'abord le chemin ecrit (texte seul) : un chemin hors de ses dossiers, reseau compris, n'est jamais resolu
+            hors = chemin and not zone and not (_dans_zone(normal, self.dossiers_lisibles)
+                                                and _dans_zone(_reel(chemin) or "", self.dossiers_lisibles))
             resultat = (etiquettes.tete(etiquettes.ERREUR) + tr("agent.donne_le_chemin_complet_d") if not chemin else
-                        etiquettes.tete(etiquettes.REFUS) + tr("agent.est_dans_une_zone_interdite_2", chemin=chemin, zone=zone) if zone else
+                        etiquettes.tete(etiquettes.REFUS) + tr("agent.est_dans_une_zone_interdite_2", chemin=chemin,
+                                                               zone=_zone_affichee(zone)) if zone else
                         etiquettes.tete(etiquettes.REFUS) + tr("agent.est_hors_de_tes_dossiers", chemin=chemin) if hors else
                         etiquettes.tete(etiquettes.ERREUR) + tr("agent.le_fichier_n_existe_pas_4", chemin=chemin) if not os.path.isfile(chemin) else
                         etiquettes.tete(etiquettes.ERREUR) + tr("agent.ce_n_est_ni_une")
@@ -5557,19 +5599,23 @@ class Agent:
                                                                    str(arguments.get("recursive")).lower() == "true")))
         recherche_filtree = False
         for chemin in list(filet.chemins(arguments)):
-            zone = _dans_zone(chemin, zones)
+            # 1.2.2 : chemin ecrit ET chemin reel (un lien ou une jonction ne fait pas entrer dans une zone) ; chemin
+            # reseau ou de peripherique refuse par defaut
+            zone = _zone_du_chemin(chemin, zones)
             if not zone and recursif:
-                # un outil recursif lance au-dessus d'une zone interdite y descendrait
-                dessous = [z for z in zones
-                           if os.path.normcase(os.path.abspath(z)).startswith(os.path.normcase(chemin).rstrip("\\") + "\\")]
+                # un outil recursif lance au-dessus d'une zone interdite y descendrait ; le dossier de depart compte
+                # aussi par son chemin reel (une jonction qui mene au-dessus de la zone, 1.2.2)
+                ecrit = _chemin_normal(chemin) or chemin
+                dessous = [(z, d) for d in dict.fromkeys((ecrit, _reel(ecrit) or ecrit)) for z in zones
+                           if os.path.normcase(os.path.abspath(z)).startswith(os.path.normcase(d).rstrip("\\") + "\\")]
                 if dessous and outil["serveur"] == "fichiers":
                     # seance 7 du 28/11/2026 (20 appels pour retrouver une lettre) : la recherche saute la zone et
                     # continue ailleurs. Le serveur l'exclut lui-meme (excludePatterns), et le resultat est filtre apres.
                     arguments["excludePatterns"] = list(arguments.get("excludePatterns") or []) + [
-                        _sous_chemin(chemin, z) for z in dessous]
+                        _sous_chemin(d, z) for z, d in dessous]
                     recherche_filtree = True
                     continue
-                zone = dessous[0] if dessous else None
+                zone = dessous[0][0] if dessous else None
                 if zone:
                     chemin = tr("agent.exploration_recursive_qui_traverserait_utilise_2", chemin=chemin, zone=zone)
             if zone:
@@ -5578,7 +5624,8 @@ class Agent:
                 await self.signaler({"type": "resultat_outil", "id": appel["id"], "serveur": outil["serveur"],
                                      "outil": outil["outil"], "duree": 0,
                                      "resultat": etiquettes.tete(etiquettes.REFUS) + tr("agent.est_dans_une_zone_interdite_3", chemin=chemin)})
-                return (etiquettes.tete(etiquettes.REFUS) + tr("agent.est_dans_une_zone_interdite", chemin=chemin, zone=zone))
+                return (etiquettes.tete(etiquettes.REFUS) + tr("agent.est_dans_une_zone_interdite", chemin=chemin,
+                                                               zone=_zone_affichee(zone)))
         # Garde-fou 5 : la messagerie (11/11/2026). Un mail ne peut etre deplace que de la
         # boite de reception vers le dossier de tri ; la suppression et l'archivage sont "interdit" dans config.json
         # (invisibles pour le modele). L'envoi est en service, sur l'accord de l'utilisateur (8g, 8h : voir plus bas).

@@ -2159,6 +2159,7 @@
  "agent.l_ecran_a_change_depuis": "the screen has changed since your last Snapshot: at ({v1},{v2}) there was {v3} “{v4}”, there is now ",
  "agent.autre_chose": "something else",
  "agent.est_dans_une_zone_interdite_3": "{chemin} is in a forbidden zone.",
+ "agent.chemin_reseau_ou_peripherique": "network or device path",
  "agent.agent_local_n_a_pas": "Agent Local did not run the command: it sent its targets to the Windows Recycle Bin (recoverable).\n",
  "agent.en_echec": "; failed: {v1}",
  "agent.outils_de_cette_demande_en": "Tools for this request, in addition to your list",

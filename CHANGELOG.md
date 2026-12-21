@@ -2,6 +2,16 @@
 
 French version: [CHANGELOG.fr.md](CHANGELOG.fr.md)
 
+## 1.2.2 (December 2026)
+
+Security fixes only.
+
+- A **link or junction** pointing into the forbidden zone (the installation folder) no longer gets through: a path given to a tool, or to the agent's "eyes", is checked by the path as written and by its real target. A search started from a junction above the zone skips the zone, as a normal search already did.
+- The other ways of writing the same path are recognized: `\\?\C:\…`, `\\.\C:\…`, a path from the root of the drive (`\Users\…`, `/Users/…`), mixed slashes.
+- A PowerShell command that reaches the zone through **wildcards** (`…\Agent*\*.json`) or with an accent written as two characters is refused, like a command that names the zone.
+- **Network and device paths are refused by default**: `\\server\share\…`, this PC's own shares under any name (`\\localhost\C$\…`), `\\?\UNC\…`, `\??\…`, `GLOBALROOT`, `Volume{…}`, and a path relative to a drive (`C:folder`). They are never opened to be checked: opening a network path chosen by a web page or an e-mail could send your Windows sign-in fingerprint to another machine. **Known limit: the agent can no longer read a network share or a NAS through its tools.**
+- Nothing else changes.
+
 ## 1.2.1 (December 2026)
 
 - When one of the agent's searches had been refused by a safeguard, any other successful search was enough to let through an answer such as "nothing across your whole profile", even if it was about another file or only a subfolder. Now only a search for the same name, in the same folder or a wider one, can back that statement; otherwise the sentence is replaced by the note about the refusal.
